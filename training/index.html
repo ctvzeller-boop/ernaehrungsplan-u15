@@ -217,9 +217,21 @@ body[data-mode="edit"] .item.opt{background:var(--bg);border-style:dashed}
 .totreps{margin:2px 0 0;font-size:.9rem;color:var(--muted)}
 .totreps b{color:var(--ink);font-family:var(--display);font-size:1.05rem}
 #pickFilters{display:flex;flex-direction:column;gap:6px}
-#pickFilters .cats{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px;-webkit-overflow-scrolling:touch}
-#pickFilters .cat{white-space:nowrap;flex:none}
+#pickFilters .cats{flex-wrap:wrap;gap:5px}
+#pickFilters .cat{white-space:nowrap;flex:none;min-height:32px;padding:3px 10px;font-size:.8rem}
 #pickFilters .cat[aria-pressed="true"]{background:var(--ok);border-color:var(--ok);color:#fff}
+.varsw,.pickvars,.libvars{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:2px 0 4px}
+.libvars{grid-column:1/-1}
+.vlab{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-right:2px}
+.vchip{min-height:34px;padding:3px 11px;border-radius:999px;font-size:.82rem;font-weight:600;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.vchip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.vchip:disabled{opacity:.45;cursor:not-allowed}
+.vchip:hover:not(:disabled){border-color:var(--accent)}
+.pickfam{display:flex;flex-direction:column;gap:2px;border:1px solid var(--line);border-radius:10px;padding:0 0 4px;background:var(--surface)}
+.pickfam .pickrow{border:0}
+.pickfam .pickvars{padding:0 10px}
+.picklist h5.picksub{margin:6px 0 0;font-size:.78rem;font-weight:700;color:var(--ink);opacity:.75}
+.libsub{margin:12px 0 0;font-size:.8rem;font-weight:700;color:var(--muted);text-transform:none;letter-spacing:0}
 .addcoach.newex{width:100%;margin-top:10px;text-align:center}
 .undotoast{position:fixed;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom,0px));z-index:60;display:flex;align-items:center;gap:12px;background:var(--ink);color:var(--surface);border-radius:12px;padding:8px 8px 8px 14px;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:calc(100% - 24px)}
 .undotoast[hidden]{display:none}
@@ -845,9 +857,12 @@ const EX=[
  ["deadlift","Deadlift (Kreuzheben)","beine","3","5–8","2–3 Min.","1–2","Stange über der Fussmitte, nah am Schienbein. Hüfte nach hinten, Rücken gerade und angespannt, Brust raus. Mit den Beinen vom Boden wegdrücken, Stange am Körper entlang nach oben, oben Hüfte strecken ohne Hohlkreuz. Kontrolliert ablassen.\nUnterschied zum Romanian Deadlift: Start jedes Mal vom Boden, Knie deutlich gebeugt – Beine und Hüfte arbeiten zusammen, ganze hintere Kette und Oberschenkel vorne. Mehr Gewicht möglich.\nIm Wachstum: wenig Gewicht und mit Betreuung, zuerst die Technik lernen.",[YS("xNwpvDuZJ3k")]],
  ["trapbar","Trap Bar Deadlift (Kreuzheben mit Trap Bar)","beine","3","5–8","2–3 Min.","1–2","In der Mitte der Trap Bar stehen, Griffe seitlich neben den Beinen. Hüfte nach hinten und Knie beugen, Rücken gerade, Brust raus. Mit den Beinen vom Boden wegdrücken und aufrichten, oben Hüfte strecken ohne Hohlkreuz. Kontrolliert ablassen.\nUnterschied zum normalen Deadlift: Gewicht ist neben statt vor dem Körper, Oberkörper bleibt aufrechter, Knie beugen mehr – mehr Beine, weniger Belastung für den unteren Rücken, einfacher zu lernen.\nUnterschied zum Squat: kein Gewicht auf dem Rücken, die Bewegung startet unten vom Boden; weniger tief als ein Squat.\nIdeal für junge Athleten zum Einstieg ins Heben. Im Wachstum: wenig Gewicht und mit Betreuung.",[YS("ZJPZQklCSLs")]],
  ["rdl","Romanian Deadlift (rumänisches Kreuzheben)","beine","3","8–10","90–120 s","1–2","Nur so tief runter, wie der Rücken gerade bleibt. Stange entlang der Beine nach unten.\nUnterschied zum normalen Deadlift: Start oben im Stand, Knie nur leicht gebeugt und fast fix, die Bewegung kommt aus der Hüfte (nach hinten schieben). Die Stange setzt nicht am Boden ab – Fokus auf Oberschenkel-Rückseite und Gesäss, weniger Gewicht.\nIm Wachstum: wenig Gewicht und mit Betreuung, zuerst die Technik lernen.",[Y("bT5OOBgY4bc")]],
+ ["rdldb","Dumbbell Romanian Deadlift (rumänisches Kreuzheben mit Kurzhanteln)","beine","3","8–10","90–120 s","1–2","Kurzhanteln vor den Oberschenkeln, Knie leicht gebeugt. Hüfte nach hinten schieben, Rücken gerade, Hanteln nah an den Beinen nach unten bis etwa Mitte Schienbein – nur so tief, wie der Rücken gerade bleibt. Aus der Hüfte wieder aufrichten.\nUnterschied zur Langhantel: einfacher zu lernen und gut ohne Rack möglich, meist etwas weniger Gewicht.\nIm Wachstum: wenig Gewicht, zuerst die Technik lernen.",[Y("bT5OOBgY4bc")]],
  ["splitsq","Dumbbell Split Squats (Ausfallschritt-Kniebeuge mit Kurzhanteln)","beine","3","8–10 / Bein","90 s","1–2","Kurzhanteln seitlich in den Händen, grosser Schritt, Füsse hüftbreit. Hinteres Knie gerade nach unten Richtung Boden, vorderes Knie über dem Fuss, Oberkörper aufrecht. Im Wachstum: wenig Gewicht und mit Betreuung, Bewegungsmuster korrekt lernen.",[YS("xIvbfd0prqg")]],
  ["bbsplitsq","Barbell Split Squats (Ausfallschritt-Kniebeuge mit Langhantel)","beine","3","6–10 / Bein","90 s–2 Min.","1–2","Langhantel auf dem oberen Rücken (nicht im Nacken), grosser Schritt, Füsse hüftbreit für sicheren Stand. Hinteres Knie gerade nach unten Richtung Boden, vorderes Knie über dem Fuss, Rumpf fest. Erst wenn die Kurzhantel-Variante sauber klappt. Im Wachstum: wenig Gewicht und mit Betreuung.",[YS("Jl1cxp0Iwv0")]],
  ["bulgsq","Bulgarian Split Squats (bulgarische Kniebeuge)","beine","3","8–10 / Bein","90 s","1–2","Hinterer Fuss mit dem Rist auf einer Bank (Kniehöhe), vorderer Fuss so weit vorne, dass das Knie unten über dem Fuss steht. Kurzhanteln seitlich in den Händen (am Anfang ohne Gewicht). Hinteres Knie gerade nach unten Richtung Boden, vorderes Knie stabil (kein Abknicken nach innen), Oberkörper leicht nach vorne geneigt, Rumpf fest. Aus der vorderen Ferse hochdrücken.\nUnterschied zum Split Squat: Der hintere Fuss ist erhöht – fast das ganze Gewicht liegt auf dem vorderen Bein, mehr Gleichgewicht und Beweglichkeit nötig, mehr Arbeit für Gesäss und Quadrizeps.\nIm Wachstum: zuerst ohne Gewicht, Technik vor Gewicht.",[Y("onUcwAbmZF8")]],
+ ["bulgsqbw","Bodyweight Bulgarian Split Squats (bulgarische Kniebeuge ohne Gewicht)","beine","3","10–12 / Bein","60–90 s","1–2","Hände an der Hüfte oder vor der Brust. Hinterer Fuss mit dem Rist auf der Bank, hinteres Knie gerade nach unten Richtung Boden, vorderes Knie stabil, aus der vorderen Ferse hochdrücken. Ideal zum Lernen der Technik.",[Y("onUcwAbmZF8")]],
+ ["bulgsqkb","Kettlebell Bulgarian Split Squats (bulgarische Kniebeuge mit Kettlebell)","beine","3","8–10 / Bein","90 s","1–2","Kettlebell mit beiden Händen vor der Brust halten (Goblet-Position), Ellbogen nach unten. Hinterer Fuss mit dem Rist auf der Bank, hinteres Knie gerade nach unten, vorderes Knie stabil, Oberkörper aufrecht. Aus der vorderen Ferse hochdrücken.",[Y("onUcwAbmZF8")]],
  ["hipthrustbb","Barbell Hip Thrust (Hüftheben mit Langhantel an der Bank)","beine","3","8–12","90 s","1–2","Oberer Rücken an der Bank, Langhantel mit Polster auf der Hüfte, Füsse hüftbreit, Schienbeine oben senkrecht. Hüfte kraftvoll hochdrücken bis Oberkörper und Oberschenkel eine Linie bilden, oben Gesäss 1 s fest anspannen. Kinn leicht zur Brust, kein Hohlkreuz.",[]],
  ["hipthrust","Single-Leg Landmine Hip Thrust (einbeiniges Hüftheben mit Landmine)","beine","3","8–12 / Seite","90 s","1–2","",[Y("C2SCkVk4Atc")]],
  ["latlunge","Landmine Lateral Lunge (seitlicher Ausfallschritt mit Landmine)","beine","3","6–8 / Seite","90 s","1–2","Auch mit Kettlebell, Kurz- oder Langhantel möglich. So tief runtergehen wie möglich.",[Y("VTtLrBvHoJ8")]],
@@ -867,7 +882,8 @@ const EX=[
  ["addmach","Hip Adduction Machine (Adduktionsmaschine)","beine","2–3","12–15","60 s","2","Aufrecht sitzen, Beine kontrolliert zusammendrücken, langsam öffnen.",[YS("OIRUun9FZvY")]],
  ["bandabd","Standing Band Abduction (Abduktion stehend mit Band)","beine","2","12 / Seite","60 s","","Band um die Unterschenkel, aufrecht stehen und das Bein gestreckt seitlich anheben, Oberkörper bleibt ruhig.",[YS("x-o4VaSSg8A")]],
 
- ["bench","Bench Press (Bankdrücken, Lang- oder Kurzhantel)","ober","3","8–10","2 Min.","1–2","Schulterblätter zusammen und nach unten, Füsse fest am Boden. Stange kontrolliert zur unteren Brust, kurz berühren, kräftig hochdrücken.",[Y("EsTu2NVM1EI")]],
+ ["bench","Barbell Bench Press (Bankdrücken mit Langhantel)","ober","3","8–10","2 Min.","1–2","Schulterblätter zusammen und nach unten, Füsse fest am Boden. Stange kontrolliert zur unteren Brust, kurz berühren, kräftig hochdrücken.",[Y("EsTu2NVM1EI")]],
+ ["benchdb","Dumbbell Bench Press (Bankdrücken mit Kurzhanteln)","ober","3","8–12","90 s–2 Min.","1–2","Schulterblätter zusammen und nach unten, Füsse fest am Boden. Kurzhanteln über der Brust, kontrolliert seitlich neben die Brust absenken (Ellbogen etwa 45° vom Körper), kräftig hochdrücken.\nUnterschied zur Langhantel: jede Seite arbeitet für sich, mehr Bewegungsumfang und mehr Stabilität nötig – meist etwas weniger Gewicht.",[Y("ufl6HV5NN9g")]],
  ["incline","Incline Dumbbell Press (Schrägbankdrücken mit Kurzhanteln)","ober","3","8–12","90 s","1–2","",[YS("138iI2KPWDc")]],
  ["pullup","Pull-ups (Klimmzüge)","ober","3","max.","2 Min.","1","Immer zuerst ohne Band versuchen oder mit einem möglichst dünnen Band. Wenn du nach wenigen Wiederholungen nicht mehr kannst, ein Band dazunehmen oder ein stärkeres Band wählen und den Satz fertig machen. Volle Bewegung: unten Arme ganz gestreckt, oben Kinn über die Stange.",[Y("gfRjCi4JSM8")]],
  ["pullupw","Weighted Pull-ups (Klimmzüge mit Zusatzgewicht)","ober","3","5–8","2–3 Min.","2","Erst mit Zusatzgewicht, wenn 3 × 8–10 saubere Klimmzüge gehen. Gewicht mit Dip-Gürtel oder Kurzhantel zwischen den Füssen. Volle Streckung unten, Kinn über die Stange, nie bis zum Versagen.",[Y("gfRjCi4JSM8")]],
@@ -932,6 +948,47 @@ const EX=[
  ["backext","45° Back Extension (Rückenstrecker an der 45-Grad-Bank)","rumpf","3","12–15","60–90 s","","Aus der Hüfte runter und hoch bis Körper eine Linie bildet, nicht ins Hohlkreuz. Optional Scheibe vor der Brust.",[YS("Wpreb69h2fE")]],
  ["shtap","Shoulder Taps (Schulter antippen im Liegestütz)","rumpf","2–3","20 (10 / Seite)","60 s","","Im Liegestütz abwechselnd die gegenüberliegende Schulter antippen, Becken bleibt ruhig.",[]],
 ].map(([id,n,k,s,w,p,r,b,v])=>({id,n,k,s,w,p,r,b,v}));
+
+/* Varianten: gleiche Bewegung, anderes Gerät/Ausführung. Jede Variante bleibt eine eigene Übung (eigener Verlauf + Bestleistung),
+   wird aber in Listen als EINE Übung gezeigt und lässt sich in der Übung per Schalter wechseln. */
+const FAM=[
+ ["Split Squats (Ausfallschritt-Kniebeuge)",[["splitsq","Kurzhanteln"],["bbsplitsq","Langhantel"]]],
+ ["Bulgarian Split Squats (bulgarische Kniebeuge)",[["bulgsq","Kurzhanteln"],["bulgsqbw","Körpergewicht"],["bulgsqkb","Kettlebell"]]],
+ ["Deadlift (Kreuzheben)",[["deadlift","Langhantel"],["dbdeadlift","Kurzhanteln"]]],
+ ["Romanian Deadlift (rumänisches Kreuzheben)",[["rdl","Langhantel"],["rdldb","Kurzhanteln"]]],
+ ["Stability Ball Hamstring Curl (Beinbeugen auf dem Gymnastikball)",[["ballcurl","beidbeinig"],["ballcurl1","einbeinig"]]],
+ ["Tibialis Raises (Fussheben)",[["tibraise","an der Wand"],["tibraisew","mit Gewicht"]]],
+ ["Bench Press (Bankdrücken)",[["bench","Langhantel"],["benchdb","Kurzhanteln"]]],
+ ["Pull-ups (Klimmzüge)",[["pullup","Körpergewicht"],["pullupw","Zusatzgewicht"]]],
+ ["Dips (Barrenstütz)",[["dips","Körpergewicht"],["dipsw","Zusatzgewicht"]]],
+ ["Shoulder Press (Schulterdrücken)",[["shpress","Kurzhanteln"],["shmach","Maschine"]]],
+ ["Landmine Press (Landmine-Drücken)",[["lmpress","Halbkniestand"],["lmpressst","stehend"]]],
+ ["Biceps Curls (Bizeps-Curls)",[["dbcurl","Kurzhanteln"],["curls","Kurzhanteln abwechselnd"],["cablecurl","Kabelzug"]]],
+ ["Triceps Pushdowns (Trizepsdrücken am Kabelzug)",[["pushdown","Stange"],["ropepushdown","Seil"]]]
+].map(([n,m])=>({n,m}));
+const FAMBY={};FAM.forEach(f=>f.m.forEach(([id])=>FAMBY[id]=f));
+function famOf(id){return FAMBY[id]||null}
+function varLabel(id){const f=FAMBY[id];const m=f&&f.m.find(x=>x[0]===id);return m?m[1]:""}
+/* Neue Varianten übernehmen Muskeln, Fokus, Ziele usw. ihrer Schwester-Übung */
+const CLONE={rdldb:"rdl",bulgsqbw:"bulgsq",bulgsqkb:"bulgsq",benchdb:"bench"};
+function cloneMeta(M){Object.entries(CLONE).forEach(([a,b])=>{if(M[a]===undefined&&M[b]!==undefined)M[a]=M[b]})}
+/* Ähnliche Übungen gruppieren (Reihenfolge = Anzeige) */
+const GRP={
+ plyo:[["Seitliche Sprünge","skater latbounds"],["Box-Sprünge","boxjump boxvar depth"],["Split Squats explosiv","explsplit bsqjump"],["Sprints","hillsprint sprints"],["Würfe","mbchest"]],
+ beine:[["Kniebeugen","squat"],["Split Squats & Ausfallschritte","splitsq bbsplitsq bulgsq bulgsqbw bulgsqkb smlunge latlunge"],["Kreuzheben & Hüftbeugen","deadlift dbdeadlift trapbar rdl rdldb kbsldl"],["Hüftheben","hipthrustbb hipthrust"],
+  ["Beinbeuger / Hamstrings","nordic hamiso legcurl ballcurl ballcurl1"],["Waden & Schienbein","calf calf21 tibraise tibraisew"],["Abduktoren & Adduktoren","abdmach addmach bandabd"]],
+ ober:[["Brust drücken","bench benchdb incline pushup dips dipsw flies butterfly"],["Schulter drücken","shpress shmach lmpress lmpressst kbpress latraise"],["Klimmzüge & Latzug","pullup pullupw eccpull scappull deadhang latpull"],
+  ["Rudern","row1 cablerow rowchest rowstand invrow facepull"],["Bizeps","dbcurl curls cablecurl inclcurl"],["Trizeps","pushdown ropepushdown"]],
+ rumpf:[["Rotation & Anti-Rotation","pallof chop lmrot mbrot rtwist"],["Stütz","plank sprow copenhagen spiderman shtap rollout birddog"],["Bauch","hollow deadbug flutter dslr scissor bottomup bicycle situp cablecrunch abs11 lowerabs"],["Rücken","backext"]],
+ cardio:[["Indoor","bike treadmill airbike rowerg skierg stair"],["Draussen","run ride"]]};
+const GRPOF={};Object.values(GRP).forEach(L=>L.forEach(([n,ids],i)=>ids.split(" ").forEach(id=>GRPOF[id]=[i,n])));
+/* Liste von Übungen -> Einheiten (Familien zusammengefasst) */
+function units(list){const seen=new Set(),out=[];list.forEach(e=>{const f=famOf(e.id);if(!f){out.push({e,m:[e]});return}if(seen.has(f))return;seen.add(f);
+  const m=f.m.map(([id])=>list.find(x=>x.id===id)).filter(Boolean);out.push({e:m[0],f,m})});return out}
+/* Einheiten einer Kategorie nach Gruppen ordnen: [[Überschrift|"", units]] */
+function grouped(k,us){const G=GRP[k];if(!G)return [["",us]];const by=G.map(()=>[]),rest=[];us.forEach(u=>{const g=GRPOF[u.e.id];(g?by[g[0]]:rest).push(u)});
+  const out=G.map(([n],i)=>[n,by[i]]).filter(x=>x[1].length);if(rest.length)out.push(["Weitere",rest]);return out}
+function unitName(u){return u.f&&u.m.length>1?u.f.n:u.e.n}
 /* Belastung: kw = Körpergewicht, band = Resistance Band, gew = Gewicht; dazu benötigtes Material */
 const LOADS=[["kw","Körpergewicht"],["gew","Gewicht"],["band","Resistance Band"]];
 /* Fokus (Mehrfach-Zuordnung möglich) */
@@ -954,7 +1011,7 @@ bike:"airbike rowerg ride",treadmill:"run stair bike",airbike:"bike rowerg skier
 function altsOf(id){return String(ALT[id]||"").split(" ").filter(x=>x&&EXBY[x])}
 function shortN(n){return String(n||"").split(" (")[0]}
 function moreHTML(it){const e=exById(it.id);const desc=e&&e.b?e.b:"";const info=infoHTML(it.id),vids=vidLinks(it.v);
-  const can=!(it.log||[]).length;const alts=can?altsOf(it.id).filter(a=>a!==it.orig):[];
+  const can=!(it.log||[]).length;const f0=famOf(it.id);const alts=can?altsOf(it.id).filter(a=>a!==it.orig&&!(f0&&famOf(a)===f0)):[];
   const back=can&&it.orig&&EXBY[it.orig]?`<button type="button" data-swap="${esc(it.orig)}">↩ Zurück zu ${esc(shortN(EXBY[it.orig].n))}</button>`:"";
   const own=/^c_/.test(it.id)&&exById(it.id);
   if(!info&&!vids&&!desc&&!alts.length&&!back&&!own)return "";
@@ -977,10 +1034,10 @@ bike:["kw",["Indoor-Bike"]],treadmill:["kw",["Laufband"]],airbike:["kw",["Air Bi
  skater:["kw",[]],latbounds:["kw",[]],boxjump:["kw",["Box"]],boxvar:["kw",["Box"]],depth:["kw",["Box"]],
  explsplit:["kw",["?Bank"]],bsqjump:["kw",["Bank"]],hillsprint:["kw",["Hang"]],sprints:["kw",[]],
  mbchest:["gew",["Medizinball","Wand"]],
- squat:["gew",["Langhantel","Rack"]],deadlift:["gew",["Langhantel"]],trapbar:["gew",["Trap Bar"]],rdl:["gew",["Langhantel|Kurzhanteln"]],splitsq:["gew",["Kurzhanteln"]],bbsplitsq:["gew",["Langhantel","Rack"]],bulgsq:["kw gew",["Bank","?Kurzhanteln"]],
+ squat:["gew",["Langhantel","Rack"]],deadlift:["gew",["Langhantel"]],trapbar:["gew",["Trap Bar"]],rdl:["gew",["Langhantel"]],splitsq:["gew",["Kurzhanteln"]],bbsplitsq:["gew",["Langhantel","Rack"]],bulgsq:["gew",["Bank","Kurzhanteln"]],bulgsqbw:["kw",["Bank"]],bulgsqkb:["gew",["Bank","Kettlebell"]],rdldb:["gew",["Kurzhanteln"]],
  hipthrust:["gew",["Landmine","Langhantel","Bank"]],latlunge:["gew",["Landmine|Kettlebell|Kurzhanteln"]],
  calf:["kw gew",["Erhöhung","?Kurzhanteln"]],hamiso:["kw",["Bank"]],nordic:["kw",["Sprossenwand|Partner","Matte"]],
- bench:["gew",["Langhantel|Kurzhanteln","Bank"]],incline:["gew",["Kurzhanteln","Schrägbank"]],
+ bench:["gew",["Langhantel","Bank","?Rack"]],benchdb:["gew",["Kurzhanteln","Bank"]],incline:["gew",["Kurzhanteln","Schrägbank"]],
  pullup:["kw band",["Klimmzugstange","?Resistance Band"]],pullupw:["gew",["Klimmzugstange","Gewichtsgürtel|Kurzhanteln"]],
  pushup:["kw",[]],lmpress:["gew",["Landmine","Langhantel"]],shpress:["gew",["Kurzhanteln","Schrägbank"]],lmpressst:["gew",["Landmine","Langhantel"]],
  row1:["gew",["Kurzhanteln","Bank"]],rowchest:["gew",["Rudermaschine|Langhantel"]],cablerow:["gew",["Kabelzug"]],dips:["kw",["Dipstation"]],dipsw:["gew",["Dipstation","Gewichtsgürtel|Kurzhanteln"]],
@@ -990,6 +1047,7 @@ bike:["kw",["Indoor-Bike"]],treadmill:["kw",["Laufband"]],airbike:["kw",["Air Bi
  rollout:["kw",["Gymnastikball"]],plank:["kw",["Matte"]],copenhagen:["kw",["Bank"]],
  flutter:["kw",["Matte"]],dslr:["kw",["Matte"]],scissor:["kw",["Matte"]],bottomup:["kw",["Matte"]],bicycle:["kw",["Matte"]],spiderman:["kw",["Matte"]],lowerabs:["kw",["Matte"]]
 };
+cloneMeta(MAT);cloneMeta(FOC);cloneMeta(ALT);
 Object.entries(MAT).forEach(([id,[l,m]])=>{const e=EX.find(x=>x.id===id);if(e){e.l=l.split(" ");e.m=m}});
 EX.forEach(e=>{e.f=FOC[e.id]?FOC[e.id].split(" "):CAT2FOC[e.k].slice()});
 /* Primär trainierte Muskelgruppen */
@@ -1021,7 +1079,7 @@ bike:"Herz-Kreislauf, Beine",treadmill:"Herz-Kreislauf, Beine",airbike:"Herz-Kre
  scissor:"untere Bauchmuskeln, Hüftbeuger",bottomup:"untere Bauchmuskeln",bicycle:"schräge Bauchmuskeln, gerade Bauchmuskeln",
  spiderman:"Rumpf, schräge Bauchmuskeln, Hüftbeuger",lowerabs:"untere Bauchmuskeln"
 };
-EX.forEach(e=>{if(MUS[e.id])e.mu=MUS[e.id]});
+cloneMeta(MUS);EX.forEach(e=>{if(MUS[e.id])e.mu=MUS[e.id]});
 const PDFIMG={copenhagen:1,flutter:2,dslr:2,scissor:2,bottomup:2,bicycle:2,spiderman:2};
 const EXBY=Object.fromEntries(EX.map(e=>[e.id,e]));
 
@@ -1063,7 +1121,7 @@ const GOV={pullup:{vol:{w:"6–10",p:"2 Min.",r:"1–2"},pow:{w:"3–5",r:"3+"},
   pullupw:{vol:{w:"6–10",p:"2 Min."}},dipsw:{vol:{w:"6–10",p:"2 Min."}},deadlift:{vol:{w:"6–10",p:"2 Min."}},trapbar:{vol:{w:"6–10",p:"2 Min."},pow:{p:"2–3 Min."}},
   rdl:{max:{w:"5–6"}},nordic:{max:{s:"3",w:"3–5",p:"2–3 Min.",r:""},vol:{s:"3",w:"6–8",p:"2 Min.",r:""}},rowchest:{pow:{w:"4–6"}},
   plank:{rk:{w:"20 s"}},calf:{rk:{w:"20–30 s"},ra:{w:"45–60 s"}},hamiso:{rk:{w:"15–20 s"},ra:{w:"30–45 s"}}};
-const NOGOAL=[];
+cloneMeta(GSET);cloneMeta(GOV);const NOGOAL=[];
 /* Isolationsübungen: Maximalkraft macht hier keinen Sinn, nur Volumen */
 const NOMAX=["flies","latraise","facepull","curls","pushdown"];
 function goalsFor(it){const e=exById(it.id);if(!e)return [];if(GSET[it.id])return GSET[it.id].split(" ");
@@ -1080,6 +1138,12 @@ function goalHTML(it){if(!goalable(it))return "";const g=it.goal||"";
 var SHARED=[];try{SHARED=JSON.parse(localStorage.getItem("cz-shared")||"[]")}catch(e){SHARED=[]}
 function exAll(){const done=new Set(SHARED.map(x=>x.from).filter(Boolean));return EX.concat(SHARED,(state.custom||[]).filter(c=>!done.has(c.id)).map(c=>Object.assign({k:"eigen"},c)))}
 function exById(id){return EXBY[id]||SHARED.find(c=>c.id===id)||(state.custom||[]).find(c=>c.id===id)}
+function swapVar(it,to){const e=EXBY[to],o=EXBY[it.id];if(!e||!o||to===it.id||(it.log||[]).length)return false;const g=it.goal;
+  ["s","w","p","r"].forEach(f=>{if(String(it[f]||"")===String(o[f]||""))it[f]=e[f]||""});
+  Object.assign(it,{id:e.id,n:e.n,k:e.k,v:(e.v||[]).slice(),kg:""});
+  if(g){if(goalsFor(it).includes(g))applyGoal(it,g);else it.goal=""}return true}
+function varHTML(it){const f=famOf(it.id);if(!f)return "";const lock=(it.log||[]).length>0;
+  return `<div class="varsw" role="group" aria-label="Variante"><span class="vlab">Variante</span>${f.m.map(([id,l])=>`<button type="button" class="vchip" data-var="${id}" aria-pressed="${id===it.id}"${lock&&id!==it.id?` disabled title="Variante wechseln geht nur vor dem ersten Satz"`:""}>${esc(l)}</button>`).join("")}</div>`}
 function itemFrom(e,ss,o){return Object.assign({u:uid(),id:e.id,n:e.n,k:e.k||"eigen",s:e.s||"",w:e.w||"",p:e.p||"",r:e.r||"",b:"",v:(e.v||[]).slice(),ss:!!ss,log:[]},o||{})}
 function fromTpl(t){return {id:uid(),t:t.t,a:"",h:t.h||"",items:t.i.map(([id,ss,o])=>itemFrom(EXBY[id],ss,Object.assign({},t.o||{},o||{})))}}
 function load(){
@@ -1290,6 +1354,7 @@ function renderItems(focusSel){
     if(train)return `<div class="${cls}" data-u="${it.u}">
       <div class="ihead"><button type="button" class="draghandle" data-drag="1" aria-label="${esc(shortN(it.n))} verschieben (gedrückt halten und ziehen)">⠿</button><span class="badge">${train&&done?"✓":lab[i]}</span>${thumbHTML(it.id,it.n,it.v)}
         <div class="iname">${nameHTML(it.n)}<span class="idose">${it.temp?`<b class="temptag">Nur heute</b> `:""}${it.opt?`<b class="opttag">Optional</b> `:""}${it.goal&&GOALS[it.goal]?`<b class="goaltag">${GOALS[it.goal].n}</b> `:""}${esc(doseT(it))}</span></div>${!(it.log||[]).length?`<button type="button" class="hbtn del rmx" data-rmfree="1" aria-label="${esc(shortN(it.n))} auslassen" title="Übung auslassen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg></button>`:""}</div>
+      ${varHTML(it)}
       ${it.b&&it.b!==(exById(it.id)||{}).b?`<p class="inote">${esc(it.b)}</p>`:""}
       ${moreHTML(it)}
       ${lastHTML(it)}
@@ -1308,6 +1373,7 @@ function renderItems(focusSel){
           <button type="button" class="iconbtn" data-act="down" aria-label="${esc(it.n)} nach unten"${i===c.items.length-1?" disabled":""}>↓</button>
           <button type="button" class="iconbtn" data-act="rm" aria-label="${esc(it.n)} entfernen">×</button>
         </div></div>
+      ${varHTML(it)}
       <div class="dose">
         <label class="d-s"><input type="text" inputmode="numeric" data-f="s" value="${esc(it.s)}" placeholder="–"><span>Sätze</span></label>
         <span class="dx" aria-hidden="true">×</span>
@@ -1344,12 +1410,13 @@ function renderLib(){
   const html=CATS.map(([k,n])=>{
     const list=exAll().filter(e=>e.k===k&&(!filter.foc.length||focOf(e).some(x=>filter.foc.includes(x)))&&(!filter.load.length||(e.l||[]).some(x=>filter.load.includes(x)))&&(!q||exMatch(e,q)));
     if(!list.length)return "";
-    return `<div class="libgroup c-${k}"><h3><span class="dot"></span>${n}</h3>${list.map(e=>`
-      <div class="ex">${thumbHTML(e.id,e.n)}<details><summary>${nameHTML(e.n)}<span class="dose">${esc(dose(e))}</span>${infoHTML(e.id)}</summary>
+    return `<div class="libgroup c-${k}"><h3><span class="dot"></span>${n}</h3>${grouped(k,units(list)).map(([gn,us])=>(gn?`<h4 class="libsub">${esc(gn)}</h4>`:"")+us.map(u=>{const e=u.e,multi=u.m.length>1;return `
+      <div class="ex">${thumbHTML(e.id,e.n)}<details><summary>${nameHTML(unitName(u))}<span class="dose">${esc(dose(e))}</span>${infoHTML(e.id)}</summary>
         ${e.b?`<p class="note">${esc(e.b)}</p>`:""}</details>
-        <div class="acts">${vidLinks(e.v)}<button type="button" class="addbtn" data-add="${esc(e.id)}" aria-label="${esc(e.n)} zur Einheit hinzufügen">+</button></div>
-        ${inSess.has(e.id)?`<span class="added">✓ in dieser Einheit</span>`:""}
-      </div>`).join("")}</div>`}).join("");
+        <div class="acts">${vidLinks(e.v)}<button type="button" class="addbtn" data-add="${esc(e.id)}" aria-label="${esc(unitName(u))} zur Einheit hinzufügen">+</button></div>
+        ${multi?`<div class="libvars"><span class="vlab">Varianten</span>${u.m.map(x=>`<button type="button" class="vchip" data-add="${esc(x.id)}" aria-label="${esc(x.n)} zur Einheit hinzufügen">＋ ${esc(varLabel(x.id))}</button>`).join("")}</div>`:""}
+        ${u.m.some(x=>inSess.has(x.id))?`<span class="added">✓ in dieser Einheit</span>`:""}
+      </div>`}).join("")).join("")}</div>`}).join("");
   document.getElementById("lib").innerHTML=html||`<p class="empty">Keine Übung gefunden.</p>`;
 }
 
@@ -1568,6 +1635,8 @@ document.addEventListener("change",e=>{
 document.addEventListener("click",e=>{
   const t=e.target;
   const yt=t.closest("[data-yt]");if(yt){e.preventDefault();openVid(yt.dataset.yt,yt.dataset.short==="1",yt.dataset.url);return}
+  const vb=t.closest("[data-var]");if(vb){const u=vb.closest("[data-u]").dataset.u;const it=cur().items.find(x=>x.u===u);if(!it||vb.dataset.var===it.id)return;
+    if(swapVar(it,vb.dataset.var)){save();renderItems();renderText();if(state.mode==="edit")renderLib();flash(`Variante: ${varLabel(it.id)}`)}else flash("Variante wechseln geht nur vor dem ersten Satz.");return}
   const sw=t.closest("[data-swap]");if(sw){const u=sw.closest("[data-u]").dataset.u;const it=cur().items.find(x=>x.u===u);const from=shortN(it.n);
     if(swapItem(it,sw.dataset.swap)){save();renderItems();renderText();flash(`${from} → ${shortN(it.n)} getauscht`)}else flash("Erst Sätze löschen, dann tauschen.");return}
   const fo=t.closest("[data-folder]");if(fo){const f=fo.dataset.folder||null;setFolder(f);
@@ -2215,7 +2284,8 @@ document.getElementById("freeBtn").addEventListener("click",()=>{
   state.active=s.id;state.mode="train";save();renderAll();scrollTo({top:0,behavior:"smooth"});openPick()});
 const pickModal=document.getElementById("pickModal");
 function recentIds(){const out=[];hist().slice().sort((a,b)=>b.d-a.d).forEach(h=>h.items.forEach(x=>{if(!out.includes(x.id)&&exById(x.id))out.push(x.id)}));return out.slice(0,8)}
-function pickRow(e){return `<button type="button" class="pickrow" data-pick="${esc(e.id)}"><span class="pn">${nameHTML(e.n)}</span><span class="pd">${esc([e.s&&e.w?e.s+" × "+e.w:e.w].filter(Boolean).join(""))}</span></button>`}
+function pickUnit(u){if(u.m.length<2)return pickRow(u.e);return `<div class="pickfam">${pickRow(u.e,unitName(u))}<div class="pickvars"><span class="vlab">Variante</span>${u.m.map(x=>`<button type="button" class="vchip" data-pick="${esc(x.id)}">${esc(varLabel(x.id))}</button>`).join("")}</div></div>`}
+function pickRow(e,nm){return `<button type="button" class="pickrow" data-pick="${esc(e.id)}"><span class="pn">${nameHTML(nm||e.n)}</span><span class="pd">${esc([e.s&&e.w?e.s+" × "+e.w:e.w].filter(Boolean).join(""))}</span></button>`}
 const pickF={foc:[],load:[]};
 /* Suche: Deutsch/Englisch-Synonyme + kleine Tippfehler (bizep, biceps, schulter, shoulder …) */
 const SYN=[["bizeps","biceps","bicep","bizep"],["trizeps","triceps","tricep"],["schulter","shoulder","delt","delts","deltoid"],["brust","chest","pec","pecs","brustmuskel"],
@@ -2240,9 +2310,9 @@ function renderPickFilters(){document.getElementById("pickFilters").innerHTML=
   `<div class="cats" role="group" aria-label="Belastung">${LOADS.map(([k,n])=>`<button type="button" class="cat" data-pload="${k}" aria-pressed="${pickF.load.includes(k)}">${n}</button>`).join("")}</div>`}
 function renderPick(){const q=document.getElementById("pickSearch").value.trim().toLowerCase();const toks=q.split(/\s+/).filter(Boolean);
   const all=exAll().filter(e=>(!pickF.foc.length||focOf(e).some(x=>pickF.foc.includes(x)))&&(!pickF.load.length||(e.l||[]).some(x=>pickF.load.includes(x))));let h="";
-  if(toks.length||pickF.foc.length||pickF.load.length){const hit=all.filter(e=>exMatch(e,q)).sort((a,b)=>(nameHit(b,q)?1:0)-(nameHit(a,q)?1:0));h=hit.length?hit.map(pickRow).join(""):`<p class="empty">Nichts gefunden.</p>`}
+  if(toks.length||pickF.foc.length||pickF.load.length){const hit=all.filter(e=>exMatch(e,q)).sort((a,b)=>(nameHit(b,q)?1:0)-(nameHit(a,q)?1:0));h=hit.length?units(hit).map(u=>{const f=u.f;return f?Object.assign(u,{m:f.m.map(([id])=>all.find(x=>x.id===id)).filter(Boolean)}):u}).map(pickUnit).join(""):`<p class="empty">Nichts gefunden.</p>`}
   else{const rec=recentIds();if(rec.length)h+=`<h4>Zuletzt gemacht</h4>`+rec.map(id=>pickRow(exById(id))).join("");
-    CATS.forEach(([k,n])=>{const L=all.filter(e=>(e.k||"eigen")===k);if(L.length)h+=`<h4>${esc(n)}</h4>`+L.map(pickRow).join("")})}
+    CATS.forEach(([k,n])=>{const L=all.filter(e=>(e.k||"eigen")===k);if(L.length)h+=`<h4>${esc(n)}</h4>`+grouped(k,units(L)).map(([gn,us])=>(gn?`<h5 class="picksub">${esc(gn)}</h5>`:"")+us.map(pickUnit).join("")).join("")})}
   const qq=document.getElementById("pickSearch").value.trim();
   h+=`<button type="button" class="addcoach newex" data-newex="1">＋ Übung nicht gefunden? Eigene erstellen${qq?` «${esc(qq)}»`:""}</button>`;
   document.getElementById("pickList").innerHTML=h}
