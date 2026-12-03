@@ -922,7 +922,7 @@ const EX=[
  ["pikepush","Pike Push-ups (Liegestütz im Hüftknick, für Handstand-Kraft)","ober","3","6–10","90 s","1–2","Hüfte hoch (umgekehrtes V), Hände schulterbreit, Beine möglichst gestreckt. Den Kopf zwischen den Händen Richtung Boden senken (Kopf und Hände bilden ein Dreieck), dann kräftig hochdrücken. Schwerer: Füsse auf einer Box oder Bank.",[Y("lIZ_C4VJnmc")]],
  ["hsshrug","Handstand Shrugs (Schulter hochschieben im Handstand an der Wand)","ober","3","8–10","60–90 s","","Im Handstand an der Wand (oder mit den Füssen auf einer Box im Hüftknick). Arme bleiben gestreckt: Schultern langsam Richtung Boden sinken lassen, dann aktiv zu den Ohren hochschieben. Trainiert die aktive Schulter für eine gerade Handstand-Linie.",[YS("-hh_QkLzvtk")]],
  ["crow","Crow Pose (Krähe)","ober","3","10–30 s","60 s","","In die Hocke, Hände schulterbreit auf den Boden, Finger gespreizt. Knie aussen an die Oberarme legen, Ellbogen leicht gebeugt. Gewicht langsam nach vorne verlagern, bis die Füsse abheben. Kissen vor den Kopf legen. Gut für Balance-Gefühl und Handgelenke.",[Y("0rFcZobJZSw")]],
- ["kickup","Handstand Kick-ups (Aufschwingen in den Handstand)","ober","3","5–8 Versuche","60 s","","Ausfallschritt, Arme gestreckt neben den Ohren. Hände auf den Boden setzen, das hintere Bein schwingt gestreckt hoch, das vordere drückt nach. Zuerst mit dem Rücken zur Wand, damit die Füsse anlehnen können; später frei. Vorher das Aussteigen üben: Hand versetzen und seitlich abdrehen.",[Y("5hyI0OuMSXI")]],
+ ["kickup","Handstand Kick-ups (Aufschwingen in den Handstand)","ober","3","5–8 Versuche","60 s","","Ausfallschritt, Arme gestreckt neben den Ohren. Hände auf den Boden setzen, das hintere Bein schwingt gestreckt hoch, das vordere drückt nach. Zuerst mit dem Rücken zur Wand, damit die Füsse anlehnen können; später frei. Vorher das Aussteigen üben: Hand versetzen und seitlich abdrehen.",[Y("NNFOTR2hU8Q")]],
  ["invrow","Inverted Rows / Australian Pull-ups (Rudern unter der Stange)","ober","3","8–12","90 s","1–2","Unter einer tiefen Stange (Multipresse oder Rack) liegen, Körper gestreckt wie ein Brett, Brust zur Stange ziehen. Je flacher der Körper, desto schwieriger.",[Y("bHO0A4ZF_Zg")]],
  ["latpull","Lat Pulldown (Latzug am Kabelzug)","ober","3","10–12","90 s","1–2","Zur oberen Brust ziehen, Ellbogen nach unten, Brust raus. Langsam zurück, oben Arme ganz strecken.",[YS("5s6KGLTMgoI")]],
  ["rowstand","Standing Wide Cable Row (Rudern breit stehend am Kabelzug)","ober","3","10–12","90 s","1–2","Breiter Griff, leicht in die Knie, Rücken gerade. Ellbogen nach hinten ziehen, Schulterblätter zusammen.",[]],
@@ -1160,7 +1160,9 @@ function load(){
 }
 /* Lower Abs Routine: früher 1 Satz, jetzt 3 (wie im Video) – bestehende Einheiten nachziehen */
 function fixItem(it){if(it&&it.id==="lowerabs"&&String(it.s||"")==="1"&&(!it.w||it.w==="wie im Video")){it.s="3";it.w="1 Runde";if(!it.p)it.p="60 s"}return it}
-function syncNames(st){(st.sessions||[]).forEach(se=>(se.items||[]).forEach(it=>{if(EXBY[it.id]){it.n=EXBY[it.id].n;if((!it.v||!it.v.length)&&(EXBY[it.id].v||[]).length)it.v=EXBY[it.id].v.slice()}fixItem(it)}))}
+/* ersetzte Standard-Videos: in gespeicherten Einheiten automatisch aktualisieren */
+const OLDV={"https://youtu.be/5hyI0OuMSXI":1};
+function syncNames(st){(st.sessions||[]).forEach(se=>(se.items||[]).forEach(it=>{if(EXBY[it.id]){it.n=EXBY[it.id].n;if((!it.v||!it.v.length||(it.v.length===1&&OLDV[it.v[0]]))&&(EXBY[it.id].v||[]).length)it.v=EXBY[it.id].v.slice()}fixItem(it)}))}
 function save(){state.upd=Date.now();try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}cloudSave();sbQueue()}
 /* Nur in Claude: Einheiten, Verlauf und Bilder zusätzlich in der Datenbank des Artifacts speichern (geräteübergreifend).
    Auf GitHub Pages gibt es window.claude nicht – dort bleibt alles wie bisher im Browser. */
