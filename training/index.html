@@ -225,6 +225,8 @@ body[data-mode="edit"] .item.opt{background:var(--bg);border-style:dashed}
 .hleg{display:flex;align-items:center;gap:8px;font-size:.75rem;color:var(--muted);margin-top:4px}
 .hleg i{flex:1;max-width:140px;height:8px;border-radius:99px;background:linear-gradient(90deg,hsl(52 95% 72%),hsl(26 95% 60%),hsl(0 95% 48%))}
 .heatbox{max-width:640px}
+.exheat{max-width:320px;margin:8px 0 4px}.exheat .hfig svg{max-height:170px}
+.hleg2{display:flex;gap:14px;font-size:.75rem;color:var(--muted);margin-top:4px}.hleg2 i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .heatdet{margin:10px 0 4px}.heatdet>summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:.9rem;padding:4px 0;min-height:32px;display:flex;align-items:center}
 .donebtns{display:flex;flex-wrap:wrap;gap:8px}
 .donecard{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--c-warm-bg);border:1px solid var(--ok);border-radius:10px;padding:12px 14px}
@@ -1049,7 +1051,7 @@ function moreHTML(it){const e=exById(it.id);const desc=e&&e.b?e.b:"";const info=
   const own=/^c_/.test(it.id)&&exById(it.id);
   if(!info&&!vids&&!desc&&!alts.length&&!back&&!own)return "";
   const lab=[vids?"Video":"",desc?"Ausführung":"",(info||own)?"Infos":"",(alts.length||back)?"Alternative":"",own?"An Coach schicken":""].filter(Boolean);
-  return `<details class="more"><summary>${lab.join(" · ")}</summary><div class="morebody">${vids?`<div>${vids}</div>`:""}${desc?`<p class="desc">${esc(desc)}</p>`:""}${info}
+  return `<details class="more"><summary>${lab.join(" · ")}</summary><div class="morebody">${vids?`<div>${vids}</div>`:""}${desc?`<p class="desc">${esc(desc)}</p>`:""}${info}${(info||own)?exHeatHTML(it.id):""}
     ${alts.length||back?`<div class="alts"><span class="small">Geht nicht oder Material fehlt? Tauschen:</span>${alts.map(a=>`<button type="button" data-swap="${esc(a)}">⇄ ${esc(shortN(EXBY[a].n))}</button>`).join("")}${back}</div>`:""}
     ${own?suggestHTML(it.id):""}</div></details>`}
 function swapItem(it,to){const e=EXBY[to];if(!e||(it.log||[]).length)return false;
@@ -1084,30 +1086,30 @@ cloneMeta(MAT);cloneMeta(FOC);cloneMeta(ALT);
 Object.entries(MAT).forEach(([id,[l,m]])=>{const e=EX.find(x=>x.id===id);if(e){e.l=l.split(" ");e.m=m}});
 EX.forEach(e=>{e.f=FOC[e.id]?FOC[e.id].split(" "):CAT2FOC[e.k].slice()});
 /* Primär trainierte Muskelgruppen */
-const MUS={wristprep:"Handgelenke, Unterarme",wallwalk:"Schultern, Rumpf, Trizeps",wallhs:"Schultern, Rumpf, Trizeps",hstap:"Schultern, Rumpf",pikepush:"vordere Schulter, Trizeps, oberer Rücken",hsshrug:"Schultern, oberer Rücken",crow:"Handgelenke, Schultern, Rumpf",kickup:"Schultern, Rumpf",calf21:"Waden, Achillessehne",tibraisew:"Schienbeinmuskel (Tibialis anterior)",hipthrustbb:"Gesäss, Hamstrings",tibraise:"Schienbeinmuskel (Tibialis anterior)",cablecrunch:"gerade Bauchmuskeln",ballcurl1:"Hamstrings, Gesäss, Rumpf",inclcurl:"Bizeps (langer Kopf), Unterarme",dbcurl:"Bizeps, Unterarme",abs11:"gerade und schräge Bauchmuskeln, Rumpf",kbsldl:"Hamstrings, Gesäss, Gleichgewicht",dbdeadlift:"Gesäss, Hamstrings, Quadrizeps, unterer Rücken",smlunge:"Quadrizeps, Gesäss",legcurl:"Hamstrings",ballcurl:"Hamstrings, Gesäss",
+const MUS={wristprep:"Handgelenke, Unterarme",wallwalk:"Schultern, Trizeps, Rumpf, Trapez",wallhs:"Schultern, Trapez, Trizeps, Rumpf",hstap:"Schultern, Rumpf",pikepush:"vordere Schulter, Trizeps, obere Brust, Trapez",hsshrug:"Trapez, Schultern",crow:"Rumpf, Schultern, Handgelenke, Trizeps",kickup:"Schultern, Rumpf",calf21:"Waden, Achillessehne",tibraisew:"Schienbeinmuskel (Tibialis anterior)",hipthrustbb:"Gesäss, Hamstrings, Quadrizeps",tibraise:"Schienbeinmuskel (Tibialis anterior)",cablecrunch:"gerade Bauchmuskeln",ballcurl1:"Hamstrings, Gesäss, Rumpf",inclcurl:"Bizeps (langer Kopf), Unterarme",dbcurl:"Bizeps, Unterarme",abs11:"gerade und schräge Bauchmuskeln, Rumpf",kbsldl:"Hamstrings, Gesäss, unterer Rücken, Gleichgewicht",dbdeadlift:"Gesäss, Hamstrings, Quadrizeps, unterer Rücken, Unterarme",smlunge:"Quadrizeps, Gesäss, Adduktoren",legcurl:"Hamstrings, Waden",ballcurl:"Hamstrings, Gesäss",
  abdmach:"seitliches Gesäss (Abduktoren)",addmach:"Adduktoren",bandabd:"seitliches Gesäss (Abduktoren)",
- eccpull:"Latissimus, Bizeps, oberer Rücken",scappull:"unterer Trapez, Latissimus, Schulterblatt",deadhang:"Griffkraft, Unterarme, Schulter",invrow:"oberer Rücken, Latissimus, Bizeps",
- latpull:"Latissimus, Bizeps, oberer Rücken",rowstand:"oberer Rücken, hintere Schulter, Latissimus",shmach:"vordere und seitliche Schulter, Trizeps",kbpress:"Schulter, Trizeps, Rumpf",butterfly:"Brust, vordere Schulter",cablecurl:"Bizeps, Unterarme",
- hollow:"gerade Bauchmuskeln, Rumpf",deadbug:"Rumpf, gerade Bauchmuskeln",rtwist:"schräge Bauchmuskeln",situp:"gerade Bauchmuskeln, Hüftbeuger",backext:"unterer Rücken, Gesäss, Hamstrings",shtap:"Rumpf, Schulter",
-bike:"Herz-Kreislauf, Beine",treadmill:"Herz-Kreislauf, Beine",airbike:"Herz-Kreislauf, ganzer Körper",rowerg:"Herz-Kreislauf, Rücken, Beine",skierg:"Herz-Kreislauf, Rücken, Arme, Rumpf",stair:"Herz-Kreislauf, Beine, Gesäss",run:"Herz-Kreislauf, Beine",ride:"Herz-Kreislauf, Beine",
+ eccpull:"Latissimus, Bizeps, oberer Rücken, Unterarme",scappull:"unterer Trapez, Latissimus, Schulterblatt",deadhang:"Unterarme, Latissimus, Schultern",invrow:"oberer Rücken, Latissimus, Bizeps",
+ latpull:"Latissimus, Bizeps, oberer Rücken",rowstand:"oberer Rücken, hintere Schulter, Latissimus",shmach:"vordere und seitliche Schulter, Trizeps",kbpress:"vordere und seitliche Schulter, Trizeps, Rumpf",butterfly:"Brust, vordere Schulter",cablecurl:"Bizeps, Unterarme",
+ hollow:"gerade Bauchmuskeln, Rumpf",deadbug:"gerade Bauchmuskeln, Rumpf",rtwist:"schräge Bauchmuskeln",situp:"gerade Bauchmuskeln, Hüftbeuger",backext:"unterer Rücken, Gesäss, Hamstrings",shtap:"Rumpf, Schulter",
+bike:"Herz-Kreislauf, Quadrizeps, Gesäss, Waden",treadmill:"Herz-Kreislauf, Waden, Quadrizeps, Hamstrings, Gesäss",airbike:"Herz-Kreislauf, ganzer Körper",rowerg:"Herz-Kreislauf, Quadrizeps, Latissimus, oberer Rücken, Gesäss, Bizeps",skierg:"Herz-Kreislauf, Latissimus, Trizeps, Rumpf, Schultern, Beine",stair:"Herz-Kreislauf, Quadrizeps, Gesäss, Waden",run:"Herz-Kreislauf, Waden, Quadrizeps, Hamstrings, Gesäss",ride:"Herz-Kreislauf, Quadrizeps, Gesäss, Hamstrings, Waden",
  abc:"Ganzkörper",warmup:"Ganzkörper",mobroutine:"Ganzkörper (Mobilität)",stretch:"Ganzkörper (Mobilität)",
  shoulderwarm:"Schulter, Rotatorenmanschette, oberer Rücken",bandshoulder:"Rotatorenmanschette, hintere Schulter, oberer Rücken",
- skater:"Gesäss, Quadrizeps, Adduktoren, Waden",latbounds:"Gesäss, Quadrizeps, Adduktoren, Waden",
+ skater:"Gesäss, seitliches Gesäss (Abduktoren), Quadrizeps, Adduktoren, Waden",latbounds:"Gesäss, seitliches Gesäss (Abduktoren), Quadrizeps, Adduktoren, Waden",
  boxjump:"Quadrizeps, Gesäss, Waden",boxvar:"Quadrizeps, Gesäss, Waden",depth:"Quadrizeps, Gesäss, Waden",
- explsplit:"Quadrizeps, Gesäss, Adduktoren",bsqjump:"Quadrizeps, Gesäss",
- hillsprint:"Gesäss, Hamstrings, Quadrizeps, Waden",sprints:"Gesäss, Hamstrings, Quadrizeps, Waden",
+ explsplit:"Quadrizeps, Gesäss, Adduktoren, Waden",bsqjump:"Quadrizeps, Gesäss, Waden",
+ hillsprint:"Gesäss, Hamstrings, Quadrizeps, Waden, Hüftbeuger",sprints:"Hamstrings, Gesäss, Quadrizeps, Waden, Hüftbeuger",
  mbchest:"Brust, Trizeps, vordere Schulter",
- squat:"Quadrizeps, Gesäss, Adduktoren",deadlift:"Gesäss, Hamstrings, Quadrizeps, unterer Rücken",trapbar:"Quadrizeps, Gesäss, Hamstrings, unterer Rücken",
- rdl:"Hamstrings, Gesäss, unterer Rücken",splitsq:"Quadrizeps, Gesäss",bbsplitsq:"Quadrizeps, Gesäss, Rumpf",bulgsq:"Quadrizeps, Gesäss, Adduktoren",hipthrust:"Gesäss, Hamstrings",latlunge:"Adduktoren, Gesäss, Quadrizeps",
- calf:"Waden",hamiso:"Hamstrings, Gesäss",nordic:"Hamstrings",
+ squat:"Quadrizeps, Gesäss, Adduktoren, unterer Rücken",deadlift:"Gesäss, Hamstrings, unterer Rücken, Quadrizeps, Trapez, Unterarme",trapbar:"Quadrizeps, Gesäss, Hamstrings, unterer Rücken, Trapez",
+ rdl:"Hamstrings, Gesäss, unterer Rücken, Unterarme",splitsq:"Quadrizeps, Gesäss, Adduktoren",bbsplitsq:"Quadrizeps, Gesäss, Adduktoren, Rumpf",bulgsq:"Quadrizeps, Gesäss, Adduktoren",hipthrust:"Gesäss, Hamstrings",latlunge:"Adduktoren, Gesäss, Quadrizeps",
+ calf:"Waden",hamiso:"Hamstrings, Gesäss",nordic:"Hamstrings, Gesäss, Waden",
  bench:"Brust, Trizeps, vordere Schulter",incline:"obere Brust, vordere Schulter, Trizeps",
- pullup:"Latissimus, Bizeps, oberer Rücken",pullupw:"Latissimus, Bizeps, oberer Rücken",pushup:"Brust, Trizeps, vordere Schulter",
- lmpress:"Schulter, Trizeps, obere Brust",shpress:"vordere und seitliche Schulter, Trizeps",lmpressst:"Schulter, Trizeps, obere Brust",
- row1:"Latissimus, oberer Rücken, Bizeps",rowchest:"oberer Rücken, Latissimus, Bizeps",cablerow:"Latissimus, oberer Rücken, Bizeps",dips:"Trizeps, Brust, vordere Schulter",dipsw:"Trizeps, Brust, vordere Schulter",
- flies:"Brust, vordere Schulter",latraise:"seitliche Schulter",curls:"Bizeps, Unterarme",pushdown:"Trizeps",ropepushdown:"Trizeps",facepull:"hintere Schulter, oberer Rücken, Rotatorenmanschette",
- pallof:"Rumpf, schräge Bauchmuskeln",chop:"schräge Bauchmuskeln, Rumpf, Schulter",birddog:"Rumpf, unterer Rücken, Gesäss",
- lmrot:"schräge Bauchmuskeln, Rumpf, Gesäss, Schulter",sprow:"seitlicher Rumpf, schräge Bauchmuskeln, oberer Rücken",
- mbrot:"schräge Bauchmuskeln, Rumpf, Gesäss",rollout:"gerade Bauchmuskeln, Rumpf, Schulter",plank:"gerade Bauchmuskeln, Rumpf",
+ pullup:"Latissimus, Bizeps, oberer Rücken, Unterarme",pullupw:"Latissimus, Bizeps, oberer Rücken, Unterarme",pushup:"Brust, Trizeps, vordere Schulter, Rumpf",
+ lmpress:"vordere Schulter, obere Brust, Trizeps, Rumpf",shpress:"vordere und seitliche Schulter, Trizeps, Trapez",lmpressst:"vordere Schulter, obere Brust, Trizeps, Rumpf",
+ row1:"Latissimus, oberer Rücken, Bizeps, hintere Schulter",rowchest:"oberer Rücken, Latissimus, hintere Schulter, Bizeps",cablerow:"Latissimus, oberer Rücken, Bizeps, hintere Schulter",dips:"Trizeps, Brust, vordere Schulter",dipsw:"Trizeps, Brust, vordere Schulter",
+ flies:"Brust, vordere Schulter",latraise:"seitliche Schulter, Trapez",curls:"Bizeps, Unterarme",pushdown:"Trizeps",ropepushdown:"Trizeps",facepull:"hintere Schulter, oberer Rücken, Rotatorenmanschette",
+ pallof:"schräge Bauchmuskeln, Rumpf",chop:"schräge Bauchmuskeln, Rumpf, Schulter",birddog:"Rumpf, unterer Rücken, Gesäss",
+ lmrot:"schräge Bauchmuskeln, Rumpf, Gesäss, Schulter",sprow:"seitlicher Rumpf, schräge Bauchmuskeln, oberer Rücken, Latissimus",
+ mbrot:"schräge Bauchmuskeln, Rumpf, Gesäss",rollout:"gerade Bauchmuskeln, Rumpf, Latissimus, Schulter",plank:"gerade Bauchmuskeln, Rumpf",
  copenhagen:"Adduktoren, seitlicher Rumpf",flutter:"untere Bauchmuskeln, Hüftbeuger",dslr:"untere Bauchmuskeln, Hüftbeuger",
  scissor:"untere Bauchmuskeln, Hüftbeuger",bottomup:"untere Bauchmuskeln",bicycle:"schräge Bauchmuskeln, gerade Bauchmuskeln",
  spiderman:"Rumpf, schräge Bauchmuskeln, Hüftbeuger",lowerabs:"untere Bauchmuskeln"
@@ -1905,6 +1907,7 @@ function openEx(id,from){exOpen=id;if(from)exReturn=from;const e=exInfo(id);cons
    ${im.src.length?`<div class="bigimgs">${im.src.map(u=>`<img src="${esc(u.replace("mqdefault","hqdefault"))}" alt="${esc(e.n)}" onerror="this.remove()">`).join("")}</div><div class="imgsrc">${srcTxt}</div>`:`<p class="empty">Noch kein Bild für diese Übung.</p>`}
    ${dose(e)?`<div><b>${esc(dose(e))}</b></div>`:""}
    ${musOf(id)?`<div class="matlist"><b>Muskeln:</b> ${esc(musOf(id))}</div>`:""}
+   ${exHeatHTML(id)}
    ${matLine(id)?`<div class="matlist"><b>Material:</b> ${esc(matLine(id))}</div>`:""}
    ${e.b?`<p class="note">${esc(e.b)}</p>`:""}
    ${histHTML(id)}
@@ -1942,16 +1945,16 @@ const MNAME={chest:"Brust",frontdelt:"Schulter vorne",sidedelt:"Schulter seitlic
 const MRULES=[
  [/achilles/i,{calves:.5}],[/schienbein|tibialis/i,{tibialis:1}],[/seitliches gesäss|abduktor/i,{abductors:1}],[/gesäss|po\b/i,{glutes:1}],
  [/hamstring|beinbeuger|oberschenkel-rückseite/i,{hamstrings:1}],[/quadrizeps/i,{quads:1}],[/adduktor/i,{adductors:1}],[/wade/i,{calves:1}],[/hüftbeuger/i,{hipflex:1}],
- [/gerade und schräge/i,{abs:1,obliques:1}],[/schräge|seitlicher rumpf/i,{obliques:1}],[/bauch/i,{abs:1}],[/rumpf/i,{abs:.6,obliques:.5,lowerback:.4}],
+ [/gerade und schräge/i,{abs:1,obliques:1}],[/schräge|seitlicher rumpf/i,{obliques:1}],[/bauch/i,{abs:1}],[/rumpf/i,{abs:1,obliques:.8,lowerback:.6}],
  [/unterer rücken/i,{lowerback:1}],[/unterer trapez|schulterblatt|oberer rücken/i,{upperback:1,traps:.4}],[/trapez|nacken/i,{traps:1}],[/latissimus/i,{lats:1}],[/rücken/i,{lats:.7,upperback:.7,lowerback:.4}],
  [/brust/i,{chest:1}],[/vordere und seitliche schulter/i,{frontdelt:1,sidedelt:1}],[/vordere schulter/i,{frontdelt:1}],[/seitliche schulter/i,{sidedelt:1}],[/hintere schulter/i,{reardelt:1}],
- [/rotatorenmanschette/i,{reardelt:.6,upperback:.3}],[/schulter/i,{frontdelt:.7,sidedelt:.7,reardelt:.5}],
+ [/rotatorenmanschette/i,{reardelt:.6,upperback:.3}],[/schulter/i,{frontdelt:1,sidedelt:.85,reardelt:.55}],
  [/trizeps/i,{triceps:1}],[/bizeps/i,{biceps:1}],[/unterarm|griff|handgelenk/i,{forearms:1}],[/\barme\b/i,{biceps:.7,triceps:.7}],
  [/^beine$/i,{quads:.7,hamstrings:.6,glutes:.5,calves:.5}],[/ganzkörper(?! \(mob)|ganzer körper/i,{quads:.3,glutes:.3,hamstrings:.3,chest:.3,lats:.3,upperback:.3,frontdelt:.3,abs:.3,calves:.3,triceps:.2,biceps:.2}]];
 const CATMUS={beine:"Quadrizeps, Gesäss, Hamstrings",ober:"Brust, Latissimus, Schultern",rumpf:"Bauch, schräge Bauchmuskeln",plyo:"Quadrizeps, Gesäss, Waden"};
 function musShares(id){const e=exById(id)||{};let txt=e.mu||MUS[id]||"";
   if(!txt&&e.k&&CATMUS[e.k])txt=CATMUS[e.k];const out={};
-  txt.split(/,\s*/).forEach((p,i)=>{const role=i===0?1:i===1?.75:i===2?.55:.45;const r=MRULES.find(([re])=>re.test(p.trim()));if(!r)return;
+  let i=0;txt.split(/,\s*/).forEach(p=>{const r=MRULES.find(([re])=>re.test(p.trim()));if(!r)return;const role=i===0?1:i===1?.75:i===2?.55:.45;i++;
     Object.entries(r[1]).forEach(([m,f])=>{out[m]=Math.max(out[m]||0,f*role)})});return out}
 /* Punkte pro Muskel: erledigte Sätze × Anteil × Einsatz (🔥 mehr geschafft zählt mehr) */
 function heatScores(x){const S={};(x.items||[]).forEach(y=>{if(isSimpleId(y.id))return;const sh=musShares(y.id);let load=0;
@@ -2000,6 +2003,8 @@ function heatHTML(x){const S=heatScores(x);const L=Object.entries(S).filter(([,v
   const mx=Math.max(6,L[0][1]);
   return `<div class="heat"><div class="heatgrid">${heatSVG(S,mx)}<div class="htop"><div class="eyebrow">Am meisten trainiert</div>${L.slice(0,6).map(([k,v])=>`<div class="hbar"><span class="hn">${esc(MNAME[k])}</span><span class="hb"><i style="width:${Math.max(6,Math.round(v/mx*100))}%;background:${heatCol(v/mx)}"></i></span><span class="hs">≈ ${Math.max(1,Math.round(v))} ${Math.round(v)===1?"Satz":"Sätze"}</span></div>`).join("")}
     <div class="hleg"><span>wenig</span><i></i><span>viel</span></div></div></div></div>`}
+function exHeatHTML(id){const S=musShares(id);if(!Object.keys(S).length)return "";
+  return `<div class="heat exheat">${heatSVG(S,1)}<div class="hleg2"><span><i style="background:${heatCol(1)}"></i>Hauptmuskel</span><span><i style="background:${heatCol(.55)}"></i>mittrainiert</span></div></div>`}
 const heatModal=document.getElementById("heatModal");
 function openHeat(i){const x=hist()[i];if(!x)return;const h=heatHTML(x);if(!h)return;
   document.getElementById("heatBody").innerHTML=`<h2 id="heatTitle">Training gespeichert ✓</h2><p class="hint">${esc(x.t||"Training")} · So stark wurden deine Muskeln heute trainiert.</p>${h}`;
