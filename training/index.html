@@ -210,6 +210,23 @@ body[data-mode="edit"] .item.opt{background:var(--bg);border-style:dashed}
 .htab td{padding:3px 0;font-weight:600}
 .setbox.addset{background:transparent;border:2px solid var(--line);color:var(--ink);min-width:44px;font-size:1rem;cursor:pointer}
 .setbox.addset:hover{border-color:var(--accent)}
+.heat{--heat0:color-mix(in srgb,var(--ink) 16%,var(--surface));--hbody:color-mix(in srgb,var(--ink) 7%,var(--surface))}
+.heatgrid{display:grid;grid-template-columns:1fr;gap:14px}
+.hfigs{max-width:520px;margin:0 auto;width:100%}
+.hfigs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.hfig{margin:0;text-align:center}.hfig svg{width:100%;height:auto;max-height:260px;display:block;margin:0 auto}
+.hfig figcaption{font-size:.75rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-top:2px}
+.hbase>*{fill:var(--hbody)}.hm{stroke:var(--surface);stroke-width:.6;stroke-linejoin:round}
+.htop{display:flex;flex-direction:column;gap:7px}
+.hbar{display:grid;grid-template-columns:minmax(0,1fr) 72px auto;gap:8px;align-items:center;font-size:.86rem}
+.hbar .hn{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hbar .hb{height:8px;border-radius:99px;background:var(--heat0);overflow:hidden}.hbar .hb i{display:block;height:100%;border-radius:99px}
+.hbar .hs{font-size:.78rem;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.hleg{display:flex;align-items:center;gap:8px;font-size:.75rem;color:var(--muted);margin-top:4px}
+.hleg i{flex:1;max-width:140px;height:8px;border-radius:99px;background:linear-gradient(90deg,hsl(52 95% 72%),hsl(26 95% 60%),hsl(0 95% 48%))}
+.heatbox{max-width:640px}
+.heatdet{margin:10px 0 4px}.heatdet>summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:.9rem;padding:4px 0;min-height:32px;display:flex;align-items:center}
+.donebtns{display:flex;flex-wrap:wrap;gap:8px}
 .donecard{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--c-warm-bg);border:1px solid var(--ok);border-radius:10px;padding:12px 14px}
 .donecard div{display:flex;flex-direction:column;min-width:0}.donecard span{font-size:.85rem;color:var(--muted)}
 .ssbtn{align-self:flex-start;min-height:40px;padding:6px 12px;font-size:.88rem;border:1.5px dashed var(--line);background:transparent;color:var(--ink);border-radius:10px}
@@ -701,6 +718,14 @@ textarea#planText{min-height:140px;font-size:.85rem;background:var(--bg)}
       <textarea id="planText" readonly aria-label="Einheit als Text"></textarea>
       <button type="button" class="linkbtn" id="pasteLinkBtn2" style="align-self:flex-start;padding:0">Geteilten Link einfügen</button>
     </div>
+  </div>
+</div>
+
+<div id="heatModal" class="modal" hidden>
+  <div class="modalbox heatbox" role="dialog" aria-modal="true" aria-labelledby="heatTitle">
+    <button type="button" class="modalclose" data-close="1" aria-label="Schliessen">×</button>
+    <div id="heatBody"></div>
+    <button type="button" class="primary" data-close="1" style="margin-top:6px">Fertig</button>
   </div>
 </div>
 
@@ -1286,7 +1311,7 @@ function sessMat(c){const out=[];c.items.forEach(it=>matOf(it.id).forEach(m=>{if
   return out.filter(f=>!(f.includes(" oder ")&&f.split(" oder ").some(x=>out.includes(x))))}
 function doneCardHTML(){const c=cur();if(c.items.some(it=>(it.log||[]).length))return "";const h=lastSessHist(c);if(!h||Date.now()-h.d>36*3600e3)return "";
   let n=0;h.items.forEach(x=>n+=x.log.length);
-  return `<div class="donecard" id="doneCard"><div><b>✓ Training gespeichert</b><span>${new Date(h.d).toLocaleDateString("de-CH")} · ${n} Sätze · alle Details unter «Stats»</span></div><button type="button" class="primary" data-sendlast="1">Ergebnis an Coach senden</button></div>`}
+  return `<div class="donecard" id="doneCard"><div><b>✓ Training gespeichert</b><span>${new Date(h.d).toLocaleDateString("de-CH")} · ${n} Sätze · alle Details unter «Stats»</span></div><span class="donebtns"><button type="button" data-heatlast="1">🔥 Muskel-Heatmap</button><button type="button" class="primary" data-sendlast="1">Ergebnis an Coach senden</button></span></div>`}
 function renderProgress(){const sb=document.getElementById("saveSessBtn");if(sb)sb.hidden=!(cur().free&&cur().items.length);const el=document.getElementById("progress");if(!el)return;const t=totals(cur());
   const dc=document.getElementById("doneSlot");if(dc)dc.innerHTML=doneCardHTML();
   const pct=t.plan?Math.round(100*t.done/t.plan):0;
@@ -1324,7 +1349,8 @@ function bestKg(log){let m=null;log.forEach(e=>{const k=parseFloat(String(e.kg||
 function finishTraining(){const c=cur();const items=c.items.filter(it=>(it.log||[]).length).map(it=>({id:it.id,n:it.n,s:it.s,w:it.w,p:it.p,r:it.r,ss:!!it.ss,log:it.log.map(e=>Object.assign({},e))}));
   if(!items.length){flash("Noch keine Sätze erfasst.");return}
   hist().push({d:Date.now(),sid:c.id,t:c.t,items});c.items.forEach(it=>{it.log=[];it.xs=0});if(c.free){c.items=[];c.t="Freies Training"}else{c.items=c.items.filter(it=>!it.temp);c.items.forEach(it=>{delete it.added;delete it.skip});if(c.items[0])c.items[0].ss=false}save();renderAll();flash(`Gespeichert ✓ – ${items.length} Übungen im Verlauf`);
-  const dc=document.getElementById("doneCard");if(dc)dc.scrollIntoView({block:"center",behavior:"smooth"})}
+  const dc=document.getElementById("doneCard");if(dc)dc.scrollIntoView({block:"center",behavior:"smooth"});
+  try{openHeat(hist().length-1)}catch(e){}}
 /* Aufwärmen & Mobilität: nur «erledigt», keine Werte und keine Stats */
 /* Cardio: Dauer, Distanz, Watt, Höhenmeter, kcal statt Wdh/Gewicht */
 const CF=[["min","Dauer","Min"],["km","Distanz","km"],["w","Watt (Ø)","W"],["hm","Höhenmeter","Hm"],["kcal","Kalorien","kcal"]];
@@ -1618,6 +1644,7 @@ function renderStats(){const el=document.getElementById("statsView");if(!el)retu
       <div class="dhead"><div class="eyebrow">${new Date(x.d).toLocaleDateString("de-CH",{weekday:"long",day:"2-digit",month:"long",year:"numeric"})} · ${new Date(x.d).toLocaleTimeString("de-CH",{hour:"2-digit",minute:"2-digit"})}</div><span class="hacts">${hIcons(statSel,fmtDateY(x.d))}</span></div>
       <div class="htitlerow"><h2 class="stitle" id="hTitle">${esc(x.t||"Training")}</h2>${statsView?"":`<button type="button" class="hbtn" data-hren="${statSel}" aria-label="Training umbenennen" title="Umbenennen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>`}</div>
       <div class="summary"><span><b>${x.items.length}</b> Übungen</span><span><b>${n}</b> Sätze</span></div>
+      ${(()=>{const h=heatHTML(x);return h?`<details class="heatdet" open><summary>Muskel-Heatmap</summary>${h}</details>`:""})()}
       <div class="items">${x.items.map(y=>{const e=EXBY[y.id]||{n:y.n,k:"eigen"};const fake={w:y.w};
         return `<div class="item c-${esc(e.k||"eigen")}"><div class="ihead">${thumbHTML(y.id,e.n,e.v)}<div class="iname">${nameHTML(e.n||y.n)}${y.w?`<span class="idose">Ziel: ${esc(y.w)}</span>`:""}</div>${miniSpark(y.id)}</div>
           <div class="sets">${isSimpleId(y.id)?`<span class="donetag">✓ Erledigt</span>`:y.log.map((z,j)=>`<span class="setbox ${z.st}" aria-label="Satz ${j+1}: ${esc(setTxt(z,y.w))}"><span class="sv">${z.st==="more"?`<span class="fire" aria-hidden="true">🔥</span>`:""}${esc(setVal(fake,z))}</span>${z.kg?`<small>${esc(kgTxt(z.kg))}</small>`:""}</span>`).join("")}</div><div class="bigchart" data-big="${esc(y.id)}" hidden></div></div>`}).join("")}</div>
@@ -1705,6 +1732,7 @@ document.addEventListener("click",e=>{
   const hs=t.closest("[data-hsend]");if(hs){copyOrShare(histEntryText(hist()[+hs.dataset.hsend]),"Ergebnis kopiert – jetzt dem Coach schicken.","Trainingsergebnis");return}
   const hd=t.closest("[data-hdel]");if(hd){if(!hd._arm){hd._arm=true;const icon=hd.classList.contains("hbtn");if(!icon)hd.textContent="Wirklich löschen?";else{hd.title="Nochmals tippen zum Löschen";flash("Nochmals auf den Mülleimer tippen zum Löschen")}hd.classList.add("warn");setTimeout(()=>{hd._arm=false;if(!icon)hd.textContent=hd.dataset.label||"Löschen";hd.classList.remove("warn")},4000);return}
     {const [h]=hist().splice(+hd.dataset.hdel,1);if(h)(state.delH=state.delH||[]).push(h.d+"|"+h.sid)}statSel=null;save();renderAll();flash("Training gelöscht");return}
+  if(t.closest("[data-heatlast]")){const h=lastSessHist(cur());const i=hist().indexOf(h);if(i>=0)openHeat(i);return}
   if(t.closest("[data-sendlast]")){copyOrShare(resultText(),"Ergebnis kopiert – jetzt dem Coach schicken.","Trainingsergebnis");return}
   const as=t.closest("[data-addset]");if(as){const u=as.closest("[data-u]").dataset.u;const it=cur().items.find(x=>x.u===u);it.xs=(it.xs||0)+1;save();renderItems(`[data-u="${u}"] [data-addset]`);renderBar();flash(`Satz hinzugefügt – jetzt ${plannedSets(it)} Sätze`);return}
   const rs=t.closest("[data-rmset]");if(rs){const u=rs.closest("[data-u]").dataset.u;const it=cur().items.find(x=>x.u===u);it.xs=Math.max(0,(it.xs||0)-1);save();renderItems(`[data-u="${u}"] [data-addset]`);renderBar();return}
@@ -1906,9 +1934,81 @@ exModal.addEventListener("change",async e=>{if(e.target.id!=="exImgFile")return;
   if(await setOwnImg(id,e.target.files[0])){rerenderImgs();openEx(id);flash("Bild gespeichert")}});
 function rerenderImgs(){renderItems();if(state.mode==="edit")renderLib()}
 
+/* ===== Muskel-Heatmap nach dem Training ===== */
+const MNAME={chest:"Brust",frontdelt:"Schulter vorne",sidedelt:"Schulter seitlich",reardelt:"Schulter hinten",traps:"Trapez / Nacken",upperback:"Oberer Rücken",lats:"Latissimus",lowerback:"Unterer Rücken",
+ biceps:"Bizeps",triceps:"Trizeps",forearms:"Unterarme",abs:"Gerader Bauch",obliques:"Seitlicher Bauch",hipflex:"Hüftbeuger",glutes:"Gesäss",abductors:"Seitliches Gesäss",adductors:"Adduktoren",
+ quads:"Quadrizeps",hamstrings:"Beinbeuger (Hamstrings)",calves:"Waden",tibialis:"Schienbein"};
+/* Muskel-Text einer Übung (z.B. «Gesäss, Hamstrings, Rumpf») -> {muskel: Anteil} */
+const MRULES=[
+ [/achilles/i,{calves:.5}],[/schienbein|tibialis/i,{tibialis:1}],[/seitliches gesäss|abduktor/i,{abductors:1}],[/gesäss|po\b/i,{glutes:1}],
+ [/hamstring|beinbeuger|oberschenkel-rückseite/i,{hamstrings:1}],[/quadrizeps/i,{quads:1}],[/adduktor/i,{adductors:1}],[/wade/i,{calves:1}],[/hüftbeuger/i,{hipflex:1}],
+ [/gerade und schräge/i,{abs:1,obliques:1}],[/schräge|seitlicher rumpf/i,{obliques:1}],[/bauch/i,{abs:1}],[/rumpf/i,{abs:.6,obliques:.5,lowerback:.4}],
+ [/unterer rücken/i,{lowerback:1}],[/unterer trapez|schulterblatt|oberer rücken/i,{upperback:1,traps:.4}],[/trapez|nacken/i,{traps:1}],[/latissimus/i,{lats:1}],[/rücken/i,{lats:.7,upperback:.7,lowerback:.4}],
+ [/brust/i,{chest:1}],[/vordere und seitliche schulter/i,{frontdelt:1,sidedelt:1}],[/vordere schulter/i,{frontdelt:1}],[/seitliche schulter/i,{sidedelt:1}],[/hintere schulter/i,{reardelt:1}],
+ [/rotatorenmanschette/i,{reardelt:.6,upperback:.3}],[/schulter/i,{frontdelt:.7,sidedelt:.7,reardelt:.5}],
+ [/trizeps/i,{triceps:1}],[/bizeps/i,{biceps:1}],[/unterarm|griff|handgelenk/i,{forearms:1}],[/\barme\b/i,{biceps:.7,triceps:.7}],
+ [/^beine$/i,{quads:.7,hamstrings:.6,glutes:.5,calves:.5}],[/ganzkörper(?! \(mob)|ganzer körper/i,{quads:.3,glutes:.3,hamstrings:.3,chest:.3,lats:.3,upperback:.3,frontdelt:.3,abs:.3,calves:.3,triceps:.2,biceps:.2}]];
+const CATMUS={beine:"Quadrizeps, Gesäss, Hamstrings",ober:"Brust, Latissimus, Schultern",rumpf:"Bauch, schräge Bauchmuskeln",plyo:"Quadrizeps, Gesäss, Waden"};
+function musShares(id){const e=exById(id)||{};let txt=e.mu||MUS[id]||"";
+  if(!txt&&e.k&&CATMUS[e.k])txt=CATMUS[e.k];const out={};
+  txt.split(/,\s*/).forEach((p,i)=>{const role=i===0?1:i===1?.75:i===2?.55:.45;const r=MRULES.find(([re])=>re.test(p.trim()));if(!r)return;
+    Object.entries(r[1]).forEach(([m,f])=>{out[m]=Math.max(out[m]||0,f*role)})});return out}
+/* Punkte pro Muskel: erledigte Sätze × Anteil × Einsatz (🔥 mehr geschafft zählt mehr) */
+function heatScores(x){const S={};(x.items||[]).forEach(y=>{if(isSimpleId(y.id))return;const sh=musShares(y.id);let load=0;
+    if(isCardioId(y.id))(y.log||[]).forEach(z=>{const m=parseFloat(z.c&&z.c.min||z.min||0);load+=m?Math.min(4,m/12):1});
+    else (y.log||[]).forEach(z=>load+=z.st==="more"?1.15:z.st==="less"?.85:1);
+    Object.entries(sh).forEach(([m,f])=>S[m]=(S[m]||0)+load*f)});return S}
+function heatCol(v){if(!(v>0))return "var(--heat0)";const t=Math.min(1,v);
+  const h=52-52*t,l=72-24*t,s=95;return `hsl(${h.toFixed(0)} ${s}% ${l.toFixed(0)}%)`}
+const HBASE={/* Silhouetten */
+ front:`<ellipse cx="60" cy="20" rx="11" ry="13"/><rect x="54" y="30" width="12" height="12" rx="3"/><path d="M40 44 Q60 38 80 44 L88 52 Q90 70 84 80 L80 112 Q82 118 78 122 L42 122 Q38 118 40 112 L36 80 Q30 70 32 52 Z"/><path d="M30 50 Q22 70 24 92 L21 118 Q24 126 29 120 L32 96 Q38 76 38 58 Z"/><path d="M90 50 Q98 70 96 92 L99 118 Q96 126 91 120 L88 96 Q82 76 82 58 Z"/><path d="M42 114 Q36 150 42 176 Q40 200 44 228 L52 232 L54 228 Q52 200 54 176 Q58 150 59 120 Z"/><path d="M78 114 Q84 150 78 176 Q80 200 76 228 L68 232 L66 228 Q68 200 66 176 Q62 150 61 120 Z"/>`,
+ back:`<ellipse cx="60" cy="20" rx="11" ry="13"/><rect x="54" y="30" width="12" height="12" rx="3"/><path d="M40 44 Q60 38 80 44 L88 52 Q90 70 84 80 L80 112 Q82 118 78 122 L42 122 Q38 118 40 112 L36 80 Q30 70 32 52 Z"/><path d="M30 50 Q22 70 24 92 L21 118 Q24 126 29 120 L32 96 Q38 76 38 58 Z"/><path d="M90 50 Q98 70 96 92 L99 118 Q96 126 91 120 L88 96 Q82 76 82 58 Z"/><path d="M42 114 Q36 150 42 176 Q40 200 44 228 L52 232 L54 228 Q52 200 54 176 Q58 150 59 120 Z"/><path d="M78 114 Q84 150 78 176 Q80 200 76 228 L68 232 L66 228 Q68 200 66 176 Q62 150 61 120 Z"/>`,
+ side:`<ellipse cx="62" cy="20" rx="11" ry="13"/><rect x="55" y="30" width="11" height="13" rx="3"/><path d="M50 40 L68 40 Q80 50 78 68 Q76 92 72 112 Q70 120 64 122 L46 122 Q42 112 46 96 Q42 76 46 58 Q46 46 50 40 Z"/><path d="M54 50 Q50 70 54 92 Q56 106 58 118 L64 120 Q68 106 66 92 Q70 70 66 52 Z"/><path d="M46 116 Q42 140 50 170 Q46 196 50 226 L52 232 L70 234 L70 229 L60 226 Q62 200 60 172 Q72 144 66 116 Z"/>`};
+const HMUS={/* Muskelflächen: [Muskel, Pfad] */
+ front:[["traps","M53 40 L42 46 L53 47 Z M67 40 L78 46 L67 47 Z"],["frontdelt","M41 46 Q31 48 31 60 Q34 64 40 60 Q42 54 44 48 Z M79 46 Q89 48 89 60 Q86 64 80 60 Q78 54 76 48 Z"],
+  ["sidedelt","M31 52 Q29 58 31 62 L34 60 Q33 55 35 50 Z M89 52 Q91 58 89 62 L86 60 Q87 55 85 50 Z"],
+  ["chest","M59 47 L45 48 Q40 56 42 64 Q48 70 59 68 Z M61 47 L75 48 Q80 56 78 64 Q72 70 61 68 Z"],
+  ["biceps","M32 64 Q28 74 30 86 L35 86 Q38 76 37 64 Z M88 64 Q92 74 90 86 L85 86 Q82 76 83 64 Z"],
+  ["forearms","M29 90 Q24 102 23 114 L28 116 Q32 104 34 92 Z M91 90 Q96 102 97 114 L92 116 Q88 104 86 92 Z"],
+  ["abs","M53 71 L67 71 L66 108 Q60 112 54 108 Z"],["obliques","M44 70 L51 72 L52 106 L46 110 Q42 90 44 70 Z M76 70 L69 72 L68 106 L74 110 Q78 90 76 70 Z"],
+  ["hipflex","M47 112 L55 114 L56 122 L50 120 Z M73 112 L65 114 L64 122 L70 120 Z"],
+  ["quads","M43 120 Q38 146 44 170 L52 172 Q56 150 55 124 Q50 118 43 120 Z M77 120 Q82 146 76 170 L68 172 Q64 150 65 124 Q70 118 77 120 Z"],
+  ["adductors","M56 124 Q59 138 57 154 L54 152 Q55 138 55 124 Z M64 124 Q61 138 63 154 L66 152 Q65 138 65 124 Z"],
+  ["tibialis","M45 180 Q43 200 46 222 L49 222 Q49 200 50 180 Z M75 180 Q77 200 74 222 L71 222 Q71 200 70 180 Z"],
+  ["calves","M51 182 Q55 196 52 214 L50 214 Q51 196 50 182 Z M69 182 Q65 196 68 214 L70 214 Q69 196 70 182 Z"]],
+ back:[["traps","M60 36 L46 46 L60 74 L74 46 Z"],["reardelt","M41 46 Q31 48 31 60 Q34 64 40 60 Q42 54 44 48 Z M79 46 Q89 48 89 60 Q86 64 80 60 Q78 54 76 48 Z"],
+  ["upperback","M46 50 L58 58 L58 76 L48 70 Z M74 50 L62 58 L62 76 L72 70 Z"],
+  ["lats","M42 62 Q40 80 50 98 L58 94 L58 80 L47 72 Z M78 62 Q80 80 70 98 L62 94 L62 80 L73 72 Z"],
+  ["triceps","M32 62 Q28 74 30 86 L36 86 Q38 74 37 62 Z M88 62 Q92 74 90 86 L84 86 Q82 74 83 62 Z"],
+  ["forearms","M29 90 Q24 102 23 114 L28 116 Q32 104 34 92 Z M91 90 Q96 102 97 114 L92 116 Q88 104 86 92 Z"],
+  ["lowerback","M53 96 L67 96 L67 112 L53 112 Z"],["abductors","M41 106 Q38 114 42 120 L48 114 Z M79 106 Q82 114 78 120 L72 114 Z"],
+  ["glutes","M43 114 Q42 130 52 134 Q59 132 59 116 Q52 110 43 114 Z M77 114 Q78 130 68 134 Q61 132 61 116 Q68 110 77 114 Z"],
+  ["hamstrings","M43 138 Q40 156 45 172 L52 172 Q55 154 56 138 Z M77 138 Q80 156 75 172 L68 172 Q65 154 64 138 Z"],
+  ["adductors","M56 136 Q58 146 57 156 L55 155 Q55 146 55 136 Z M64 136 Q62 146 63 156 L65 155 Q65 146 65 136 Z"],
+  ["calves","M44 182 Q42 198 47 214 L52 214 Q55 198 53 182 Q48 178 44 182 Z M76 182 Q78 198 73 214 L68 214 Q65 198 67 182 Q72 178 76 182 Z"]],
+ side:[["traps","M51 40 L63 40 L58 48 L50 47 Z"],["sidedelt","M53 48 Q60 44 67 50 Q68 58 62 62 Q55 60 53 54 Z"],["chest","M68 48 Q79 54 76 68 L68 68 Q70 58 67 50 Z"],
+  ["lats","M47 58 Q44 74 50 92 L53 90 Q52 74 53 58 Z"],["obliques","M56 76 L68 76 L68 104 L54 106 Q55 90 56 76 Z"],["abs","M70 72 Q76 88 72 108 L68 108 L68 72 Z"],
+  ["lowerback","M46 92 L51 92 L52 112 L47 112 Q45 102 46 92 Z"],
+  ["triceps","M54 62 Q52 74 55 88 L59 88 Q58 74 58 62 Z"],["biceps","M61 64 Q66 74 64 88 L60 88 Q61 74 60 64 Z"],["forearms","M56 92 Q58 106 59 116 L64 116 Q65 104 63 92 Z"],
+  ["glutes","M46 112 Q40 126 48 134 Q55 132 56 118 Z"],["hipflex","M64 114 L70 114 L67 122 L62 120 Z"],
+  ["quads","M58 122 Q70 142 64 168 L58 168 Q60 146 56 124 Z"],["hamstrings","M47 136 Q46 154 52 168 L57 168 Q56 150 55 134 Z"],
+  ["calves","M50 178 Q45 196 51 216 L55 216 Q57 196 56 178 Z"],["tibialis","M57 178 Q61 198 59 222 L56 222 Q57 198 56 178 Z"]]};
+function heatSVG(S,mx){const v=k=>(S[k]||0)/mx;
+  const one=(view,lab)=>`<figure class="hfig"><svg viewBox="16 4 88 234" role="img" aria-label="${lab}"><g class="hbase">${HBASE[view]}</g>${HMUS[view].map(([k,d])=>`<path d="${d}" fill="${heatCol(v(k))}" class="hm"><title>${esc(MNAME[k])}</title></path>`).join("")}</svg><figcaption>${lab}</figcaption></figure>`;
+  return `<div class="hfigs">${one("front","Vorne")}${one("side","Seite")}${one("back","Hinten")}</div>`}
+function heatHTML(x){const S=heatScores(x);const L=Object.entries(S).filter(([,v])=>v>=.3).sort((a,b)=>b[1]-a[1]);if(!L.length)return "";
+  const mx=Math.max(6,L[0][1]);
+  return `<div class="heat"><div class="heatgrid">${heatSVG(S,mx)}<div class="htop"><div class="eyebrow">Am meisten trainiert</div>${L.slice(0,6).map(([k,v])=>`<div class="hbar"><span class="hn">${esc(MNAME[k])}</span><span class="hb"><i style="width:${Math.max(6,Math.round(v/mx*100))}%;background:${heatCol(v/mx)}"></i></span><span class="hs">≈ ${Math.max(1,Math.round(v))} ${Math.round(v)===1?"Satz":"Sätze"}</span></div>`).join("")}
+    <div class="hleg"><span>wenig</span><i></i><span>viel</span></div></div></div></div>`}
+const heatModal=document.getElementById("heatModal");
+function openHeat(i){const x=hist()[i];if(!x)return;const h=heatHTML(x);if(!h)return;
+  document.getElementById("heatBody").innerHTML=`<h2 id="heatTitle">Training gespeichert ✓</h2><p class="hint">${esc(x.t||"Training")} · So stark wurden deine Muskeln heute trainiert.</p>${h}`;
+  heatModal.hidden=false;heatModal.querySelector(".modalclose").focus()}
+heatModal.addEventListener("click",e=>{if(e.target===heatModal||e.target.closest("[data-close]"))heatModal.hidden=true});
+
 /* Escape schliesst den obersten Dialog */
 document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;
-  if(!logModal.hidden)closeLog();else if(!exModal.hidden)closeEx();else if(!pasteModal.hidden)pasteModal.hidden=true});
+  if(!heatModal.hidden)heatModal.hidden=true;else if(!logModal.hidden)closeLog();else if(!exModal.hidden)closeEx();else if(!pasteModal.hidden)pasteModal.hidden=true});
 
 /* Teilen per Link */
 function b64url(bytes){let bin="";bytes.forEach(b=>bin+=String.fromCharCode(b));return btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
