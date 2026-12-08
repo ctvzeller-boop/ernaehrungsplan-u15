@@ -1360,7 +1360,7 @@ function renderToday(){
   const hc=document.getElementById("hCheck");if(hc&&window.CZW){hc.innerHTML=diff===0?CZW.cardHTML():"";
     if(!hc._czw){hc._czw=1;CZW.bindCard(hc,{statsHref:"stats/",onChange:()=>renderToday(),sleep:()=>{const y=state.sleepWeek[wkey(addDays(new Date(),-1))]||{};return {bed:y.bed||"",wake:y.wake||""}}})}}
   /* Teamtrainings und Spiele aus der Planung der Coaches */
-  const ht=document.getElementById("hTeam");if(ht&&window.CZW&&CZW.teamHTML){ht.innerHTML=CZW.teamHTML(hDate);if(!ht._czw){ht._czw=1;document.addEventListener("czw-team",()=>renderToday())}}
+  const ht=document.getElementById("hTeam");if(ht&&window.CZW&&CZW.teamHTML){ht.innerHTML=CZW.teamHTML(hDate);if(!ht._czw){ht._czw=1;document.addEventListener("czw-team",()=>renderToday());ht.addEventListener("click",e=>{if(e.target.closest("[data-czw=su]"))CZW.openSuSetup(()=>renderToday())});CZW.suSync()}}
   document.getElementById("hDateSub").textContent=`${DAYS[idx][1]}, ${hDate.getDate()}. ${MONTHS[hDate.getMonth()]}`;
   // Hero
   document.getElementById("hHero").innerHTML=`<div class="hero" data-t="${d.t||""}">

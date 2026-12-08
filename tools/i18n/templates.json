@@ -1002,5 +1002,21 @@
  [
   "Ø {0} Min.",
   "Avg {0} min"
+ ],
+ [
+  "Meine Mannschaften ({0})",
+  "My teams ({0})"
+ ],
+ [
+  "gegen {0}",
+  "vs {0}"
+ ],
+ [
+  "Spiel gegen {0}",
+  "Game vs {0}"
+ ],
+ [
+  "swissunihockey.ch ist gerade nicht erreichbar ({0}). Später nochmals versuchen.",
+  "swissunihockey.ch can't be reached right now ({0}). Try again later."
  ]
 ]

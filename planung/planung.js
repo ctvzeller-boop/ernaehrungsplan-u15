@@ -292,6 +292,8 @@ function viewSession(k){const s=getSession(k);if(!s){main().innerHTML=`<p><a cla
 /* Spieltag: Tage bis zum nächsten / seit dem letzten Spiel der Teilnehmer (Spiele in der Planung, kind = spiel) */
 function mdInfo(s){if(s.kind==="spiel")return {label:"Spieltag",next:0,prev:0};const d0=CZW.parseDk(s.date);
   const games=D.ses.filter(x=>x.kind==="spiel"&&!x.cancelled&&x!==s&&(x.team_id===s.team_id||x.players.some(p=>s.players.includes(p))));
+  /* Spiele der Teilnehmer von swissunihockey.ch (von den Spielern gewählt, in wellness_state.su) */
+  s.players.forEach(id=>(((D.wel[id]||{}).su||{}).games||[]).forEach(g=>games.push({date:g.d})));
   const diff=x=>Math.round((CZW.parseDk(x.date)-d0)/864e5);
   const nx=games.map(diff).filter(v=>v>=0&&v<=6).sort((a,b)=>a-b)[0],pv=games.map(diff).filter(v=>v<0&&v>=-3).sort((a,b)=>b-a)[0];
   const label=nx===0?"Spiel am selben Tag":nx!=null?"MD−"+nx:pv!=null?"MD+"+(-pv):"";return {label,next:nx,prev:pv==null?null:-pv}}

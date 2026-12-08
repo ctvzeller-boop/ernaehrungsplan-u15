@@ -34,6 +34,7 @@ async function push(){if(!SB||!UID||syncOff)return;const st=load();
 function handleErr(e){const m=String((e&&(e.code+" "+e.message))||"");if(/42P01|PGRST205|does not exist|schema cache/i.test(m))syncOff=true}
 /* zwei Stände zusammenführen: pro Tag/Bewertung/Beschwerde gewinnt der neuere */
 function merge(a,b){const o={v:1,days:Object.assign({},a.days),rpe:Object.assign({},a.rpe),comp:(a.comp||[]).slice()};
+  const su=[a.su,b.su].filter(Boolean).sort((x,y)=>(y.cfg||0)-(x.cfg||0))[0];if(su)o.su=su;
   Object.entries(b.days||{}).forEach(([k,v])=>{const x=o.days[k];if(!x||(v&&(v.t||0)>(x.t||0)))o.days[k]=v});
   Object.entries(b.rpe||{}).forEach(([k,v])=>{const x=o.rpe[k];if(!x||(v&&(v.t||0)>(x.t||0)))o.rpe[k]=v});
   const stamp=c=>{const h=c.hist||[];return [(h.length?h[h.length-1].d:""),h.length,c.closed||""].join("|")};
@@ -42,9 +43,9 @@ function merge(a,b){const o={v:1,days:Object.assign({},a.days),rpe:Object.assign
 async function pull(){if(!SB||!UID||syncOff)return;
   try{const r=await SB.from("wellness_state").select("data,updated_at").eq("user_id",UID).maybeSingle();if(r.error){handleErr(r.error);return}
     const loc=load();if(!r.data||!r.data.data){if(Object.keys(loc.days).length||loc.comp.length||Object.keys(loc.rpe).length)push();return}
-    const m=merge(loc,r.data.data);const changed=JSON.stringify([m.days,m.rpe,m.comp])!==JSON.stringify([loc.days,loc.rpe,loc.comp]);
+    const m=merge(loc,r.data.data);const changed=JSON.stringify([m.days,m.rpe,m.comp,m.su])!==JSON.stringify([loc.days,loc.rpe,loc.comp,loc.su]);
     if(changed)save(Object.assign(loc,m),true);
-    if(JSON.stringify([m.days,m.rpe,m.comp])!==JSON.stringify([r.data.data.days||{},r.data.data.rpe||{},r.data.data.comp||[]]))push()}catch(e){}}
+    if(JSON.stringify([m.days,m.rpe,m.comp,m.su])!==JSON.stringify([r.data.data.days||{},r.data.data.rpe||{},r.data.data.comp||[],r.data.data.su]))push();suSync()}catch(e){}}
 /* ---------- Teamtrainings und Spiele aus der Planung (SQL-Teil 12) ----------
    Der Spieler liest die Trainings seiner Teams (nur solche, bei denen er eingetragen ist) und speichert sie in «cz-team-v1»:
    {t, list:[{key:"t:<id>"|"t:<slot>:<date>", d:"YYYY-MM-DD", s:"HH:MM", e, n, team, place, kind:"training"|"spiel", off, plan:[Titel]}]} */
@@ -63,6 +64,64 @@ async function teamSync(){if(!SB||!UID)return;try{
   (sl.data||[]).filter(x=>x.active!==false).forEach(slot=>{for(let d=parseDk(from);d<=parseDk(to);d=addDays(d,1)){if(d.getDay()!==slot.weekday)continue;const k=dk(d);
     if(saved.some(x=>x.slot_id===slot.id&&x.date===k))continue;add(Object.assign({},slot,{date:k}),"t:"+slot.id+":"+k,false)}});
   localStorage.setItem(TEAM_KEY,JSON.stringify({t:Date.now(),list}));document.dispatchEvent(new CustomEvent("czw-team"))}catch(e){}}
+/* ---------- Spiele von swissunihockey.ch (öffentliche API v2) ----------
+   Der Spieler wählt Verein und Mannschaften; Spiele werden höchstens alle 6 h geholt und in st.su gespeichert
+   (synchronisiert mit wellness_state, damit der Coach die Spieltage in der Planung kennt):
+   su = {cfg:<Zeitstempel Auswahl>, t:<letzter Abruf>, err, teams:[{id,name,club,clubId}], games:[{id,d,s,place,home,away,opp,team,league}]} */
+const SU="https://api-v2.swissunihockey.ch/api/";
+const suSeason=()=>{const n=new Date();return n.getMonth()>=4?n.getFullYear():n.getFullYear()-1};
+async function suGet(path){const c=new AbortController();const to=setTimeout(()=>c.abort(),12000);try{const r=await fetch(SU+path,{signal:c.signal,headers:{Accept:"application/json"}});if(!r.ok)throw new Error("HTTP "+r.status);return await r.json()}finally{clearTimeout(to)}}
+/* Dropdown-Antworten (Vereine, Teams): alle Einträge mit set_in_context, auch verschachtelt */
+function suEntries(j,key){const out=[];const walk=L=>(L||[]).forEach(e=>{const c=e.set_in_context||{};if(c[key]!=null)out.push({id:c[key],name:String(e.text||"").trim()});if(e.entries)walk(e.entries)});walk(j&&(j.entries||(j.data&&j.data.entries)));return out}
+const suTxt=c=>c==null?"":Array.isArray(c.text)?c.text.filter(x=>x!=null).join(" "):typeof c.text==="string"?c.text:typeof c==="string"?c:"";
+const suNorm=x=>String(x||"").toLowerCase().replace(/[^a-z0-9äöü]+/g," ").trim();
+function suParseGames(j,team){const data=(j&&j.data)||j||{};const H=(data.headers||[]).map(h=>suNorm(h.text||h.key||""));const rows=[];
+  (data.regions||[]).forEach(r=>(r.rows||[]).forEach(x=>rows.push(x)));(data.rows||[]).forEach(x=>rows.push(x));
+  const hi=re=>H.findIndex(h=>re.test(h));const iH=hi(/heim|home/),iA=hi(/gast|away|guest/),iP=hi(/ort|halle|location|venue|place/),iL=hi(/liga|league/);
+  const out=[];rows.forEach(r=>{const cells=r.cells||[],T=cells.map(suTxt);let d=null,s="",di=-1;
+    T.forEach((t,i)=>{const m=/(\d{1,2})\.(\d{1,2})\.(\d{2,4})/.exec(t);if(m&&!d){const y=m[3].length===2?"20"+m[3]:m[3];d=`${y}-${pad(m[2])}-${pad(m[1])}`;di=i;const tm=/\b(\d{1,2}):(\d{2})\b/.exec(t.slice(m.index+m[0].length));if(tm)s=pad(tm[1])+":"+tm[2]}});
+    if(!d)return;if(!s&&T[di+1]&&/^\s*\d{1,2}:\d{2}\s*$/.test(T[di+1]))s=T[di+1].trim().padStart(5,"0");
+    let ip=iP>=0?iP:cells.findIndex(c=>c&&c.link&&/map/i.test(c.link.type||""));if(ip<0)ip=di+1;
+    let home=iH>=0?T[iH]:"",away=iA>=0?T[iA]:"";
+    if(!home||!away){const cand=T.map((t,i)=>({t:t.trim(),i})).filter(x=>x.i!==di&&x.i!==ip&&x.i!==iL&&x.t&&!/^\d+\s*:\s*\d+/.test(x.t)&&!/^\d{1,2}:\d{2}$/.test(x.t));
+      if(cand.length>=2){home=cand[cand.length-2].t;away=cand[cand.length-1].t}}
+    const words=suNorm(team.club+" "+team.name).split(" ").filter(w=>w.length>2);const score=x=>words.filter(w=>suNorm(x).includes(w)).length;
+    const opp=home&&away?(score(home)>=score(away)?away:home):"";
+    const link=r.link||{};const id=String((link.ids&&link.ids[0])||link.id||(d+s+home+away));
+    out.push({id,d,s,place:(T[ip]||"").trim(),home,away,opp,team:team.name,league:iL>=0?T[iL]:""})});return out}
+let suBusy=false;
+async function suSync(force){const st=load();const su=st.su;if(!su||!(su.teams||[]).length||suBusy)return;if(!force&&su.t&&Date.now()-su.t<6*36e5)return;suBusy=true;
+  try{const all=[];for(const tm of su.teams){const j=await suGet(`games?mode=team&team_id=${encodeURIComponent(tm.id)}&season=${suSeason()}`);all.push(...suParseGames(j,tm))}
+    const from=dk(addDays(new Date(),-14));const st2=load();st2.su=Object.assign({},st2.su,{t:Date.now(),err:null,games:all.filter(g=>g.d>=from).sort((a,b)=>(a.d+a.s).localeCompare(b.d+b.s)).slice(0,60)});save(st2);
+    document.dispatchEvent(new CustomEvent("czw-team"))}
+  catch(e){const st2=load();if(st2.su){st2.su.err=String(e&&e.message||e);st2.su.t=Date.now()-5*36e5;save(st2,true)}}finally{suBusy=false}}
+function suGames(){return ((load().su||{}).games)||[]}
+/* Auswahl: Verein suchen, Mannschaften ankreuzen */
+function openSuSetup(onDone){const st=load();const cur=(st.su&&st.su.teams)||[];let clubs=null,club=null,teams=[];const sel=new Map(cur.map(t=>[String(t.id),t]));
+  open(`<h2 id="czwTitle">Meine Mannschaften</h2><p class="czw-hint">Wähle deinen Verein und die Mannschaften, in denen du spielst. Die Spiele (Anpfiff, Halle, Gegner) kommen dann automatisch von swissunihockey.ch.</p>
+    ${cur.length?`<p class="czw-hint">Gewählt: <b>${cur.map(t=>esc(t.club+" – "+t.name)).join(", ")}</b></p>`:""}
+    <label class="czw-note">Verein suchen<input type="search" data-su="q" placeholder="z. B. Davos" autocomplete="off"></label>
+    <div class="czw-su" data-su="list"><p class="czw-hint">Vereine werden geladen …</p></div>
+    <p class="czw-err" role="alert" hidden></p>
+    <div class="czw-acts"><button type="button" class="czw-primary" data-su="save">Speichern</button>${cur.length?`<button type="button" class="czw-sec" data-su="clear">Alle entfernen</button>`:""}</div>`,m=>{
+    const L=m.querySelector('[data-su=list]'),q=m.querySelector('[data-su=q]'),err=m.querySelector(".czw-err");
+    const fail=e=>{err.textContent="swissunihockey.ch ist gerade nicht erreichbar ("+(e&&e.message||e)+"). Später nochmals versuchen.";err.hidden=false};
+    const drawClubs=()=>{if(!clubs)return;const f=suNorm(q.value);const hits=clubs.filter(c=>!f||suNorm(c.name).includes(f)).slice(0,30);
+      L.innerHTML=hits.length?`<ul>${hits.map(c=>`<li><button type="button" class="czw-link" data-club="${esc(c.id)}">${esc(c.name)}</button></li>`).join("")}</ul>`:`<p class="czw-hint">Kein Verein gefunden.</p>`};
+    const drawTeams=()=>{L.innerHTML=`<p><button type="button" class="czw-link" data-su="back">← anderer Verein</button></p><p class="czw-hint"><b>${esc(club.name)}</b></p>${teams.length?`<div class="czw-ch czw-multi">${teams.map(t=>`<button type="button" aria-pressed="${sel.has(String(t.id))}" data-team="${esc(t.id)}">${esc(t.name)}</button>`).join("")}</div>`:`<p class="czw-hint">Keine Mannschaften gefunden.</p>`}`};
+    L.addEventListener("click",async e=>{const c=e.target.closest("[data-club]"),t=e.target.closest("[data-team]"),b=e.target.closest("[data-su=back]");
+      if(b){club=null;drawClubs();return}
+      if(c){club=clubs.find(x=>String(x.id)===c.dataset.club);L.innerHTML=`<p class="czw-hint">Mannschaften werden geladen …</p>`;
+        try{teams=suEntries(await suGet(`teams?mode=by_club&club_id=${encodeURIComponent(club.id)}&season=${suSeason()}`),"team_id");drawTeams()}catch(x){fail(x);drawClubs()}return}
+      if(t){const id=String(t.dataset.team),tm=teams.find(x=>String(x.id)===id);if(sel.has(id))sel.delete(id);else sel.set(id,{id:tm.id,name:tm.name,club:club.name,clubId:club.id});t.setAttribute("aria-pressed",String(sel.has(id)))}});
+    q.addEventListener("input",()=>{if(!club)drawClubs()});
+    let cached=null;try{cached=JSON.parse(localStorage.getItem("cz-su-clubs")||"null")}catch(e){}
+    if(cached&&cached.s===suSeason()&&Date.now()-cached.t<7*864e5){clubs=cached.list;drawClubs()}
+    else suGet(`clubs?season=${suSeason()}`).then(j=>{clubs=suEntries(j,"club_id").sort((a,b)=>a.name.localeCompare(b.name,"de"));try{localStorage.setItem("cz-su-clubs",JSON.stringify({t:Date.now(),s:suSeason(),list:clubs}))}catch(e){}drawClubs()}).catch(e=>{L.innerHTML="";fail(e)});
+    const fin=teamsArr=>{const st2=load();st2.su=Object.assign({},st2.su||{},{cfg:Date.now(),t:0,teams:teamsArr,games:teamsArr.length?((st2.su||{}).games||[]).filter(g=>teamsArr.some(x=>x.name===g.team)):[]});save(st2);close();
+      flash(null,teamsArr.length?"Mannschaften gespeichert ✓":"Mannschaften entfernt");suSync(true).then(()=>onDone&&onDone());onDone&&onDone()};
+    m.querySelector('[data-su=save]').addEventListener("click",()=>fin([...sel.values()]));
+    const cl=m.querySelector('[data-su=clear]');if(cl)cl.addEventListener("click",()=>fin([]))})}
 function attach(client,user){SB=client||null;UID=user&&user.id||null;if(SB&&UID){pull();teamSync();if(!attach._v){attach._v=1;document.addEventListener("visibilitychange",()=>{if(!document.hidden){pull();teamSync()}})}}}
 
 /* ---------- Skalen ---------- */
@@ -127,6 +186,8 @@ function sessionsFor(day){const d=typeof day==="string"?parseDk(day):day,key=dk(
   const team=teamOn(key).filter(x=>!x.off);
   team.forEach(x=>{const a=toMin(x.s),b=toMin(x.e);const end=new Date(d);end.setHours(0,(b!=null?b:(a!=null?a+90:20*60)),0,0);
     out.push({key:x.key,d:key,n:x.n+(x.team?" ("+x.team+")":""),min:a!=null&&b!=null&&b>a?b-a:90,src:x.kind==="spiel"?"spiel":"team",end:+end})});
+  if(!team.some(x=>x.kind==="spiel"))suGames().filter(g=>g.d===key).forEach(g=>{const a=toMin(g.s);const end=new Date(d);end.setHours(0,(a!=null?a+90:20*60),0,0);
+    team.push({s:g.s});out.push({key:"su:"+g.id,d:key,n:"Spiel"+(g.opp?" gegen "+g.opp:""),min:60,src:"spiel",end:+end})});
   const nearTeam=a=>a!=null&&team.some(x=>{const t=toMin(x.s);return t!=null&&Math.abs(t-a)<=45});
   const hist=(workoutState().hist||[]).filter(x=>dk(new Date(x.d))===key);
   hist.forEach(x=>out.push({key:"g:"+x.d,d:key,n:x.t||"Gym",min:gymMin(x),src:"gym",end:x.d}));
@@ -299,14 +360,17 @@ function bindRpeBlock(root){root.querySelectorAll(".czw-rpeblock").forEach(b=>{i
 function openRpe(s,onDone){open(`<h2 id="czwTitle">${esc(s.n)}</h2>${rpeBlockHTML(s)}<button type="button" class="czw-primary" data-czw-close>Fertig</button>`,m=>{bindRpeBlock(m);m.querySelector("[data-czw-close].czw-primary").addEventListener("click",()=>onDone&&onDone())})}
 
 /* ---------- Teamtermine eines Tages (Plan «Heute») ---------- */
-function teamHTML(day){const L=teamOn(day);const nx=teamList().filter(x=>x.d>dk(day)&&!x.off).sort((a,b)=>(a.d+a.s).localeCompare(b.d+b.s)).slice(0,3);
-  if(!L.length&&!nx.length)return "";const WDN=["So","Mo","Di","Mi","Do","Fr","Sa"];
+function teamHTML(day){const su=load().su||{};const G=(su.games||[]).map(g=>({key:"su:"+g.id,d:g.d,s:g.s,e:"",n:g.opp?"gegen "+g.opp:(g.home+" – "+g.away),team:g.team,place:g.place,kind:"spiel",off:false,plan:[],su:1}));
+  const all=teamList().concat(G.filter(g=>!teamList().some(x=>x.kind==="spiel"&&x.d===g.d)));const key=dk(day);
+  const L=all.filter(x=>x.d===key).sort((a,b)=>(a.s||"").localeCompare(b.s||""));const nx=all.filter(x=>x.d>key&&!x.off).sort((a,b)=>(a.d+a.s).localeCompare(b.d+b.s)).slice(0,3);
+  const foot=`<div class="czw-cardfoot"><button type="button" class="czw-link" data-czw="su">${(su.teams||[]).length?"Meine Mannschaften ("+su.teams.length+")":"+ Meine Mannschaften (Spiele von swissunihockey.ch)"}</button>${su.err?`<span class="czw-hint">Spiele konnten nicht geladen werden.</span>`:""}</div>`;
+  if(!L.length&&!nx.length)return `<section class="czw-card czw-team" aria-label="Team"><div class="czw-eyebrow">Team</div>${foot}</section>`;const WDN=["So","Mo","Di","Mi","Do","Fr","Sa"];
   const row=(x,date)=>`<li class="czw-tm${x.off?" off":""}${x.kind==="spiel"?" game":""}"><span class="czw-tmt">${date?`<span>${esc(WDN[parseDk(x.d).getDay()])} ${esc(parseDk(x.d).getDate()+"."+(parseDk(x.d).getMonth()+1)+".")}</span> `:""}${esc(x.s)}${x.e?"–"+esc(x.e):""}</span>
     <span class="czw-tmn"><b>${esc(x.n)}</b>${x.kind==="spiel"?` <span class="czw-tag">Spiel</span>`:""}${x.off?` <span class="czw-tag off">fällt aus</span>`:""}<small>${esc(x.team)}${x.place?" · "+esc(x.place):""}</small>
     ${x.plan&&x.plan.length&&!date?`<small class="czw-tmp">${x.plan.map(esc).join(" · ")}</small>`:""}</span></li>`;
   return `<section class="czw-card czw-team" aria-label="Team"><div class="czw-eyebrow">Team</div>
     ${L.length?`<ul>${L.map(x=>row(x,false)).join("")}</ul>`:`<p class="czw-hint">Heute kein Teamtraining.</p>`}
-    ${nx.length?`<div class="czw-eyebrow czw-next">Als Nächstes</div><ul>${nx.map(x=>row(x,true)).join("")}</ul>`:""}</section>`}
+    ${nx.length?`<div class="czw-eyebrow czw-next">Als Nächstes</div><ul>${nx.map(x=>row(x,true)).join("")}</ul>`:""}${foot}</section>`}
 
 /* ---------- Karte für «Heute» ---------- */
 function cardHTML(){const st=load();const today=dk(new Date());const d=st.days[today];const comps=openComps(st);
@@ -321,7 +385,7 @@ function cardHTML(){const st=load();const today=dk(new Date());const d=st.days[t
    <div class="czw-cardfoot"><button type="button" class="czw-link" data-czw="comp-new">+ Beschwerde melden</button>${opts0.statsHref===""?"":`<a class="czw-link" href="${opts0.statsHref||"stats/"}">Alle Stats →</a>`}</div></section>`}
 const opts0={};
 function bindCard(root,opts){Object.assign(opts0,opts||{});root.addEventListener("click",e=>{const b=e.target.closest("[data-czw]");if(!b)return;const re=opts0.onChange||(()=>{});
-  const a=b.dataset.czw;if(a==="check")openCheck({sleep:opts0.sleep?opts0.sleep():null,onDone:re});else if(a==="comp")openComplaint(b.dataset.id,re);else if(a==="comp-new")openComplaint(null,re);
+  const a=b.dataset.czw;if(a==="check")openCheck({sleep:opts0.sleep?opts0.sleep():null,onDone:re});else if(a==="comp")openComplaint(b.dataset.id,re);else if(a==="comp-new")openComplaint(null,re);else if(a==="su")openSuSetup(re);
   else if(a==="rpe"){const s=sessionsFor(new Date()).find(x=>x.key===b.dataset.key);if(s)openRpe(s,re)}})}
 
 /* ---------- Zusammenfassung für den Coach (Ampel) ---------- */
@@ -345,5 +409,5 @@ function status(st){st={days:(st&&st.days)||{},rpe:(st&&st.rpe)||{},comp:(st&&st
   if(ago!=null&&ago>=3)why.y.push(ago+" Tage kein Check");
   const z=why.r.length?"r":why.o.length?"o":why.y.length?"y":"g";return {z,why:[...why.r,...why.o,...why.y],last,lastK,ago,lr,open}}
 window.CZW={KEY,load,save,attach,merge,pull,status,loadRatio,dk,parseDk,addDays,fmtDur,LIK,LIKSHORT,MENT,AGREE,mentalDue,PAIN,RPE,TAGS,TAGN,REG,REGN,painZone,rpeZone,compLabel,lastScore,openComps,daysSince,advice,
-  sessionsFor,unrated,loads,teamList,teamOn,teamSync,teamHTML,gymMin,openCheck,openComplaint,openRpe,rpeBlockHTML,bindRpeBlock,cardHTML,bindCard,histHTML,setStatsHref:h=>{opts0.statsHref=h}};
+  sessionsFor,unrated,loads,teamList,teamOn,teamSync,teamHTML,suSync,suGames,suParseGames,openSuSetup,gymMin,openCheck,openComplaint,openRpe,rpeBlockHTML,bindRpeBlock,cardHTML,bindCard,histHTML,setStatsHref:h=>{opts0.statsHref=h}};
 })();

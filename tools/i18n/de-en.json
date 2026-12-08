@@ -2144,5 +2144,20 @@
  "Heute kein Teamtraining.": "No team training today.",
  "Bewertung der Spieler": "Players' rating",
  "Strenger empfunden als geplant.": "Felt harder than planned.",
- "Leichter empfunden als geplant.": "Felt easier than planned."
+ "Leichter empfunden als geplant.": "Felt easier than planned.",
+ "Meine Mannschaften": "My teams",
+ "+ Meine Mannschaften (Spiele von swissunihockey.ch)": "+ My teams (games from swissunihockey.ch)",
+ "Spiele konnten nicht geladen werden.": "Games couldn't be loaded.",
+ "Wähle deinen Verein und die Mannschaften, in denen du spielst. Die Spiele (Anpfiff, Halle, Gegner) kommen dann automatisch von swissunihockey.ch.": "Choose your club and the teams you play in. The games (start time, venue, opponent) then come automatically from swissunihockey.ch.",
+ "Gewählt:": "Selected:",
+ "Verein suchen": "Search club",
+ "z. B. Davos": "e.g. Davos",
+ "Vereine werden geladen …": "Loading clubs …",
+ "Alle entfernen": "Remove all",
+ "Kein Verein gefunden.": "No club found.",
+ "← anderer Verein": "← other club",
+ "Keine Mannschaften gefunden.": "No teams found.",
+ "Mannschaften werden geladen …": "Loading teams …",
+ "Mannschaften gespeichert ✓": "Teams saved ✓",
+ "Mannschaften entfernt": "Teams removed"
 }

@@ -32,6 +32,12 @@ async function ctx(b,lang,DB,vp){const c=await b.newContext({viewport:vp||{width
       let p=decodeURIComponent(u.pathname).replace(/^\//,'');if(!p||p.endsWith('/'))p+='index.html';const f=path.join(REPO,p);
       if(fs.existsSync(f)&&fs.statSync(f).isFile())return r.fulfill({body:fs.readFileSync(f),contentType:TYPES[path.extname(f)]||'application/octet-stream'});
       return r.fulfill({status:404,body:''})}
+    /* swissunihockey.ch-API: Beispielantworten (Format wie API v2: Dropdown für Vereine/Teams, Tabelle für Spiele) */
+    if(u.host==='api-v2.swissunihockey.ch'){const tm=new Date(Date.now()+864e5),dd=`${String(tm.getDate()).padStart(2,'0')}.${String(tm.getMonth()+1).padStart(2,'0')}.${tm.getFullYear()}`;
+      const J={clubs:{type:'dropdown',text:'Verein',entries:[{text:'UHC Davos',set_in_context:{club_id:411}},{text:'Chur Unihockey',set_in_context:{club_id:12}}]},
+        teams:{type:'dropdown',text:'Team',entries:[{text:'Junioren U16 A',set_in_context:{team_id:4321}}]},
+        games:{type:'table',data:{headers:[{text:'Datum'},{text:'Ort'},{text:'Liga'},{text:'Heimteam'},{text:'Gastteam'},{text:'Resultat'}],regions:[{rows:[{cells:[{text:[dd,'14:00']},{text:['Sporthalle Davos'],link:{type:'map'}},{text:['U16 A']},{text:['UHC Davos']},{text:['Chur Unihockey']},{text:['']}],link:{type:'game',ids:[999]}}]}]}}}[u.pathname.split('/').pop()];
+      return r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(J||{})})}
     if(/cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net/.test(u.host))return r.fulfill({contentType:'application/javascript',body:''});
     return r.fulfill({status:404,body:''})});
   return c}
@@ -103,7 +109,11 @@ for(const lang of ['de','en']){
     await p.evaluate(()=>{localStorage.setItem('cz-training-auth',JSON.stringify({user:{id:'finn',email:'f@x.ch'}}));localStorage.removeItem('cz-coach')});
     await go(p,O);await p.waitForTimeout(1500);await snap(p,lang,'plan-team');
     if(!await p.evaluate(()=>/Montagstraining|Monday training/.test((document.getElementById('hTeam')||{}).innerText||'')))errs.push(`[plan/${lang}] Teamtraining fehlt unter «Heute»`);
-    if(await p.evaluate(()=>!document.querySelector('.appnav [data-coach]').hidden))errs.push(`[plan/${lang}] Spieler sieht «Planung» in der Navigation`)}catch(e){errs.push(`[start/${lang}] Login-Ablauf: ${e.message.split('\n')[0]}`)}
+    if(await p.evaluate(()=>!document.querySelector('.appnav [data-coach]').hidden))errs.push(`[plan/${lang}] Spieler sieht «Planung» in der Navigation`);
+    /* Mannschaften wählen → Spiel von swissunihockey.ch erscheint unter «Als Nächstes» */
+    await p.click('#hTeam [data-czw=su]');await p.waitForTimeout(500);await p.fill('.czw-modal [data-su=q]','Davos');await p.click('.czw-modal [data-club="411"]');await p.waitForTimeout(400);
+    await p.click('.czw-modal [data-team="4321"]');await snap(p,lang,'plan-mannschaften');await p.click('.czw-modal [data-su=save]');await p.waitForTimeout(1200);await snap(p,lang,'plan-spiel');
+    if(!await p.evaluate(()=>/Chur Unihockey/.test(document.getElementById('hTeam').innerText)))errs.push(`[plan/${lang}] Spiel von swissunihockey.ch fehlt`)}catch(e){errs.push(`[start/${lang}] Login-Ablauf: ${e.message.split('\n')[0]}`)}
   await c.close()}
 await b.close();
 if(errs.length){console.error('FEHLER:\n'+errs.join('\n'));process.exit(1)}console.log(`OK – ${step} Schritte ohne Fehler`)})();

@@ -22,7 +22,7 @@
 .czw-ch button[aria-checked=true],.czw-ch button[aria-pressed=true]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
 .czw-sleep{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
 .czw-sleep label,.czw-rpemeta label,.czw-sel{display:flex;flex-direction:column;gap:3px;font-size:.8rem;font-weight:600;color:var(--muted)}
-.czw-box input[type=time],.czw-box input[type=number],.czw-box select,.czw-box textarea{font:inherit;font-size:1rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:42px;box-sizing:border-box}
+.czw-box input[type=time],.czw-box input[type=number],.czw-box select,.czw-box textarea,.czw-box input[type=search]{font:inherit;font-size:1rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:42px;box-sizing:border-box}
 .czw-box input[type=number]{width:90px}
 .czw-sdur{font-weight:700;padding-bottom:10px}
 .czw-note{display:flex;flex-direction:column;gap:4px;margin-top:14px;font-weight:700;font-size:.95rem}.czw-note textarea{width:100%;resize:vertical}
@@ -90,3 +90,7 @@
 .czw-tmn{display:flex;flex-direction:column;gap:1px;min-width:0}.czw-tmn small{color:var(--muted);font-size:.8rem}.czw-tmp{font-style:italic}
 .czw-tag{font-size:.7rem;font-weight:700;border-radius:6px;padding:1px 6px;background:#ffe1e1;color:#7a0d0d}
 .czw-next{margin-top:10px}
+.czw-su ul{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto;display:flex;flex-direction:column;gap:2px}
+.czw-su li .czw-link{padding:6px 0;text-align:left}
+.czw-team .czw-cardfoot{margin-top:10px}
+.czw-tmn .czw-tag{align-self:flex-start}.czw-note input[type=search]{width:100%}
