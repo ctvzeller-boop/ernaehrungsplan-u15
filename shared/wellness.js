@@ -3,7 +3,7 @@
 
    Aufbau der Daten:
    { v:1, upd,
-     days: { "2026-12-08": { t, bed:"22:30", wake:"06:45", sleepMin, sq, en, so, soWhere:[…], mo, ill:"nein|leicht|krank", pain:"nein|ja", note } },
+     days: { "2026-12-08": { t, bed:"22:30", wake:"06:45", sleepMin, sq, en, so, soWhere:[…], mo, ment:{conf,flow,team,role} (1×/Woche), ill:"nein|leicht|krank", pain:"nein|ja", note } },
      rpe:  { "<key>": { d:"2026-12-08", n:"Training", src:"plan|gym", min:90, rpe:6, t } },
      comp: [ { id, t, d, reg, side:"l|r|b|", kind:"schmerz|verletzung", onset:"ploetzlich|schleichend", act, effect:"voll|eingeschraenkt|nicht",
                flags:{sw,numb,head}, note, hist:[{d,s,tr}], closed:null|"2026-12-10" } ] }
@@ -31,6 +31,11 @@ const LIK={
   so:["Muskelkater?",["sehr stark – Bewegen fällt schwer","stark","spürbar","leicht","keiner"]],
   mo:["Wie fühlst du dich (Stimmung, Stress)?",["sehr gestresst oder schlecht gelaunt","eher gestresst","normal","gut","entspannt, super Laune"]]};
 const LIKSHORT={sq:"Schlafqualität",en:"Energie",so:"Muskelkater",mo:"Stimmung"};
+/* Mental: 1× pro Woche im Morgen-Check (wenn in den letzten 6 Tagen nicht beantwortet). 5 = stimmt völlig */
+const AGREE=["stimmt gar nicht","stimmt eher nicht","teils, teils","stimmt eher","stimmt völlig"];
+const MENT=[["conf","Ich fühle mich selbstbewusst.","Selbstvertrauen"],["flow","Es läuft mir gut.","Es läuft"],["team","Ich fühle mich wohl im Team.","Wohl im Team"],["role","Ich bin zufrieden mit meiner Rolle im Team.","Zufrieden mit Rolle"]];
+MENT.forEach(([k,q,sh])=>{LIK["m_"+k]=[q,AGREE];LIKSHORT["m_"+k]=sh});
+function mentalDue(st,today){const t=parseDk(today);return !Object.entries(st.days).some(([d,x])=>x&&x.ment&&d!==today&&(t-parseDk(d))/864e5<6)}
 const PAIN=[
   ["Keine Schmerzen, alles normal","Normal trainieren"],
   ["Ich spüre etwas (leichtes Ziehen oder Spannen), es verschwindet beim Aufwärmen","Normal trainieren"],
@@ -139,12 +144,13 @@ const pick=(root,sel)=>{const b=root.querySelector(sel+" button[aria-checked=tru
 function openCheck(opts){opts=opts||{};const st=load();const today=dk(new Date());const d0=st.days[today]||{};
   const y=addDays(new Date(),-1);const sl=opts.sleep||{};const bed=d0.bed||sl.bed||"",wake=d0.wake||sl.wake||"";
   const ses=sessionsFor(y).filter(s=>!st.rpe[s.key]||(d0.rated||[]).includes(s.key));
-  const comps=openComps(st);
+  const comps=openComps(st);const showMent=!!d0.ment||mentalDue(st,today);
   const html=`<h2 id="czwTitle">Morgen-Check</h2><p class="czw-hint">Wie geht's dir heute? Dauert etwa 30 Sekunden.</p>
    <fieldset class="czw-q"><legend>Schlaf letzte Nacht</legend><div class="czw-sleep"><label>Ins Bett<input type="time" data-f="bed" value="${esc(bed)}"></label><label>Aufgestanden<input type="time" data-f="wake" value="${esc(wake)}"></label><output class="czw-sdur" data-f="sdur"></output></div></fieldset>
    ${likHTML("sq",d0.sq)}${likHTML("en",d0.en)}${likHTML("so",d0.so)}
    <fieldset class="czw-q czw-sore" ${d0.so&&d0.so<=3?"":"hidden"}><legend>Wo hast du Muskelkater? <span class="czw-opt">(optional)</span></legend><div class="czw-ch czw-multi">${SORE.map(([k,n])=>`<button type="button" aria-pressed="${(d0.soWhere||[]).includes(k)}" data-sore="${k}">${esc(n)}</button>`).join("")}</div></fieldset>
    ${likHTML("mo",d0.mo)}
+   ${showMent?`<h3 class="czw-h3">Mental <span class="czw-opt">(1× pro Woche)</span></h3><p class="czw-hint">Wie sehr stimmt das für dich in den letzten Tagen? 1 = stimmt gar nicht, 5 = stimmt völlig.</p>${MENT.map(([k])=>likHTML("m_"+k,(d0.ment||{})[k])).join("")}`:""}
    ${choiceHTML("ill",[["nein","Nein"],["leicht","Leicht (Schnupfen, Halsweh)"],["krank","Krank (Fieber, Grippe, Magen-Darm)"]],d0.ill,"Bist du krank?")}
    <p class="czw-adv czw-o" data-illhint ${d0.ill==="krank"?"":"hidden"}>Wenn du krank bist: heute kein Training. Sag deinem Coach Bescheid und erhol dich gut.</p>
    ${comps.map(c=>{const h=(c.hist||[]).find(x=>x.d===today);return `<fieldset class="czw-q czw-fu" data-comp="${c.id}"><legend>${esc(compLabel(c))}: wie ist es heute?</legend>
@@ -170,13 +176,13 @@ function openCheck(opts){opts=opts||{};const st=load();const today=dk(new Date()
       if(n.startsWith("tr-")){const fu=ch.closest("[data-comp]");fu.querySelector("[data-fupain]").hidden=b.dataset.v==="weg"}});
     m.querySelectorAll("[data-sore]").forEach(b=>b.addEventListener("click",()=>b.setAttribute("aria-pressed",String(b.getAttribute("aria-pressed")!=="true"))));
     m.querySelector("[data-save]").addEventListener("click",()=>{const err=m.querySelector(".czw-err");const miss=[];
-      const v={};["sq","en","so","mo"].forEach(k=>{v[k]=+pick(m,`[data-lik=${k}]`)||null;if(!v[k])miss.push(LIKSHORT[k])});
+      const v={};["sq","en","so","mo"].concat(showMent?MENT.map(x=>"m_"+x[0]):[]).forEach(k=>{v[k]=+pick(m,`[data-lik=${k}]`)||null;if(!v[k])miss.push(LIKSHORT[k])});
       v.ill=pick(m,"[data-choice=ill]");if(!v.ill)miss.push("Krank");v.pain=pick(m,"[data-choice=pain]");if(!v.pain)miss.push("Schmerzen");
       const fus=comps.map(c=>{const tr=pick(m,`[data-choice="tr-${c.id}"]`);const s=tr==="weg"?0:rangeVal(m,"czwp-"+c.id);if(!tr||(tr!=="weg"&&s==null))miss.push(compLabel(c));return {c,tr,s}});
       if(miss.length){err.textContent="Bitte noch ausfüllen: "+miss.join(", ");err.hidden=false;err.scrollIntoView({block:"nearest"});return}
       const st2=load();const dur=sdur();
       st2.days[today]=Object.assign({},st2.days[today],{t:Date.now(),bed:m.querySelector('[data-f=bed]').value,wake:m.querySelector('[data-f=wake]').value,sleepMin:dur,
-        sq:v.sq,en:v.en,so:v.so,mo:v.mo,soWhere:v.so<=3?[...m.querySelectorAll('[data-sore][aria-pressed=true]')].map(b=>b.dataset.sore):[],ill:v.ill,pain:v.pain,
+        sq:v.sq,en:v.en,so:v.so,mo:v.mo,ment:showMent?Object.fromEntries(MENT.map(([k])=>[k,v["m_"+k]])):undefined,soWhere:v.so<=3?[...m.querySelectorAll('[data-sore][aria-pressed=true]')].map(b=>b.dataset.sore):[],ill:v.ill,pain:v.pain,
         note:m.querySelector('[data-f=note]').value.trim(),rated:[]});
       fus.forEach(({c,tr,s})=>{const cc=st2.comp.find(x=>x.id===c.id);if(!cc)return;cc.hist=(cc.hist||[]).filter(h=>h.d!==today);cc.hist.push({d:today,s,tr});if(tr==="weg")cc.closed=today});
       m.querySelectorAll("[data-rpe]").forEach(f=>{const k=f.dataset.rpe,s=ses.find(x=>x.key===k);const skip=f.querySelector("[data-skip]").checked;const r=rangeVal(f,f.querySelector(".czw-range").id);
@@ -257,6 +263,6 @@ function bindCard(root,opts){Object.assign(opts0,opts||{});root.addEventListener
   const a=b.dataset.czw;if(a==="check")openCheck({sleep:opts0.sleep?opts0.sleep():null,onDone:re});else if(a==="comp")openComplaint(b.dataset.id,re);else if(a==="comp-new")openComplaint(null,re);
   else if(a==="rpe"){const s=sessionsFor(new Date()).find(x=>x.key===b.dataset.key);if(s)openRpe(s,re)}})}
 
-window.CZW={KEY,load,save,dk,parseDk,addDays,fmtDur,LIK,LIKSHORT,PAIN,RPE,REG,REGN,painZone,rpeZone,compLabel,lastScore,openComps,daysSince,advice,
+window.CZW={KEY,load,save,dk,parseDk,addDays,fmtDur,LIK,LIKSHORT,MENT,AGREE,mentalDue,PAIN,RPE,REG,REGN,painZone,rpeZone,compLabel,lastScore,openComps,daysSince,advice,
   sessionsFor,unrated,loads,gymMin,openCheck,openComplaint,openRpe,rpeBlockHTML,bindRpeBlock,cardHTML,bindCard,histHTML,setStatsHref:h=>{opts0.statsHref=h}};
 })();

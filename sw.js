@@ -1,6 +1,6 @@
 /* Offline-Cache für Plan (CZ Plan) und Start: Seite immer zuerst frisch aus dem Netz, sonst aus dem Cache.
    Der Trainingsplaner im Ordner training/ hat seinen eigenen Service Worker und wird hier nicht angefasst. */
-const C="nutrition-v6";
+const C="nutrition-v7";
 const CORE=["./","./plan.css","./plan.js","./i18n.js","./shared/wellness.css","./shared/wellness.js","./shared/heatmap.css","./shared/heatmap.js","./stats/","./stats/stats.css","./stats/stats.js","./training/exercises.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png","./icons/apple-touch-icon.png","./icons/favicon-32.png"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith("nutrition-")&&k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});

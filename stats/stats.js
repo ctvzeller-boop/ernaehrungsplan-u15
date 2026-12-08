@@ -56,6 +56,16 @@ function recCard(st){const today=new Date();const days=[...Array(14)].map((_,i)=
       <p class="hint">5 = gut (grün), 1 = schlecht (rot). Krank-Meldungen: ${days.filter(d=>{const x=st.days[CZW.dk(d)];return x&&x.ill&&x.ill!=="nein"}).length}</p>`
     :`<p class="empty">Noch kein Morgen-Check. Starte ihn oben oder im Plan unter «Heute».</p>`}</section>`}
 
+/* ---------- Mental (1× pro Woche im Morgen-Check) ---------- */
+function mentCard(st){const w0=wstart(new Date());const weeks=[...Array(8)].map((_,i)=>CZW.addDays(w0,-7*(7-i)));
+  const inWeek=w=>{const e=Object.entries(st.days).filter(([d,x])=>x&&x.ment&&CZW.parseDk(d)>=w&&CZW.parseDk(d)<CZW.addDays(w,7)).sort((a,b)=>a[0]<b[0]?1:-1);return e.length?e[0][1].ment:null};
+  const W=weeks.map(inWeek);const any=W.some(Boolean);const cl=v=>v==null?"n":["r","o","y","l","g"][v-1];const last=[...W].reverse().find(Boolean);
+  return `<section class="card" id="mental"><header><h2>Mental</h2><span class="hint">1× pro Woche · 5 = stimmt völlig</span></header>
+    ${any?`${last?`<div class="kpis">${CZW.MENT.slice(0,3).map(([k,,sh])=>`<div class="kpi"><b>${last[k]}/5</b><span>${esc(sh)}</span></div>`).join("")}</div>`:""}
+      <div class="rgrid mgrid" role="table" aria-label="Mental der letzten 8 Wochen"><span></span>${weeks.map(w=>`<span class="day">${esc(fmtD(w))}</span>`).join("")}
+      ${CZW.MENT.map(([k,q,sh])=>`<span class="lab" title="${esc(q)}">${esc(sh)}</span>${W.map((m,i)=>{const v=m&&m[k];return `<span class="c ${cl(v)}" title="${esc(fmtD(weeks[i])+": "+q+" "+(v?CZW.AGREE[v-1]:"–"))}">${v||""}</span>`}).join("")}`).join("")}</div>`
+    :`<p class="empty">Die Mental-Fragen kommen einmal pro Woche im Morgen-Check.</p>`}</section>`}
+
 /* ---------- Beschwerden ---------- */
 function compCard(st){const open=st.comp.filter(c=>!c.closed),closed=st.comp.filter(c=>c.closed).sort((a,b)=>a.closed<b.closed?1:-1);
   const EFF={voll:"kann voll trainieren",eingeschraenkt:"eingeschränkt",nicht:"kann nicht trainieren"};
@@ -111,7 +121,7 @@ function histCard(st){const H=readWO().hist||[];const since=Date.now()-30*864e5;
 
 function toast(t){let f=document.getElementById("czwFlash");if(!f){f=document.createElement("div");f.id="czwFlash";f.className="czw-flash";f.setAttribute("role","status");document.body.appendChild(f)}f.textContent=t;f.classList.add("on");clearTimeout(f._t);f._t=setTimeout(()=>f.classList.remove("on"),2600)}
 function render(){const st=CZW.load();document.getElementById("check").innerHTML=CZW.cardHTML();
-  document.getElementById("stats").innerHTML=loadCard(st)+recCard(st)+compCard(st)+bwCard()+gymCard()+muscleCard()+histCard(st)}
+  document.getElementById("stats").innerHTML=loadCard(st)+recCard(st)+mentCard(st)+compCard(st)+bwCard()+gymCard()+muscleCard()+histCard(st)}
 CZW.bindCard(document.getElementById("check"),{statsHref:"",onChange:render});
 document.getElementById("stats").addEventListener("click",e=>{const t=e.target;
   const r=t.closest("[data-rate]");if(r){const s=CZW.sessionsFor(r.dataset.d).find(x=>x.key===r.dataset.rate);if(s)CZW.openRpe(s,render);return}
