@@ -13,9 +13,13 @@ Drei Web-Apps für Coach und Spieler, live über GitHub Pages:
 | **Start** | `start/` | `index.html`, `start.css`, `start.js` | Anmelden/Konto; Coach-Übersicht: Spieler, Gruppen, Pläne und Trainings schicken |
 | **Plan** | `/` | `index.html`, `plan.css`, `plan.js` | Wochenplan: Schule, Trainings, Spiele, Gym, Schlaf und Ernährung |
 | **Workout** | `training/` | `index.html`, `training.css`, `exercises.js`, `training.js` | Trainingseinheiten, Sätze/Gewichte loggen, Verlauf, Muskel-Heatmap |
+| **Stats** | `stats/` | `index.html`, `stats.css`, `stats.js` | Spieler: Belastung, Recovery (Morgen-Check), Beschwerden, Körpergewicht, Gym, Muskeln, Verlauf |
 | (alt) Planner | `planner/` | `index.html` | Abgelöst durch «Plan», funktioniert noch für alte Links. Nicht weiterentwickeln. |
 
-Gemeinsam: `i18n.js` (Deutsch/Englisch), Supabase (Konten + Daten), Service Worker (`sw.js`, `training/sw.js`).
+Gemeinsam: `i18n.js` (Deutsch/Englisch), Supabase (Konten + Daten), Service Worker (`sw.js`, `training/sw.js`) und `shared/`:
+- `shared/wellness.js/.css` – Morgen-Check, «Beschwerde melden» (Körperfigur, Schmerzskala 0–10, Warnfragen), Trainingsbewertung (RPE),
+  Karte für «Heute». Schnittstelle `window.CZW`. Wird von Plan, Workout und Stats geladen.
+- `shared/heatmap.js/.css` – Muskel-Heatmap (Workout und Stats). Braucht `esc`, `exById`, `isSimpleId`, `isCardioId` der Seite.
 Die Spieler benutzen die Apps täglich, meist auf dem Handy, oft als App auf dem Homescreen.
 
 **Roadmap und geplante Erweiterungen:** `docs/ROADMAP.md`. **Datenbank:** `docs/supabase.md`.
@@ -32,6 +36,7 @@ Die Spieler benutzen die Apps täglich, meist auf dem Handy, oft als App auf dem
   - `u15-ernaehrungswoche-v2` – Plan (Woche + Ernährung)
   - `u15-trainingseinheit-v1` – Workout (Einheiten, Verlauf, eigene Übungen)
   - `cz-planner-v1` – alter Planner
+  - `cz-wellness-v1` – Morgen-Check, Beschwerden, RPE (Format oben in `shared/wellness.js`). **Noch nur lokal**, Sync zum Coach folgt (SQL-Teil 11)
   - `cz-training-auth` – Supabase-Login, **gemeinsam für alle Apps** (gleicher `storageKey`)
   - `cz-lang` (`de`/`en`), `cz-theme` (`light`/`dark`)
 - **Bibliotheken** von CDNs (Version fest): Supabase JS 2.118.0 (jsDelivr), jsPDF 2.5.1 + autotable 3.8.2 (cdnjs).

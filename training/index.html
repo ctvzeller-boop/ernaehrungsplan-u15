@@ -19,9 +19,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="training.css">
+<link rel="stylesheet" href="../shared/heatmap.css">
+<link rel="stylesheet" href="../shared/wellness.css">
 </head>
 <body data-mode="edit">
-<nav class="appnav" aria-label="Apps"><div><a href="../start/">Start</a><a href="../">Plan</a><a href="../training/" aria-current="page">Workout</a></div></nav>
+<nav class="appnav" aria-label="Apps"><div><a href="../start/">Start</a><a href="../">Plan</a><a href="../training/" aria-current="page">Workout</a><a href="../stats/">Stats</a></div></nav>
 <div class="wrap">
   <div class="acctline" id="acctLine"><button type="button" class="themebtn" id="themeBtn"></button><button type="button" id="acctWho" aria-haspopup="dialog" hidden></button></div>
   <header>
@@ -289,6 +291,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" defer></script>
 <script src="exercises.js"></script>
+<script src="../shared/heatmap.js"></script>
+<script src="../shared/wellness.js"></script>
 <script src="training.js"></script>
 </body>
 </html>

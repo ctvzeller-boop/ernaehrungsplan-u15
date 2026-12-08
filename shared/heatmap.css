@@ -1,0 +1,17 @@
+/* Muskel-Heatmap (Workout und Stats). Nutzt die Farben --ink, --surface, --muted der Seite. */
+.heat{--heat0:color-mix(in srgb,var(--ink) 16%,var(--surface));--hbody:color-mix(in srgb,var(--ink) 7%,var(--surface))}
+.heatgrid{display:grid;grid-template-columns:1fr;gap:14px}
+.hfigs{max-width:520px;margin:0 auto;width:100%}
+.hfigs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.hfig{margin:0;text-align:center}.hfig svg{width:100%;height:auto;max-height:260px;display:block;margin:0 auto}
+.hfig figcaption{font-size:.75rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-top:2px}
+.hbase>*{fill:var(--hbody)}.hm{stroke:var(--surface);stroke-width:.6;stroke-linejoin:round}
+.htop{display:flex;flex-direction:column;gap:7px}
+.hbar{display:grid;grid-template-columns:minmax(0,1fr) 72px auto;gap:8px;align-items:center;font-size:.86rem}
+.hbar .hn{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hbar .hb{height:8px;border-radius:99px;background:var(--heat0);overflow:hidden}.hbar .hb i{display:block;height:100%;border-radius:99px}
+.hbar .hs{font-size:.78rem;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.hleg{display:flex;align-items:center;gap:8px;font-size:.75rem;color:var(--muted);margin-top:4px}
+.hleg i{flex:1;max-width:140px;height:8px;border-radius:99px;background:linear-gradient(90deg,hsl(52 95% 72%),hsl(26 95% 60%),hsl(0 95% 48%))}
+.exheat{max-width:320px;margin:8px 0 4px}.exheat .hfig svg{max-height:170px}
+.hleg2{display:flex;gap:14px;font-size:.75rem;color:var(--muted);margin-top:4px}.hleg2 i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}

@@ -58,7 +58,7 @@ function tr(s){if(lang!=="en"||typeof s!=="string")return s;var t=norm(s);if(!t|
   return s.match(/^\s*/)[0]+r+s.match(/\s*$/)[0]}
 window.czT=tr;
 /* ---------- Umschalter DE | EN in der App-Navigation ---------- */
-var css=".appnav>div{grid-template-columns:repeat(3,minmax(0,1fr)) auto!important}.langsw{display:flex;gap:2px;align-items:center;border:0;background:transparent;color:inherit;font:700 .76rem/1 system-ui,-apple-system,sans-serif;padding:0 2px 0 4px;cursor:pointer;min-height:32px}.langsw span{padding:6px 6px;border-radius:7px;opacity:.5}.langsw span.on{opacity:1;background:var(--ink,#14232C);color:var(--surface,#fff)}";
+var css=".appnav>div{grid-template-columns:repeat(4,minmax(0,1fr)) auto!important}.langsw{display:flex;gap:2px;align-items:center;border:0;background:transparent;color:inherit;font:700 .76rem/1 system-ui,-apple-system,sans-serif;padding:0 2px 0 4px;cursor:pointer;min-height:32px}.langsw span{padding:6px 6px;border-radius:7px;opacity:.5}.langsw span.on{opacity:1;background:var(--ink,#14232C);color:var(--surface,#fff)}";
 var st=document.createElement("style");st.textContent=css;(document.head||document.documentElement).appendChild(st);
 function addToggle(){var nav=document.querySelector(".appnav>div");if(!nav||nav.querySelector(".langsw"))return;var b=document.createElement("button");b.type="button";b.className="langsw";b.setAttribute("data-noi18n","");
   b.innerHTML='<span'+(lang==="de"?' class="on"':'')+'>DE</span><span'+(lang==="en"?' class="on"':'')+'>EN</span>';

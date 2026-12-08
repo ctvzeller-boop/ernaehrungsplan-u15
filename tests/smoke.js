@@ -41,6 +41,21 @@ for(const lang of ['de','en']){
   await go(p,O);await p.waitForTimeout(1200);await snap(p,lang,'plan-heute');
   for(const v of ['woche','gerichte','trainer']){if(await tryClick(p,`[data-nav="${v}"]`))await snap(p,lang,'plan-'+v)}
   await tryClick(p,'[data-nav="woche"]');if(await tryClick(p,'#foodBtn'))await snap(p,lang,'plan-ohne-essen');
+  /* Morgen-Check und Beschwerde (shared/wellness.js) */
+  await tryClick(p,'[data-nav="heute"]');
+  if(!await tryClick(p,'[data-czw=check]'))errs.push(`[plan/${lang}] Morgen-Check-Karte fehlt`);
+  else{for(const k of ['sq','en','so','mo'])await p.click(`.czw-modal [data-lik=${k}] [data-v="4"]`);
+    await p.click('.czw-modal [data-choice=ill] [data-v=nein]');await p.click('.czw-modal [data-choice=pain] [data-v=ja]');await snap(p,lang,'morgen-check');
+    await p.click('.czw-modal [data-save]');await p.waitForTimeout(400);
+    await p.click('.czw-modal .czw-spot[data-reg=knie][data-side=r] >> nth=0');
+    for(const [n,v] of [['kind','schmerz'],['onset','schleichend'],['act','training'],['f-sw','nein'],['f-numb','nein'],['f-head','nein'],['effect','voll']])await p.click(`.czw-modal [data-choice="${n}"] [data-v=${v}]`);
+    await p.evaluate(()=>{const r=document.getElementById('czwPain');r.value=3;r.dispatchEvent(new Event('input',{bubbles:true}))});await snap(p,lang,'beschwerde');
+    await p.click('.czw-modal [data-save]');await p.waitForTimeout(400);
+    const w=await p.evaluate(()=>{const s=JSON.parse(localStorage.getItem('cz-wellness-v1')||'{}');return Object.keys(s.days||{}).length+'/'+(s.comp||[]).length});
+    if(w!=='1/1')errs.push(`[plan/${lang}] Morgen-Check/Beschwerde nicht gespeichert (${w})`);await snap(p,lang,'plan-heute-mit-check')}
+  /* Stats mit denselben Daten */
+  await go(p,O+'stats/');await p.waitForTimeout(400);await snap(p,lang,'stats');
+  if(!await p.evaluate(()=>document.querySelectorAll('#stats .card').length>=7))errs.push(`[stats/${lang}] Bereiche fehlen`);
   await c.close();
   /* Workout */
   c=await ctx(b,lang,freshDB());p=await c.newPage();watch(p,'workout',lang);
@@ -50,6 +65,7 @@ for(const lang of ['de','en']){
   await p.evaluate(()=>{cur().items.forEach(it=>{const n=Math.max(1,parseInt(it.s)||3);it.log=Array.from({length:n},()=>({st:'ok',v:'10',kg:'20'}))});save();finishTraining()});
   await p.waitForTimeout(500);await snap(p,lang,'workout-heatmap');
   const hm=await p.evaluate(()=>!document.getElementById('heatModal').hidden);if(!hm)errs.push(`[workout/${lang}] Heatmap nach dem Training fehlt`);
+  if(!await p.evaluate(()=>!!document.querySelector('#heatModal .czw-rpeblock')))errs.push(`[workout/${lang}] Trainingsbewertung (RPE) nach dem Training fehlt`);
   await p.evaluate(()=>document.getElementById('heatModal').hidden=true);
   for(const m of ['stats','edit','train']){if(await tryClick(p,`[data-mode="${m}"]`))await snap(p,lang,'workout-'+m)}
   await p.evaluate(()=>openPick());await p.waitForTimeout(300);await snap(p,lang,'workout-uebung-hinzufuegen');

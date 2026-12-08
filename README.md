@@ -1,10 +1,11 @@
-# CZ Apps – Start · Plan · Workout
+# CZ Apps – Start · Plan · Workout · Stats
 
 Web-Apps für Unihockey-Spieler und Coaches von Calvin Zeller:
 
 - **Start** – Konto, Coach-Übersicht mit Spielern und Gruppen, Pläne und Trainings schicken
 - **Plan** – Wochenplan mit Schule, Trainings, Spielen, Gym, Schlaf und Ernährung
 - **Workout** – Trainingseinheiten, Sätze und Gewichte, Verlauf, Muskel-Heatmap
+- **Stats** – Belastung, Morgen-Check, Beschwerden, Körpergewicht, Gym, Muskeln
 
 Live: https://ctvzeller-boop.github.io/ernaehrungsplan-u15/ · Deutsch und Englisch (Umschalter oben).
 

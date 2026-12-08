@@ -1,0 +1,262 @@
+/* Morgen-Check, Beschwerden und Trainingsbewertung (RPE) – gemeinsam für Plan, Workout und Stats.
+   Daten liegen vorerst nur auf dem Gerät (localStorage «cz-wellness-v1»); die Übertragung an den Coach folgt mit SQL-Teil 11.
+
+   Aufbau der Daten:
+   { v:1, upd,
+     days: { "2026-12-08": { t, bed:"22:30", wake:"06:45", sleepMin, sq, en, so, soWhere:[…], mo, ill:"nein|leicht|krank", pain:"nein|ja", note } },
+     rpe:  { "<key>": { d:"2026-12-08", n:"Training", src:"plan|gym", min:90, rpe:6, t } },
+     comp: [ { id, t, d, reg, side:"l|r|b|", kind:"schmerz|verletzung", onset:"ploetzlich|schleichend", act, effect:"voll|eingeschraenkt|nicht",
+               flags:{sw,numb,head}, note, hist:[{d,s,tr}], closed:null|"2026-12-10" } ] }
+
+   Schnittstelle: window.CZW (siehe ganz unten). Alle Texte auf Deutsch; die Übersetzung macht i18n.js. */
+(function(){
+"use strict";
+const KEY="cz-wellness-v1",PLAN_KEY="u15-ernaehrungswoche-v2",WO_KEY="u15-trainingseinheit-v1";
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const dk=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const parseDk=s=>{const [y,m,t]=s.split("-").map(Number);return new Date(y,m-1,t)};
+const toMin=v=>{const m=/^(\d{1,2}):(\d{2})/.exec(v||"");return m?+m[1]*60+ +m[2]:null};
+const fmtDur=min=>{const h=Math.floor(min/60),m=min%60;return m?`${h}:${pad(m)} h`:`${h} h`};
+const WD=["so","mo","di","mi","do","fr","sa"];
+function read(k){try{return JSON.parse(localStorage.getItem(k)||"null")}catch(e){return null}}
+function load(){const s=read(KEY)||{};s.v=1;s.days=s.days||{};s.rpe=s.rpe||{};s.comp=s.comp||[];return s}
+function save(s){s.upd=Date.now();try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}try{document.dispatchEvent(new CustomEvent("czw-change"))}catch(e){}}
+
+/* ---------- Skalen ---------- */
+const LIK={
+  sq:["Wie gut hast du geschlafen?",["sehr schlecht – kaum geschlafen, oft wach","schlecht","okay","gut","sehr gut – durchgeschlafen, erholt"]],
+  en:["Wie viel Energie hast du?",["total erschöpft","müde","normal","frisch","voller Energie"]],
+  so:["Muskelkater?",["sehr stark – Bewegen fällt schwer","stark","spürbar","leicht","keiner"]],
+  mo:["Wie fühlst du dich (Stimmung, Stress)?",["sehr gestresst oder schlecht gelaunt","eher gestresst","normal","gut","entspannt, super Laune"]]};
+const LIKSHORT={sq:"Schlafqualität",en:"Energie",so:"Muskelkater",mo:"Stimmung"};
+const PAIN=[
+  ["Keine Schmerzen, alles normal","Normal trainieren"],
+  ["Ich spüre etwas (leichtes Ziehen oder Spannen), es verschwindet beim Aufwärmen","Normal trainieren"],
+  ["Leichte Schmerzen nur bei voller Belastung (Sprints, Sprünge, Schüsse), danach sofort weg","Normal trainieren, beobachten"],
+  ["Leichte Schmerzen bei Belastung, die auch nach dem Training noch kurz da sind","Trainieren ok, Coach informieren"],
+  ["Deutliche Schmerzen bei Belastung, ich muss aufpassen und mich zurückhalten","Angepasst trainieren, Coach entscheidet"],
+  ["Schmerzen schon bei normalem Training (Laufen, Passen), ich kann nicht voll mitmachen","Nur eingeschränkt, Ersatzübungen"],
+  ["Schmerzen beim Gehen oder Treppensteigen","Kein Unihockey, Physio empfohlen"],
+  ["Schmerzen auch in Ruhe, beim Sitzen oder Stillhalten","Kein Training für diese Stelle, zum Physio oder Arzt"],
+  ["Starke Schmerzen, auch nachts oder sie wecken mich auf","Zum Arzt"],
+  ["Sehr starke Schmerzen, ich kann den Körperteil kaum bewegen oder belasten","Sofort zum Arzt"],
+  ["Unerträgliche Schmerzen","Notfall, Tel. 144"]];
+const painZone=s=>s<=2?"g":s<=4?"y":s<=6?"o":"r";
+const RPE=["Ruhe","sehr leicht","leicht","mässig","etwas streng","streng","streng","sehr streng","sehr streng","extrem","Maximum"];
+const rpeZone=s=>s<=2?"g":s<=4?"y":s<=6?"o":"r";
+const REG=[["kopf","Kopf",0],["nacken","Nacken",0],["schulter","Schulter",1],["oberarm","Oberarm",1],["ellbogen","Ellbogen",1],["unterarm","Unterarm / Handgelenk",1],["hand","Hand / Finger",1],
+  ["brust","Brust / Rippen",0],["bauch","Bauch",0],["oberer_ruecken","Oberer Rücken",0],["unterer_ruecken","Unterer Rücken",0],["huefte","Hüfte / Leiste",1],["gesaess","Gesäss",1],
+  ["oberschenkel_v","Oberschenkel vorne",1],["oberschenkel_h","Oberschenkel hinten",1],["knie","Knie",1],["schienbein","Schienbein",1],["wade","Wade / Achillessehne",1],["sprunggelenk","Sprunggelenk",1],["fuss","Fuss / Zehen",1]];
+const REGN=Object.fromEntries(REG.map(r=>[r[0],r[1]]));const SIDED=Object.fromEntries(REG.map(r=>[r[0],!!r[2]]));
+const SIDEN={l:"links",r:"rechts",b:"beidseitig"};
+const SORE=[["oberschenkel_v","Oberschenkel vorne"],["oberschenkel_h","Oberschenkel hinten"],["gesaess","Gesäss"],["wade","Waden"],["unterer_ruecken","Rücken"],["schulter","Schultern"],["brust","Brust"],["oberarm","Arme"],["bauch","Bauch"]];
+function compLabel(c){return REGN[c.reg]+(SIDED[c.reg]&&c.side?" "+SIDEN[c.side]:"")}
+function lastScore(c){const h=c.hist||[];return h.length?h[h.length-1].s:null}
+function openComps(st){return (st||load()).comp.filter(c=>!c.closed)}
+function daysSince(d){return Math.round((parseDk(dk(new Date()))-parseDk(d))/864e5)}
+function advice(s,f){f=f||{};const out=[];
+  if(f.head)out.push(["r","Schlag auf den Kopf: Training sofort stoppen und von einem Arzt abklären lassen. Auch wenn es dir gut geht."]);
+  if(s===10)out.push(["r","Notfall: Ruf 144 an oder lass dich sofort in den Notfall bringen."]);
+  else if(s>=8)out.push(["r","Geh heute noch zum Arzt."]);
+  else if(s>=6)out.push(["o","Kein Unihockey mit dieser Stelle. Lass es von einem Physio oder Arzt anschauen."]);
+  else if(s===5)out.push(["o","Nur eingeschränkt trainieren und mit deinem Coach Ersatzübungen absprechen."]);
+  else if(s>=3)out.push(["y","Trainieren ist ok. Sag es deinem Coach. Ist es morgen schlechter: Pause und zum Physio."]);
+  if((f.sw||f.numb)&&s<8)out.push(["o","Schwellung, Fehlstellung, Taubheit oder ein Gelenk, das nachgibt: Lass das von einem Arzt oder Physio anschauen."]);
+  return out}
+const adviceHTML=a=>a.map(([z,t])=>`<p class="czw-adv czw-${z}">${esc(t)}</p>`).join("");
+
+/* ---------- Trainings, die eine Bewertung (RPE) brauchen ---------- */
+function workoutState(){return read(WO_KEY)||{}}
+function setsOf(x){return (x.items||[]).reduce((a,y)=>a+(y.log||[]).length,0)}
+function gymMin(x){return Math.min(120,Math.max(20,Math.round((setsOf(x)*2.5+10)/5)*5))}
+/* alle Trainings eines Tages: aus dem Plan (Trainings, Spiele, Gym) und abgeschlossene Workouts */
+function sessionsFor(day){const d=typeof day==="string"?parseDk(day):day,key=dk(d);const out=[];
+  const hist=(workoutState().hist||[]).filter(x=>dk(new Date(x.d))===key);
+  hist.forEach(x=>out.push({key:"g:"+x.d,d:key,n:x.t||"Gym",min:gymMin(x),src:"gym",end:x.d}));
+  const pl=read(PLAN_KEY);const day0=pl&&pl.plan&&pl.plan[WD[d.getDay()]];
+  ((day0&&day0.ses)||[]).forEach(s=>{if(s.g&&hist.length)return;const a=toMin(s.s),b=toMin(s.e);if(a==null)return;
+    const min=b!=null&&b>a?b-a:60;const end=new Date(d);end.setHours(0,(b!=null?b:a+60),0,0);
+    out.push({key:"p:"+key+":"+s.s+":"+(s.n||""),d:key,n:s.n||"Training",min,src:s.g?"gym":"plan",end:+end})});
+  return out}
+function unrated(day,st){st=st||load();return sessionsFor(day).filter(s=>!st.rpe[s.key])}
+function loads(st){st=st||load();return Object.entries(st.rpe).filter(([,r])=>r&&r.rpe!=null&&!r.skip).map(([k,r])=>({key:k,d:r.d,n:r.n,min:+r.min||0,rpe:+r.rpe,load:(+r.min||0)*(+r.rpe)}))}
+
+/* ---------- Bausteine ---------- */
+function likHTML(k,v){const [q,L]=LIK[k];return `<fieldset class="czw-q" data-lik="${k}"><legend>${esc(q)}</legend>
+  <div class="czw-lik" role="radiogroup">${L.map((t,i)=>`<button type="button" class="czw-l czw-l${i+1}" role="radio" aria-checked="${v===i+1}" data-v="${i+1}" aria-label="${i+1}: ${esc(t)}">${i+1}</button>`).join("")}</div>
+  <div class="czw-ltxt" aria-hidden="true">${v?esc(L[v-1]):"&nbsp;"}</div></fieldset>`}
+function choiceHTML(name,opts,v,label){return `<fieldset class="czw-q" data-choice="${name}"><legend>${esc(label)}</legend><div class="czw-ch" role="radiogroup">${opts.map(([k,t])=>`<button type="button" role="radio" aria-checked="${v===k}" data-v="${k}">${esc(t)}</button>`).join("")}</div></fieldset>`}
+function rangeHTML(kind,id,v,label){const set=v!=null&&v!=="";const L=kind==="pain"?PAIN:RPE.map(x=>[x,""]);
+  return `<div class="czw-range-wrap" data-kind="${kind}"><label for="${id}" class="czw-rl">${esc(label)}</label>
+   <div class="czw-rrow"><input type="range" min="0" max="10" step="1" id="${id}" class="czw-range" value="${set?v:5}" ${set?"":'data-unset="1"'} aria-valuetext="${set?esc(v+": "+L[v][0]):"Bitte wählen"}"><output class="czw-rv czw-${set?(kind==="pain"?painZone(+v):rpeZone(+v)):"n"}">${set?v:"–"}</output></div>
+   <div class="czw-rtxt">${set?`<b>${esc(L[v][0])}</b>${L[v][1]?`<span>${esc(L[v][1])}</span>`:""}`:"Bitte ziehen oder tippen, um zu wählen"}</div></div>`}
+function rangeVal(root,id){const r=root.querySelector("#"+id);return !r||r.dataset.unset?null:+r.value}
+/* Körperfigur zum Antippen */
+const FIG=`<ellipse cx="60" cy="20" rx="11" ry="13"/><rect x="54" y="30" width="12" height="12" rx="3"/><path d="M40 44 Q60 38 80 44 L88 52 Q90 70 84 80 L80 112 Q82 118 78 122 L42 122 Q38 118 40 112 L36 80 Q30 70 32 52 Z"/><path d="M30 50 Q22 70 24 92 L21 118 Q24 126 29 120 L32 96 Q38 76 38 58 Z"/><path d="M90 50 Q98 70 96 92 L99 118 Q96 126 91 120 L88 96 Q82 76 82 58 Z"/><path d="M42 114 Q36 150 42 176 Q40 200 44 228 L52 232 L54 228 Q52 200 54 176 Q58 150 59 120 Z"/><path d="M78 114 Q84 150 78 176 Q80 200 76 228 L68 232 L66 228 Q68 200 66 176 Q62 150 61 120 Z"/>`;
+/* [Region, x, y, rx, ry] – x<60 auf der Vorderansicht ist die RECHTE Körperseite des Spielers */
+const SPOTS={front:[["kopf",60,18,9,10],["nacken",60,37,6,4],["schulter",37,50,6,6],["schulter",83,50,6,6],["brust",60,58,13,8],["oberarm",31,70,5,9],["oberarm",89,70,5,9],["ellbogen",28,88,4.5,4.5],["ellbogen",92,88,4.5,4.5],
+   ["unterarm",25,104,4,8],["unterarm",95,104,4,8],["hand",24,121,4.5,5],["hand",96,121,4.5,5],["bauch",60,92,12,13],["huefte",48,115,6,5],["huefte",72,115,6,5],["oberschenkel_v",48,144,7,17],["oberschenkel_v",72,144,7,17],
+   ["knie",48,173,5.5,5.5],["knie",72,173,5.5,5.5],["schienbein",47,199,4,13],["schienbein",73,199,4,13],["sprunggelenk",48,223,4.5,3.5],["sprunggelenk",72,223,4.5,3.5],["fuss",50,231,5,3],["fuss",70,231,5,3]],
+ back:[["kopf",60,18,9,10],["nacken",60,37,6,4],["schulter",37,50,6,6],["schulter",83,50,6,6],["oberer_ruecken",60,64,15,12],["oberarm",31,70,5,9],["oberarm",89,70,5,9],["ellbogen",28,88,4.5,4.5],["ellbogen",92,88,4.5,4.5],
+   ["unterarm",25,104,4,8],["unterarm",95,104,4,8],["hand",24,121,4.5,5],["hand",96,121,4.5,5],["unterer_ruecken",60,101,11,9],["gesaess",50,124,8,8],["gesaess",70,124,8,8],["oberschenkel_h",48,152,7,15],["oberschenkel_h",72,152,7,15],
+   ["knie",48,175,5,4.5],["knie",72,175,5,4.5],["wade",47,196,5,12],["wade",73,196,5,12],["sprunggelenk",48,223,4.5,3.5],["sprunggelenk",72,223,4.5,3.5],["fuss",50,231,5,3],["fuss",70,231,5,3]]};
+function spotSide(view,reg,x){if(!SIDED[reg])return "";const left=x<60;return view==="front"?(left?"r":"l"):(left?"l":"r")}
+function bodyHTML(reg,side){const one=(view,lab)=>`<figure class="czw-fig"><svg viewBox="16 4 88 234" aria-hidden="true"><g class="czw-base">${FIG}</g>${SPOTS[view].map(([r,x,y,rx,ry])=>{const sd=spotSide(view,r,x);
+    return `<ellipse class="czw-spot${r===reg&&(sd===side||!sd||side==="b")?" on":""}" cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" data-reg="${r}" data-side="${sd}"><title>${esc(REGN[r]+(sd?" "+SIDEN[sd]:""))}</title></ellipse>`}).join("")}</svg><figcaption>${lab}</figcaption></figure>`;
+  return `<div class="czw-body">${one("front","Vorne")}${one("back","Hinten")}</div>
+   <div class="czw-regrow"><label class="czw-sel">Stelle<select data-f="reg"><option value="">– bitte wählen –</option>${REG.map(([k,n])=>`<option value="${k}"${k===reg?" selected":""}>${esc(n)}</option>`).join("")}</select></label>
+   <div class="czw-ch czw-side" role="radiogroup" aria-label="Seite" ${reg&&SIDED[reg]?"":"hidden"}>${["l","r","b"].map(s=>`<button type="button" role="radio" aria-checked="${side===s}" data-side="${s}">${SIDEN[s]}</button>`).join("")}</div></div>`}
+
+/* ---------- Dialog ---------- */
+let modal=null,lastFocus=null;
+function ensureModal(){if(modal)return modal;modal=document.createElement("div");modal.className="czw-modal";modal.hidden=true;
+  modal.innerHTML=`<div class="czw-box" role="dialog" aria-modal="true" aria-labelledby="czwTitle"><button type="button" class="czw-x" data-czw-close aria-label="Schliessen">×</button><div class="czw-body-wrap"></div></div>`;
+  document.body.appendChild(modal);
+  modal.addEventListener("click",e=>{if(e.target===modal||e.target.closest("[data-czw-close]"))close()});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&modal&&!modal.hidden){e.stopPropagation();close()}},true);
+  return modal}
+function open(html,bind){const m=ensureModal();lastFocus=document.activeElement;m.querySelector(".czw-body-wrap").innerHTML=html;m.hidden=false;document.documentElement.classList.add("czw-lock");
+  wire(m);bind&&bind(m);const h=m.querySelector("h2");if(h){h.tabIndex=-1;h.focus()}}
+function close(){if(!modal)return;modal.hidden=true;document.documentElement.classList.remove("czw-lock");if(lastFocus&&lastFocus.focus)try{lastFocus.focus()}catch(e){}}
+function flash(m,t){let f=document.getElementById("czwFlash");if(!f){f=document.createElement("div");f.id="czwFlash";f.className="czw-flash";f.setAttribute("role","status");document.body.appendChild(f)}f.textContent=t;f.classList.add("on");clearTimeout(f._t);f._t=setTimeout(()=>f.classList.remove("on"),2600)}
+/* gemeinsames Verhalten: Skalen-Knöpfe, Auswahl, Regler, Körperfigur */
+function wire(root){
+  root.addEventListener("click",e=>{const b=e.target.closest("button[role=radio]");if(!b||!root.contains(b))return;const grp=b.parentElement;
+    grp.querySelectorAll("button[role=radio]").forEach(x=>x.setAttribute("aria-checked",String(x===b)));
+    const lk=b.closest("[data-lik]");if(lk){const k=lk.dataset.lik;lk.querySelector(".czw-ltxt").textContent=LIK[k][1][+b.dataset.v-1]}
+    root.dispatchEvent(new CustomEvent("czw-pick",{detail:{el:b}}))});
+  root.addEventListener("input",e=>{const r=e.target.closest(".czw-range");if(!r)return;delete r.dataset.unset;const w=r.closest(".czw-range-wrap"),kind=w.dataset.kind,v=+r.value;
+    const L=kind==="pain"?PAIN:RPE.map(x=>[x,""]);const o=w.querySelector("output");o.textContent=v;o.className="czw-rv czw-"+(kind==="pain"?painZone(v):rpeZone(v));
+    w.querySelector(".czw-rtxt").innerHTML=`<b>${esc(L[v][0])}</b>${L[v][1]?`<span>${esc(L[v][1])}</span>`:""}`;r.setAttribute("aria-valuetext",v+": "+L[v][0]);
+    root.dispatchEvent(new CustomEvent("czw-range",{detail:{el:r}}))});
+  /* Tippen ohne Ziehen setzt den Wert ebenfalls */
+  root.addEventListener("pointerup",e=>{const r=e.target.closest(".czw-range");if(r&&r.dataset.unset)r.dispatchEvent(new Event("input",{bubbles:true}))})}
+const pick=(root,sel)=>{const b=root.querySelector(sel+" button[aria-checked=true]");return b?b.dataset.v:null};
+
+/* ---------- Morgen-Check ---------- */
+function openCheck(opts){opts=opts||{};const st=load();const today=dk(new Date());const d0=st.days[today]||{};
+  const y=addDays(new Date(),-1);const sl=opts.sleep||{};const bed=d0.bed||sl.bed||"",wake=d0.wake||sl.wake||"";
+  const ses=sessionsFor(y).filter(s=>!st.rpe[s.key]||(d0.rated||[]).includes(s.key));
+  const comps=openComps(st);
+  const html=`<h2 id="czwTitle">Morgen-Check</h2><p class="czw-hint">Wie geht's dir heute? Dauert etwa 30 Sekunden.</p>
+   <fieldset class="czw-q"><legend>Schlaf letzte Nacht</legend><div class="czw-sleep"><label>Ins Bett<input type="time" data-f="bed" value="${esc(bed)}"></label><label>Aufgestanden<input type="time" data-f="wake" value="${esc(wake)}"></label><output class="czw-sdur" data-f="sdur"></output></div></fieldset>
+   ${likHTML("sq",d0.sq)}${likHTML("en",d0.en)}${likHTML("so",d0.so)}
+   <fieldset class="czw-q czw-sore" ${d0.so&&d0.so<=3?"":"hidden"}><legend>Wo hast du Muskelkater? <span class="czw-opt">(optional)</span></legend><div class="czw-ch czw-multi">${SORE.map(([k,n])=>`<button type="button" aria-pressed="${(d0.soWhere||[]).includes(k)}" data-sore="${k}">${esc(n)}</button>`).join("")}</div></fieldset>
+   ${likHTML("mo",d0.mo)}
+   ${choiceHTML("ill",[["nein","Nein"],["leicht","Leicht (Schnupfen, Halsweh)"],["krank","Krank (Fieber, Grippe, Magen-Darm)"]],d0.ill,"Bist du krank?")}
+   <p class="czw-adv czw-o" data-illhint ${d0.ill==="krank"?"":"hidden"}>Wenn du krank bist: heute kein Training. Sag deinem Coach Bescheid und erhol dich gut.</p>
+   ${comps.map(c=>{const h=(c.hist||[]).find(x=>x.d===today);return `<fieldset class="czw-q czw-fu" data-comp="${c.id}"><legend>${esc(compLabel(c))}: wie ist es heute?</legend>
+     ${choiceHTML("tr-"+c.id,[["besser","besser"],["gleich","gleich"],["schlechter","schlechter"],["weg","weg ✓"]],h&&h.tr,"Verlauf").replace('<legend>Verlauf</legend>','<legend class="czw-sr">Verlauf</legend>')}
+     <div data-fupain ${h&&h.tr==="weg"?"hidden":""}>${rangeHTML("pain","czwp-"+c.id,h&&h.tr!=="weg"?h.s:null,"Wie stark ist es heute?")}</div></fieldset>`}).join("")}
+   ${choiceHTML("pain",[["nein","Nein"],["ja","Ja"]],d0.pain,comps.length?"Hast du neue Schmerzen oder Beschwerden?":"Hast du irgendwo Schmerzen oder Beschwerden?")}
+   <p class="czw-hint" data-painhint ${d0.pain==="ja"?"":"hidden"}>Nach dem Speichern meldest du die Beschwerde: Stelle antippen und Stärke wählen.</p>
+   ${ses.length?`<h3 class="czw-h3">Wie streng war das Training gestern?</h3>${ses.map((s,i)=>{const r=st.rpe[s.key]||{};return `<fieldset class="czw-q czw-rpe" data-rpe="${esc(s.key)}"><legend>${esc(s.n)}</legend>
+     ${rangeHTML("rpe","czwr"+i,r.skip?null:r.rpe,"Anstrengung 0–10")}<div class="czw-rpemeta"><label>Dauer<input type="number" min="5" max="400" step="5" inputmode="numeric" data-min value="${esc(r.min||s.min)}"> Min.</label>
+     <label class="czw-chk"><input type="checkbox" data-skip ${r.skip?"checked":""}> nicht mitgemacht</label></div></fieldset>`}).join("")}`:""}
+   <label class="czw-note">Bemerkung <span class="czw-opt">(optional)</span><textarea data-f="note" rows="2">${esc(d0.note||"")}</textarea></label>
+   <p class="czw-err" role="alert" hidden></p>
+   <button type="button" class="czw-primary" data-save>Speichern</button>`;
+  open(html,m=>{
+    const sdur=()=>{const a=toMin(m.querySelector('[data-f=bed]').value),b=toMin(m.querySelector('[data-f=wake]').value);const o=m.querySelector('[data-f=sdur]');
+      if(a==null||b==null){o.textContent="";return null}let d=(b-a+1440)%1440;if(!d)d=1440;o.textContent="= "+fmtDur(d)+" Schlaf";o.className="czw-sdur czw-"+(d>=480?"g":d>=420?"y":"r");return d};sdur();
+    m.querySelectorAll('[data-f=bed],[data-f=wake]').forEach(i=>i.addEventListener("input",sdur));
+    m.addEventListener("czw-pick",e=>{const b=e.detail.el;const lk=b.closest("[data-lik]");
+      if(lk&&lk.dataset.lik==="so")m.querySelector(".czw-sore").hidden=+b.dataset.v>3;
+      const ch=b.closest("[data-choice]");if(!ch)return;const n=ch.dataset.choice;
+      if(n==="ill")m.querySelector("[data-illhint]").hidden=b.dataset.v!=="krank";
+      if(n==="pain")m.querySelector("[data-painhint]").hidden=b.dataset.v!=="ja";
+      if(n.startsWith("tr-")){const fu=ch.closest("[data-comp]");fu.querySelector("[data-fupain]").hidden=b.dataset.v==="weg"}});
+    m.querySelectorAll("[data-sore]").forEach(b=>b.addEventListener("click",()=>b.setAttribute("aria-pressed",String(b.getAttribute("aria-pressed")!=="true"))));
+    m.querySelector("[data-save]").addEventListener("click",()=>{const err=m.querySelector(".czw-err");const miss=[];
+      const v={};["sq","en","so","mo"].forEach(k=>{v[k]=+pick(m,`[data-lik=${k}]`)||null;if(!v[k])miss.push(LIKSHORT[k])});
+      v.ill=pick(m,"[data-choice=ill]");if(!v.ill)miss.push("Krank");v.pain=pick(m,"[data-choice=pain]");if(!v.pain)miss.push("Schmerzen");
+      const fus=comps.map(c=>{const tr=pick(m,`[data-choice="tr-${c.id}"]`);const s=tr==="weg"?0:rangeVal(m,"czwp-"+c.id);if(!tr||(tr!=="weg"&&s==null))miss.push(compLabel(c));return {c,tr,s}});
+      if(miss.length){err.textContent="Bitte noch ausfüllen: "+miss.join(", ");err.hidden=false;err.scrollIntoView({block:"nearest"});return}
+      const st2=load();const dur=sdur();
+      st2.days[today]=Object.assign({},st2.days[today],{t:Date.now(),bed:m.querySelector('[data-f=bed]').value,wake:m.querySelector('[data-f=wake]').value,sleepMin:dur,
+        sq:v.sq,en:v.en,so:v.so,mo:v.mo,soWhere:v.so<=3?[...m.querySelectorAll('[data-sore][aria-pressed=true]')].map(b=>b.dataset.sore):[],ill:v.ill,pain:v.pain,
+        note:m.querySelector('[data-f=note]').value.trim(),rated:[]});
+      fus.forEach(({c,tr,s})=>{const cc=st2.comp.find(x=>x.id===c.id);if(!cc)return;cc.hist=(cc.hist||[]).filter(h=>h.d!==today);cc.hist.push({d:today,s,tr});if(tr==="weg")cc.closed=today});
+      m.querySelectorAll("[data-rpe]").forEach(f=>{const k=f.dataset.rpe,s=ses.find(x=>x.key===k);const skip=f.querySelector("[data-skip]").checked;const r=rangeVal(f,f.querySelector(".czw-range").id);
+        if(!skip&&r==null)return;st2.rpe[k]={d:s.d,n:s.n,src:s.src,min:+f.querySelector("[data-min]").value||s.min,rpe:skip?null:r,skip:skip||undefined,t:Date.now()};st2.days[today].rated.push(k)});
+      save(st2);close();flash(null,"Morgen-Check gespeichert ✓");opts.onDone&&opts.onDone();
+      if(v.pain==="ja")setTimeout(()=>openComplaint(null,opts.onDone),150)})})}
+
+/* ---------- Beschwerde melden / aktualisieren ---------- */
+function openComplaint(id,onDone){const st=load();const c=id?st.comp.find(x=>x.id===id):null;const today=dk(new Date());
+  let reg=c?c.reg:"",side=c?c.side:"";const last=c?lastScore(c):null;
+  const html=`<h2 id="czwTitle">${c?esc(compLabel(c)):"Beschwerde melden"}</h2>
+   ${c?`<p class="czw-hint">Gemeldet am ${esc(parseDk(c.d).toLocaleDateString("de-CH"))} · ${(c.hist||[]).length} Einträge</p>${histHTML(c)}`:`<p class="czw-hint">Am besten gleich beim ersten Mal melden. Tippe die Stelle an.</p>`}
+   ${c?"":`<fieldset class="czw-q"><legend>Wo?</legend>${bodyHTML(reg,side)}</fieldset>`}
+   ${c?"":choiceHTML("kind",[["schmerz","Schmerz / Beschwerde"],["verletzung","Verletzung (umgeknickt, Schlag, Sturz)"]],null,"Was ist es?")}
+   ${c?"":choiceHTML("onset",[["ploetzlich","plötzlich"],["schleichend","schleichend, immer mehr"]],null,"Wie hat es angefangen?")}
+   ${c?"":choiceHTML("act",[["training","Unihockey-Training"],["spiel","Spiel"],["gym","Gym"],["alltag","Schule / Alltag"],["unklar","weiss nicht"]],null,"Wobei?")}
+   ${rangeHTML("pain","czwPain",null,c?"Wie stark ist es heute?":"Wie stark ist der Schmerz?")}
+   <fieldset class="czw-q czw-flags"><legend>Ist eines davon so?</legend>
+     ${[["sw","Schwellung, Bluterguss oder etwas sieht anders aus (Fehlstellung)"],["numb","Taubheit, Kribbeln oder das Gelenk gibt nach"],["head","Schlag auf den Kopf oder Kopfverletzung"]].map(([k,t])=>
+       `<div class="czw-flag"><span>${esc(t)}</span>${choiceHTML("f-"+k,[["nein","Nein"],["ja","Ja"]],c&&c.flags?(c.flags[k]?"ja":"nein"):null,t).replace(/<legend>[\s\S]*?<\/legend>/,"")}</div>`).join("")}</fieldset>
+   ${choiceHTML("effect",[["voll","kann voll trainieren"],["eingeschraenkt","eingeschränkt"],["nicht","kann nicht trainieren"]],c?c.effect:null,"Was kannst du?")}
+   <label class="czw-note">Notiz <span class="czw-opt">(optional)</span><textarea data-f="note" rows="2">${esc(c?c.note||"":"")}</textarea></label>
+   <div class="czw-advbox" aria-live="polite"></div>
+   <p class="czw-err" role="alert" hidden></p>
+   <div class="czw-acts"><button type="button" class="czw-primary" data-save>Speichern</button>${c?`<button type="button" class="czw-sec" data-done>Ist weg ✓</button>`:""}</div>`;
+  open(html,m=>{
+    const upd=()=>{const s=rangeVal(m,"czwPain");const f={sw:pick(m,'[data-choice="f-sw"]')==="ja",numb:pick(m,'[data-choice="f-numb"]')==="ja",head:pick(m,'[data-choice="f-head"]')==="ja"};
+      m.querySelector(".czw-advbox").innerHTML=s==null&&!f.sw&&!f.numb&&!f.head?"":adviceHTML(advice(s==null?0:s,f))};
+    m.addEventListener("czw-range",upd);m.addEventListener("czw-pick",upd);
+    const body=m.querySelector(".czw-body");
+    const setReg=(r,s)=>{reg=r;side=SIDED[r]?(s||side||""):"";const fs=body.closest("fieldset");fs.innerHTML=`<legend>Wo?</legend>`+bodyHTML(reg,side);bindBody()};
+    const bindBody=()=>{const fs=m.querySelector(".czw-body");if(!fs)return;const wrap=fs.closest("fieldset");
+      wrap.querySelectorAll(".czw-spot").forEach(sp=>sp.addEventListener("click",()=>setReg(sp.dataset.reg,sp.dataset.side)));
+      wrap.querySelector("select[data-f=reg]").addEventListener("change",e=>setReg(e.target.value,""));
+      wrap.querySelectorAll("[data-side]").forEach(b=>{if(b.tagName==="BUTTON")b.addEventListener("click",()=>{side=b.dataset.side;setReg(reg,side)})})};
+    if(body)bindBody();
+    const doSave=closed=>{const err=m.querySelector(".czw-err");const miss=[];const s=closed?0:rangeVal(m,"czwPain");
+      if(!c&&!reg)miss.push("Stelle");if(!c&&reg&&SIDED[reg]&&!side)miss.push("Seite");
+      const kind=c?c.kind:pick(m,"[data-choice=kind]"),onset=c?c.onset:pick(m,"[data-choice=onset]"),act=c?c.act:pick(m,"[data-choice=act]");
+      if(!c&&!kind)miss.push("Was");if(!closed&&s==null)miss.push("Stärke");
+      const f={};["sw","numb","head"].forEach(k=>{const v=pick(m,`[data-choice="f-${k}"]`);if(!closed&&!v)miss.push("Ja/Nein-Fragen");f[k]=v==="ja"});
+      const eff=closed?"voll":pick(m,"[data-choice=effect]");if(!eff)miss.push("Was kannst du");
+      if(miss.length){err.textContent="Bitte noch ausfüllen: "+[...new Set(miss)].join(", ");err.hidden=false;err.scrollIntoView({block:"nearest"});return}
+      const st2=load();let cc=c?st2.comp.find(x=>x.id===c.id):null;
+      if(!cc){cc={id:Math.random().toString(36).slice(2,9),t:Date.now(),d:today,reg,side,kind,onset,act,hist:[],closed:null};st2.comp.push(cc)}
+      cc.flags=f;cc.effect=eff;cc.note=m.querySelector("[data-f=note]").value.trim();
+      const prev=lastScore(cc);cc.hist=(cc.hist||[]).filter(h=>h.d!==today);cc.hist.push({d:today,s,tr:closed?"weg":prev==null?"neu":s<prev?"besser":s>prev?"schlechter":"gleich"});
+      if(closed)cc.closed=today;save(st2);
+      const a=advice(s,f);if(!closed&&a.length&&(s>=6||f.sw||f.numb||f.head)){m.querySelector(".czw-body-wrap").innerHTML=`<h2 id="czwTitle">Gespeichert ✓</h2>${adviceHTML(a)}<button type="button" class="czw-primary" data-czw-close>Verstanden</button>`;onDone&&onDone();return}
+      close();flash(null,closed?"Beschwerde abgeschlossen ✓":"Beschwerde gespeichert ✓");onDone&&onDone()};
+    m.querySelector("[data-save]").addEventListener("click",()=>doSave(false));const dn=m.querySelector("[data-done]");if(dn)dn.addEventListener("click",()=>doSave(true))})}
+function histHTML(c){const h=c.hist||[];if(!h.length)return "";const W=300,H=70,P=6;const n=h.length;
+  const X=i=>n<2?W/2:P+i*(W-2*P)/(n-1),Y=s=>H-P-s*(H-2*P)/10;
+  return `<svg class="czw-hist" viewBox="0 0 ${W} ${H}" role="img" aria-label="Verlauf: ${h.map(x=>x.s).join(", ")}"><polyline points="${h.map((x,i)=>X(i)+","+Y(x.s)).join(" ")}"/>${h.map((x,i)=>`<circle class="czw-${painZone(x.s)}" cx="${X(i)}" cy="${Y(x.s)}" r="4"><title>${esc(parseDk(x.d).toLocaleDateString("de-CH"))}: ${x.s}/10</title></circle>`).join("")}</svg>`}
+
+/* ---------- Trainingsbewertung einzeln (z. B. nach dem Workout oder heute im Plan) ---------- */
+function rpeBlockHTML(s){const st=load();const r=st.rpe[s.key]||{};const id="czwrb"+Math.random().toString(36).slice(2,7);
+  return `<div class="czw-rpeblock" data-rpekey="${esc(s.key)}" data-n="${esc(s.n)}" data-d="${esc(s.d)}" data-src="${esc(s.src||"")}"><h3 class="czw-h3">Wie streng war das Training?</h3>
+   ${rangeHTML("rpe",id,r.rpe,"Anstrengung 0–10")}<div class="czw-rpemeta"><label>Dauer<input type="number" min="5" max="400" step="5" inputmode="numeric" data-min value="${esc(r.min||s.min)}"> Min.</label><span class="czw-saved" aria-live="polite">${r.rpe!=null?"gespeichert ✓":""}</span></div></div>`}
+function bindRpeBlock(root){root.querySelectorAll(".czw-rpeblock").forEach(b=>{if(b._w)return;b._w=1;wire(b);
+  const sv=()=>{const r=rangeVal(b,b.querySelector(".czw-range").id);if(r==null)return;const st=load();st.rpe[b.dataset.rpekey]={d:b.dataset.d,n:b.dataset.n,src:b.dataset.src,min:+b.querySelector("[data-min]").value||60,rpe:r,t:Date.now()};save(st);b.querySelector(".czw-saved").textContent="gespeichert ✓"};
+  b.addEventListener("change",sv);b.addEventListener("czw-range",()=>{clearTimeout(b._t);b._t=setTimeout(sv,400)})})}
+function openRpe(s,onDone){open(`<h2 id="czwTitle">${esc(s.n)}</h2>${rpeBlockHTML(s)}<button type="button" class="czw-primary" data-czw-close>Fertig</button>`,m=>{bindRpeBlock(m);m.querySelector("[data-czw-close].czw-primary").addEventListener("click",()=>onDone&&onDone())})}
+
+/* ---------- Karte für «Heute» ---------- */
+function cardHTML(){const st=load();const today=dk(new Date());const d=st.days[today];const comps=openComps(st);
+  const now=Date.now();const todo=unrated(new Date(),st).filter(s=>s.end<=now);
+  const chip=(l,v,z)=>`<span class="czw-chip czw-${z}">${esc(l)} <b>${esc(v)}</b></span>`;const zl=v=>v>=4?"g":v===3?"y":"r";
+  return `<section class="czw-card" aria-label="Morgen-Check">
+   ${d?`<div class="czw-cardhead"><div><div class="czw-eyebrow">Morgen-Check ✓</div><div class="czw-chips">${d.sleepMin?chip("Schlaf",fmtDur(d.sleepMin),d.sleepMin>=480?"g":d.sleepMin>=420?"y":"r"):""}${chip("Energie",d.en+"/5",zl(d.en))}${chip("Muskelkater",d.so+"/5",zl(d.so))}${chip("Stimmung",d.mo+"/5",zl(d.mo))}${d.ill&&d.ill!=="nein"?chip("Krank",d.ill,d.ill==="krank"?"r":"y"):""}</div></div>
+      <button type="button" class="czw-link" data-czw="check">Ändern</button></div>`
+   :`<div class="czw-cardhead"><div><div class="czw-eyebrow">Morgen-Check</div><p class="czw-cardq">Wie geht's dir heute? <span>Dauert 30 Sekunden.</span></p></div><button type="button" class="czw-primary czw-small" data-czw="check">Starten</button></div>`}
+   ${comps.length?`<ul class="czw-comps">${comps.map(c=>{const s=lastScore(c),n=daysSince(c.d);return `<li><button type="button" data-czw="comp" data-id="${c.id}"><span class="czw-dot czw-${painZone(s||0)}"></span><b>${esc(compLabel(c))}</b> <span>${s}/10 · ${n===0?"seit heute":n===1?"seit gestern":`seit ${n} Tagen`}</span>${n>=3&&s>=3?`<em>Physio empfohlen</em>`:""}</button></li>`}).join("")}</ul>`:""}
+   ${todo.length?`<div class="czw-todo">${todo.map(s=>`<button type="button" class="czw-link" data-czw="rpe" data-key="${esc(s.key)}">Bewerten: ${esc(s.n)}</button>`).join("")}</div>`:""}
+   <div class="czw-cardfoot"><button type="button" class="czw-link" data-czw="comp-new">+ Beschwerde melden</button>${opts0.statsHref===""?"":`<a class="czw-link" href="${opts0.statsHref||"stats/"}">Alle Stats →</a>`}</div></section>`}
+const opts0={};
+function bindCard(root,opts){Object.assign(opts0,opts||{});root.addEventListener("click",e=>{const b=e.target.closest("[data-czw]");if(!b)return;const re=opts0.onChange||(()=>{});
+  const a=b.dataset.czw;if(a==="check")openCheck({sleep:opts0.sleep?opts0.sleep():null,onDone:re});else if(a==="comp")openComplaint(b.dataset.id,re);else if(a==="comp-new")openComplaint(null,re);
+  else if(a==="rpe"){const s=sessionsFor(new Date()).find(x=>x.key===b.dataset.key);if(s)openRpe(s,re)}})}
+
+window.CZW={KEY,load,save,dk,parseDk,addDays,fmtDur,LIK,LIKSHORT,PAIN,RPE,REG,REGN,painZone,rpeZone,compLabel,lastScore,openComps,daysSince,advice,
+  sessionsFor,unrated,loads,gymMin,openCheck,openComplaint,openRpe,rpeBlockHTML,bindRpeBlock,cardHTML,bindCard,histHTML,setStatsHref:h=>{opts0.statsHref=h}};
+})();

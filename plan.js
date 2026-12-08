@@ -1356,6 +1356,9 @@ function renderToday(){
   const wake=toMin(state.sleepWeek[wkey(addDays(hDate,-1))].wake);const wk=wake===null?390:wake,noWake=wake===null;
   const {T,H,L,S,R}=planTimes(k,wk),sport=S.filter(x=>!x.rec);
   document.getElementById("hDate").textContent=diff===0?"Heute":diff===1?"Morgen":diff===-1?"Gestern":DAYS[idx][1];
+  /* Morgen-Check, Beschwerden und Trainingsbewertung (shared/wellness.js) – nur für den heutigen Tag */
+  const hc=document.getElementById("hCheck");if(hc&&window.CZW){hc.innerHTML=diff===0?CZW.cardHTML():"";
+    if(!hc._czw){hc._czw=1;CZW.bindCard(hc,{statsHref:"stats/",onChange:()=>renderToday(),sleep:()=>{const y=state.sleepWeek[wkey(addDays(new Date(),-1))]||{};return {bed:y.bed||"",wake:y.wake||""}}})}}
   document.getElementById("hDateSub").textContent=`${DAYS[idx][1]}, ${hDate.getDate()}. ${MONTHS[hDate.getMonth()]}`;
   // Hero
   document.getElementById("hHero").innerHTML=`<div class="hero" data-t="${d.t||""}">

@@ -15,8 +15,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="plan.css">
+<link rel="stylesheet" href="shared/wellness.css">
 
-<nav class="appnav" aria-label="Apps"><div><a href="start/">Start</a><a href="./" aria-current="page">Plan</a><a href="training/">Workout</a></div></nav>
+<nav class="appnav" aria-label="Apps"><div><a href="start/">Start</a><a href="./" aria-current="page">Plan</a><a href="training/">Workout</a><a href="stats/">Stats</a></div></nav>
 <div class="wrap">
   <div class="themeline"><button type="button" class="themebtn" id="themeBtn"></button></div>
   <header>
@@ -68,6 +69,7 @@
       <button type="button" class="roundbtn" data-hday="1" aria-label="Nächster Tag">›</button>
     </div>
     <div id="hBanner"></div>
+    <div id="hCheck"></div>
     <div id="hHero"></div>
     <div class="streaks" id="hStreaks"></div>
     <ol class="timeline" id="hTimeline"></ol>
@@ -247,4 +249,5 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="shared/wellness.js"></script>
 <script src="plan.js"></script>

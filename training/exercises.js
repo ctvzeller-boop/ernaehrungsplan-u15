@@ -189,20 +189,6 @@ bike:"airbike rowerg ride",treadmill:"run stair bike",airbike:"bike rowerg skier
  pallof:"chop sprow",chop:"pallof lmrot",birddog:"plank",lmrot:"chop mbrot",sprow:"plank pallof",mbrot:"lmrot",rollout:"plank spiderman",plank:"rollout spiderman",copenhagen:"plank",
  flutter:"scissor dslr",dslr:"flutter",scissor:"flutter",bottomup:"dslr",bicycle:"flutter",spiderman:"plank"};
 function altsOf(id){return String(ALT[id]||"").split(" ").filter(x=>x&&EXBY[x])}
-function shortN(n){return String(n||"").split(" (")[0]}
-function moreHTML(it){const e=exById(it.id);const desc=e&&e.b?e.b:"";const info=infoHTML(it.id),vids=vidLinks(it.v);
-  const can=!(it.log||[]).length;const f0=famOf(it.id);const alts=can?altsOf(it.id).filter(a=>a!==it.orig&&!(f0&&famOf(a)===f0)):[];
-  const back=can&&it.orig&&EXBY[it.orig]?`<button type="button" data-swap="${esc(it.orig)}">↩ Zurück zu ${esc(shortN(EXBY[it.orig].n))}</button>`:"";
-  const own=/^c_/.test(it.id)&&exById(it.id);
-  if(!info&&!vids&&!desc&&!alts.length&&!back&&!own)return "";
-  const lab=[vids?"Video":"",desc?"Ausführung":"",(info||own)?"Infos":"",(alts.length||back)?"Alternative":"",own?"An Coach schicken":""].filter(Boolean);
-  return `<details class="more"><summary>${lab.join(" · ")}</summary><div class="morebody">${vids?`<div>${vids}</div>`:""}${desc?`<p class="desc">${esc(desc)}</p>`:""}${info}${(info||own)?exHeatHTML(it.id):""}
-    ${alts.length||back?`<div class="alts"><span class="small">Geht nicht oder Material fehlt? Tauschen:</span>${alts.map(a=>`<button type="button" data-swap="${esc(a)}">⇄ ${esc(shortN(EXBY[a].n))}</button>`).join("")}${back}</div>`:""}
-    ${own?suggestHTML(it.id):""}</div></details>`}
-function swapItem(it,to){const e=EXBY[to];if(!e||(it.log||[]).length)return false;
-  if(to===it.orig){delete it.orig;if(it.ob!==undefined){it.b=it.ob;delete it.ob}}else{if(!it.orig){it.orig=it.id;it.ob=it.b||""}it.b=""}
-  const g=it.goal;Object.assign(it,{id:e.id,n:e.n,k:e.k,s:e.s,w:e.w,p:e.p,r:e.r,v:(e.v||[]).slice(),kg:""});it.goal="";
-  if(g&&goalsFor(it).includes(g))applyGoal(it,g);return true}
 /* Material: einheitliche Namen; "A|B" = A oder B, "?A" = optional */
 const MAT={wristprep:["kw",["?Matte"]],wallwalk:["kw",["Wand"]],wallhs:["kw",["Wand"]],hstap:["kw",["Wand"]],pikepush:["kw",["?Box|Bank"]],hsshrug:["kw",["Wand|Box"]],crow:["kw",["?Matte|Kissen"]],kickup:["kw",["?Wand","?Matte"]],calf21:["kw gew",["Stufe|Kante","?Kurzhantel"]],tibraisew:["gew",["Bank|Box","Fussgewicht|Tib-Bar|Kurzhantel"]],hipthrustbb:["gew",["Langhantel","Bank","?Polster"]],tibraise:["kw",["Wand"]],cablecrunch:["gew",["Kabelzug","Seil","?Matte"]],ballcurl1:["kw",["Gymnastikball","Matte"]],inclcurl:["gew",["Kurzhanteln","Schrägbank"]],dbcurl:["gew",["Kurzhanteln"]],abs11:["kw",["Matte"]],kbsldl:["gew",["Kettlebell"]],dbdeadlift:["gew",["Kurzhanteln"]],smlunge:["gew",["Multipresse"]],legcurl:["gew",["Beinbeuger-Maschine"]],ballcurl:["kw",["Gymnastikball","Matte"]],
  abdmach:["gew",["Abduktionsmaschine"]],addmach:["gew",["Adduktionsmaschine"]],bandabd:["band",["Resistance Band"]],

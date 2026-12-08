@@ -1,36 +1,86 @@
 # Roadmap
 
 Ziel: **eine App für alles** – Coach plant die Woche und steuert die Belastung aller Spieler; Spieler sehen an einem Ort
-Schule, Teamtrainings, individuelle Trainings und Ernährung. Alles nutzt dieselben Konten, Gruppen und Daten (Supabase).
+Schule, Teamtrainings, individuelle Trainings, Ernährung und ihre Stats. Alles nutzt dieselben Konten, Gruppen und Daten (Supabase).
 
-## Phase 1 (ohne Smartwatch)
+## Struktur (Navigation nach Rolle, max. 4 Punkte)
 
-1. **Fundament** ✅ – Code in CSS/JS-Dateien aufgeteilt, Übersetzungs-Werkzeuge und Tests im Repo, Anleitung (`CLAUDE.md`), Datenbank-Doku.
-2. **Floorball-Übungsbibliothek** – Coach erfasst Übungen mit Beschreibung, Skizze/Video, Dauer und Kategorien:
-   Anzahl Spieler, Abschluss, Pass, Spielform, nur 1 Goalie, Warm-up, Aktivierung … Filter wie bei den Gym-Übungen.
-3. **Belastung und Recovery erfassen**
-   - nach jedem Training/Spiel: RPE 1–10 → Belastung = RPE × Minuten (Session-RPE)
-   - Morgen-Check (≈ 20 s): Schlafdauer, Schlafqualität, Muskelkater, Müdigkeit, Stimmung (je 1–5)
-4. **Coach-Wochenplanung** – Teamtrainings aus Bibliotheks-Übungen zusammenstellen, Spiele und Zusatztrainings;
-   Übersicht Belastung pro Spieler und Woche, Warnung bei starken Sprüngen (z. B. diese Woche vs. Schnitt der letzten 4 Wochen).
-5. **Spieleransicht** – Plan, Workout und Ernährung an einem Ort, inkl. Teamtrainings und Morgen-Check.
-6. **Optimierung** – Vorschläge zur Belastungssteuerung (wer mehr, wer weniger).
+**Spieler:** Woche (heute «Plan») · Workout · Stats · Ich (heute «Start»)
+**Coach:** Team (heute «Start») · Planung (neu) · Übungen (neu) · Woche/Workout
 
-## Phase 2
+| Bereich | Inhalt |
+|---|---|
+| Woche (`/`) | Heute/Woche: Schule, Teamtrainings, Spiele, Gym, Schlaf, Essen ein-/ausblendbar; **Morgen-Check-Karte** unter «Heute» |
+| Workout (`/training/`) | individuelle Trainings loggen; nach dem Training Heatmap + **Bewertung (RPE)** |
+| Stats (`/stats/`) | Belastung · Recovery · Beschwerden · Körpergewicht · Gym · Muskeln (Woche) · Verlauf |
+| Team (`/start/`) | Spieler und Gruppen, Ampel pro Spieler (Belastung, Recovery, Beschwerden), Stats jedes Spielers, der teilt |
+| Planung (`/planung/`, neu) | Wochenkalender pro Gruppe; Training = Übungsblöcke (z. B. Warm-up 15′, Pass 20′, Spielform 25′) → Dauer + geplante Belastung |
+| Übungen (`/uebungen/`, neu) | Register **Unihockey** (Spieleranzahl, Abschluss, Pass, Spielform, 1 Goalie, Warm-up, Aktivierung …) und **Kraft/Gym**, gleiche Filter |
 
-- Smartwatch/Recovery-Daten (Garmin, Polar, Oura, Whoop … über Hersteller-Schnittstellen oder einen Sammeldienst;
-  Apple Health nur mit eigener iPhone-App). Braucht Server-Funktionen (Supabase Edge Functions) und Datenschutz-Klärung.
+Bestehende Adressen bleiben (Homescreen-Apps, alte Links). Neues in eigene Ordner, damit zwei Leute parallel arbeiten können.
 
-## Datenmodell-Vorschlag für Phase 1 (noch nicht angelegt)
+## Status Phase 1 (ohne Smartwatch)
 
-Eigene Tabellen statt alles in `data`-JSON, damit der Coach über alle Spieler auswerten kann:
+1. ✅ **Fundament** – Code in CSS/JS-Dateien, Übersetzungs-Werkzeuge, Tests, Anleitung, Datenbank-Doku.
+2. ✅ **Morgen-Check, Beschwerden, RPE, Stats** – vorerst nur auf dem Gerät des Spielers gespeichert.
+3. ⬜ **Sync + Coach-Ansicht** – SQL-Teil 11 (Tabellen unten), Daten an Supabase, Ampel und Meldungen unter «Team».
+4. ⬜ **Übungsregister Unihockey** – Übungen mit Video/Skizze und Kategorien (Quelle: Instagram-Videos von Calvins Kollege).
+5. ⬜ **Coach-Planung** – Teamtrainings aus dem Register, erscheinen automatisch in der Woche der Spieler.
+6. ⬜ **Optimierung** – Vorschläge zur Belastungssteuerung.
+
+Phase 2: Smartwatch/Recovery-Daten (Garmin, Polar, Oura, Whoop …; Apple Health nur mit eigener iPhone-App).
+
+## Morgen-Check (für alle Spieler, ≈ 30 s; 5 = gut, 1 = schlecht)
+
+1. Schlaf: ins Bett / aufgestanden (aus dem Plan vorausgefüllt) → Schlafdauer
+2. Schlafqualität 1–5 · 3. Energie 1–5 · 4. Muskelkater 1–5 (≤ 3 → optional «Wo?») · 5. Stimmung/Stress 1–5
+   (angelehnt an den Hooper-Index)
+6. Krank? Nein / leicht / krank (→ Hinweis: kein Training)
+7. Offene Beschwerden: besser / gleich / schlechter / weg + Stärke · neue Schmerzen? Ja → «Beschwerde melden»
+8. Training gestern noch nicht bewertet? → Anstrengung 0–10 + Dauer (Belastung = RPE × Minuten)
+9. Bemerkung (optional)
+
+Körpergewicht wird bewusst **nicht** täglich abgefragt (freiwillig unter Stats, nur für den Spieler sichtbar).
+
+## Beschwerde melden
+
+Stelle auf der Körperfigur (vorne/hinten, links/rechts) · Art (Schmerz / Verletzung) · Beginn (plötzlich / schleichend) ·
+wobei (Training, Spiel, Gym, Alltag) · Stärke 0–10 · drei Warnfragen · was kann ich (voll / eingeschränkt / nicht) · Notiz.
+Danach fragt der Morgen-Check täglich nach, bis die Beschwerde «weg» ist. Ab 3 Tagen und Stärke ≥ 3: «Physio empfohlen».
+
+### Schmerzskala
+
+| | Was ich spüre | Bedeutung fürs Training |
+|---|---|---|
+| 🟢 0 | Keine Schmerzen, alles normal | Normal trainieren |
+| 🟢 1 | Ich spüre etwas (leichtes Ziehen oder Spannen), es verschwindet beim Aufwärmen | Normal trainieren |
+| 🟢 2 | Leichte Schmerzen nur bei voller Belastung (Sprints, Sprünge, Schüsse), danach sofort weg | Normal trainieren, beobachten |
+| 🟡 3 | Leichte Schmerzen bei Belastung, die auch nach dem Training noch kurz da sind | Trainieren ok, Coach informieren |
+| 🟡 4 | Deutliche Schmerzen bei Belastung, ich muss aufpassen und mich zurückhalten | Angepasst trainieren, Coach entscheidet |
+| 🟠 5 | Schmerzen schon bei normalem Training (Laufen, Passen), ich kann nicht voll mitmachen | Nur eingeschränkt, Ersatzübungen |
+| 🟠 6 | Schmerzen beim Gehen oder Treppensteigen | Kein Unihockey, Physio empfohlen |
+| 🔴 7 | Schmerzen auch in Ruhe, beim Sitzen oder Stillhalten | Kein Training für diese Stelle, zum Physio oder Arzt |
+| 🔴 8 | Starke Schmerzen, auch nachts oder sie wecken mich auf | Zum Arzt |
+| 🔴 9 | Sehr starke Schmerzen, ich kann den Körperteil kaum bewegen oder belasten | Sofort zum Arzt |
+| 🔴 10 | Unerträgliche Schmerzen | Notfall, Tel. 144 |
+
+Warnfragen (jedes «Ja» → Hinweis Arzt/Physio): Schwellung/Bluterguss/Fehlstellung? · Taubheit/Kribbeln/Gelenk gibt nach? ·
+Schlag auf den Kopf? (→ immer Pause und abklären). Der Regler hat keinen Startwert. Texte am besten von einem Physio gegenlesen lassen.
+
+## Belastungs-Ampel (Stats, später Team)
+
+Diese Woche im Vergleich zum Schnitt der letzten 4 Wochen (mind. 2 Wochen mit Daten): > 150 % rot · 130–150 % orange · 80–130 % grün.
+
+## Datenmodell für Sync und Coach (SQL-Teil 11, noch nicht angelegt)
 
 | Tabelle | Wichtige Spalten |
 |---|---|
-| `drills` | `id`, `coach_id`, `title`, `description`, `media` (jsonb), `duration_min`, `players_min/max`, `goalies`, `tags` (text[]), `intensity` |
-| `team_sessions` | `id`, `coach_id`, `group_id`, `starts_at`, `duration_min`, `kind` (training/spiel), `drills` (jsonb: Reihenfolge + Dauer), `planned_rpe` |
-| `load_entries` | `id`, `player_id`, `date`, `source` (team/gym/spiel/eigen), `ref_id`, `duration_min`, `rpe`, `load` (= rpe × min) |
-| `wellness` | `player_id`, `date`, `sleep_h`, `sleep_q`, `soreness`, `fatigue`, `mood`, `note` |
+| `wellness` | `player_id`, `date`, `sleep_min`, `sleep_q`, `energy`, `soreness`, `sore_where` (text[]), `mood`, `ill`, `note` |
+| `complaints` | `id`, `player_id`, `created`, `region`, `side`, `kind`, `onset`, `activity`, `effect`, `flags` (jsonb), `note`, `closed` |
+| `complaint_entries` | `complaint_id`, `date`, `score`, `trend` |
+| `load_entries` | `id`, `player_id`, `date`, `source` (plan/gym/team/spiel), `ref`, `name`, `duration_min`, `rpe`, `load` |
+| `drills` | `id`, `coach_id`, `title`, `description`, `media` (jsonb), `duration_min`, `players_min/max`, `goalies`, `tags` (text[]) |
+| `team_sessions` | `id`, `coach_id`, `group_id`, `starts_at`, `duration_min`, `kind`, `drills` (jsonb), `planned_rpe` |
 
-RLS: Spieler sieht/schreibt nur eigene `load_entries`/`wellness`; Coach liest diese nur für Spieler seiner Gruppen,
-die zugestimmt haben. Für Minderjährige vorher Einwilligung der Eltern einholen.
+RLS: Spieler sieht/schreibt nur eigene Einträge; Coach liest nur Spieler seiner Gruppen, die teilen. Körpergewicht bleibt privat.
+Für Minderjährige vorher Einwilligung der Eltern einholen.
