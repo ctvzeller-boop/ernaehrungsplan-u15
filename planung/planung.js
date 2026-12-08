@@ -102,7 +102,7 @@ function toast(t){let el=$("#toast");if(!el){el=document.createElement("div");el
 const dot=z=>`<span class="zd z-${z}" title="${esc(ZT[z])}"></span>`;
 function zCounts(ids){const c={r:0,o:0,y:0,g:0,n:0,x:0};ids.forEach(id=>c[stOf(id).z]++);return c}
 function zBar(ids){const c=zCounts(ids);return `<span class="zbar">${["r","o","y","g","n"].map(z=>c[z]+(z==="n"?c.x:0)?`<span class="zc z-${z}" title="${esc(ZT[z])}">${c[z]+(z==="n"?c.x:0)}</span>`:"").join("")}</span>`}
-function tabs(cur){return `<nav class="tabs" aria-label="Bereiche">${[["woche","Woche"],["teams","Teams"],["uebungen","Übungen"]].map(([k,n])=>`<a href="#${k}" ${cur===k?'aria-current="page"':""}>${n}</a>`).join("")}</nav>`}
+function tabs(cur){return `<nav class="tabs" aria-label="Bereiche">${[["woche","Woche"],["belastung","Belastung"],["teams","Teams"],["uebungen","Übungen"]].map(([k,n])=>`<a href="#${k}" ${cur===k?'aria-current="page"':""}>${n}</a>`).join("")}</nav>`}
 
 /* ---------- Woche ---------- */
 function viewWeek(){const teams=myTeams();if(UI.team!=="all"&&!teams.some(t=>t.id===UI.team))UI.team="all";
@@ -138,6 +138,27 @@ function newSessionDlg(date){const teams=myTeams();const t0=UI.team!=="all"?UI.t
       const s={virtual:true,kind,team_id:tid,slot_id:null,date:v("date").value,start_time:v("start").value,end_time:v("end").value,title:v("title").value.trim()||"Training",place:v("place").value.trim(),
         players:v("all").checked?teamPlayers(tid):[],guests:[],plan:[],notes:"",planned_rpe:null,cancelled:false};
       saveSession(s);d.close();location.hash="#s/"+s.id})})}
+
+/* ---------- Team-Übersicht Belastung: Spieler × Tag ---------- */
+function viewLoad(){const teams=myTeams();if(UI.team!=="all"&&!teams.some(t=>t.id===UI.team))UI.team="all";
+  const w0=UI.week,days=[...Array(7)].map((_,i)=>CZW.addDays(w0,i)),today=CZW.dk(new Date());
+  const ids=[...new Set(D.tp.filter(x=>(UI.team==="all"?myTeamIds().has(x.team_id):x.team_id===UI.team)).map(x=>x.player_id))].sort(byName);
+  const games=id=>new Set([...(((D.wel[id]||{}).su||{}).games||[]).map(g=>g.d),...D.ses.filter(x=>x.kind==="spiel"&&!x.cancelled&&x.players.includes(id)).map(x=>x.date)]);
+  const rows=ids.map(id=>{const w=D.wel[id];const L=w?CZW.loads(w):[];const day=days.map(d=>{const k=CZW.dk(d);return L.filter(x=>x.d===k).reduce((a,x)=>a+x.load,0)});
+    const tot=day.reduce((a,b)=>a+b,0);const prev=[1,2,3,4].map(i=>{const a=CZW.addDays(w0,-7*i),b=CZW.addDays(a,7);return L.filter(x=>{const d=CZW.parseDk(x.d);return d>=a&&d<b}).reduce((t,x)=>t+x.load,0)});
+    const n=prev.filter(v=>v>0).length,av=prev.reduce((a,b)=>a+b,0)/4;const q=n>=2&&av>0?tot/av:null;
+    const chk=days.map(d=>{const x=w&&w.days&&w.days[CZW.dk(d)];return x?x.en:null});return {id,w,day,tot,q,g:games(id),chk}});
+  const mx=Math.max(400,...rows.flatMap(r=>r.day));const shade=v=>v?`background:color-mix(in srgb,var(--accent) ${Math.round(12+60*Math.min(1,v/mx))}%,var(--surface));color:${v/mx>.55?"#fff":"inherit"}`:"";
+  main().innerHTML=tabs("belastung")+`<div class="bar"><div class="chips" role="group" aria-label="Team">${[["all","Alle Teams"],...teams.map(t=>[t.id,t.name])].map(([k,n])=>`<button type="button" class="chip" data-team="${esc(k)}" aria-pressed="${UI.team===k}">${esc(n)}</button>`).join("")}</div>
+    <div class="wnav"><button type="button" class="btn icon" data-w="-1" aria-label="Woche zurück">‹</button><span class="wlab"><b>KW ${isoWeek(w0)}</b> <span>${fmtD(w0)}–${fmtD(CZW.addDays(w0,6))}</span></span><button type="button" class="btn icon" data-w="1" aria-label="Woche vor">›</button><button type="button" class="btn sm" data-w="0">Heute</button></div></div>
+    <section class="card"><header><h2>Belastung pro Tag</h2><span class="hint">Anstrengung × Minuten, laut Spielern · S = Spiel · Woche im Vergleich zum Schnitt der letzten 4 Wochen</span></header>
+    ${ids.length?`<div class="ltwrap"><table class="lt"><thead><tr><th>Spieler</th>${days.map(d=>`<th class="${CZW.dk(d)===today?"td":""}"><span>${esc(DAYN[d.getDay()])}</span> <small>${fmtD(d)}</small></th>`).join("")}<th>Woche</th><th>vs. Schnitt</th></tr></thead><tbody>
+      ${rows.map(r=>`<tr><th><span class="ln">${dot(stOf(r.id).z)} <span>${esc(pname(r.id))}</span></span></th>${r.day.map((v,i)=>{const k=CZW.dk(days[i]);const g=r.g.has(k);return `<td class="${g?"g":""}${k===today?" td":""}" style="${shade(v)}" title="${esc(pname(r.id))} ${fmtD(days[i])}: ${Math.round(v)}${g?" · Spiel":""}${r.chk[i]!=null?" · Energie "+r.chk[i]+"/5":""}">${v?Math.round(v):""}${g?`<b class="gm">S</b>`:""}</td>`}).join("")}
+        <td class="tsum">${r.w?Math.round(r.tot):"–"}</td><td class="tsum">${r.q==null?`<span class="hint">${r.w?"zu wenig Daten":"teilt nicht"}</span>`:`<span class="qv q-${r.q>1.5?"r":r.q>1.3?"o":r.q>=.8?"g":"n"}">${Math.round(r.q*100)} %</span>`}</td></tr>`).join("")}</tbody></table></div>
+      <p class="hint">Grün 80–130 %, orange 130–150 %, rot über 150 % des Schnitts. Ohne Morgen-Check-Freigabe sind keine Werte sichtbar.</p>`
+      :`<p class="empty">Keine Spieler in diesem Team.</p>`}</section>`;
+  main().querySelectorAll("[data-team]").forEach(b=>b.addEventListener("click",()=>{UI.team=b.dataset.team;saveUI();viewLoad()}));
+  main().querySelectorAll("[data-w]").forEach(b=>b.addEventListener("click",()=>{const v=+b.dataset.w;UI.week=v?CZW.addDays(UI.week,7*v):wstart(new Date());viewLoad()}))}
 
 /* ---------- Teams ---------- */
 function viewTeams(){const teams=myTeams(),mine=myTeamIds();const other=D.teams.filter(t=>!mine.has(t.id));
@@ -455,7 +476,7 @@ function printHTML(s){const t=teamById(s.team_id),d=CZW.parseDk(s.date),T=blockT
 let READY=false;
 function render(){if(!READY)return;document.body.classList.remove("present");const h=location.hash.slice(1);
   if(h.startsWith("s/"))viewSession(decodeURIComponent(h.slice(2)));else if(h.startsWith("p/"))viewPresent(decodeURIComponent(h.slice(2)));
-  else if(h.startsWith("t/"))viewTeam(h.slice(2));else if(h==="teams")viewTeams();else if(h==="uebungen")viewDrills();else{$("#printArea").innerHTML="";viewWeek()}
+  else if(h.startsWith("t/"))viewTeam(h.slice(2));else if(h==="teams")viewTeams();else if(h==="belastung")viewLoad();else if(h==="uebungen")viewDrills();else{$("#printArea").innerHTML="";viewWeek()}
   if(!h.startsWith("s/")&&!h.startsWith("p/"))$("#printArea").innerHTML="";window.scrollTo(0,0)}
 window.addEventListener("hashchange",()=>{if(saveS)flushSave();render()});
 

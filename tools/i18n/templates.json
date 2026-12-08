@@ -1018,5 +1018,13 @@
  [
   "swissunihockey.ch ist gerade nicht erreichbar ({0}). Später nochmals versuchen.",
   "swissunihockey.ch can't be reached right now ({0}). Try again later."
+ ],
+ [
+  "Einwilligung erteilt am {0}.",
+  "Consent given on {0}."
+ ],
+ [
+  "Einwilligung erteilt am {0} (mit Einverständnis von {1}).",
+  "Consent given on {0} (with the agreement of {1})."
  ]
 ]

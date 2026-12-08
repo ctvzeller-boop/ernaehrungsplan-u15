@@ -125,14 +125,22 @@ function histCard(st){const H=readWO().hist||[];const since=Date.now()-30*864e5;
 
 function toast(t){let f=document.getElementById("czwFlash");if(!f){f=document.createElement("div");f.id="czwFlash";f.className="czw-flash";f.setAttribute("role","status");document.body.appendChild(f)}f.textContent=t;f.classList.add("on");clearTimeout(f._t);f._t=setTimeout(()=>f.classList.remove("on"),2600)}
 function render(){const st=getWel();document.getElementById("check").innerHTML=VIEW.coach?"":CZW.cardHTML();
-  document.getElementById("stats").innerHTML=loadCard(st)+recCard(st)+mentCard(st)+compCard(st)+(VIEW.coach?"":bwCard())+gymCard()+muscleCard()+histCard(st)}
+  document.getElementById("stats").innerHTML=loadCard(st)+recCard(st)+mentCard(st)+compCard(st)+(VIEW.coach?"":bwCard())+gymCard()+muscleCard()+histCard(st)+(VIEW.coach?"":privCard())}
+/* ---------- Datenschutz: Einwilligung und Daten löschen ---------- */
+function privCard(){const c=CZW.load().consent;const ok=CZW.hasConsent();
+  return `<section class="card" id="datenschutz"><header><h2>Datenschutz</h2></header>
+    <p class="hint">${ok?`Einwilligung erteilt am ${esc(new Date(c.t).toLocaleDateString("de-CH"))}${c.minor?` (mit Einverständnis von ${esc(c.parent)})`:""}.`:"Noch keine Einwilligung: Morgen-Check, Beschwerden und Bewertungen sind ausgeschaltet."}</p>
+    <p class="hint">Deine Coaches sehen Befinden, Beschwerden und Belastung nur, wenn «Resultate mit Coach teilen» eingeschaltet ist (im Workout unter Konto). Körpergewicht sehen sie nie.</p>
+    <div class="btnrow">${ok?`<button type="button" class="btn" id="privWipe">Einwilligung zurückziehen und Daten löschen</button>`:`<button type="button" class="btn primary" id="privOk">Einwilligung lesen</button>`}</div></section>`}
 CZW.bindCard(document.getElementById("check"),{statsHref:"",onChange:render});
 document.getElementById("stats").addEventListener("click",e=>{const t=e.target;
   if(VIEW.coach)return;
   const r=t.closest("[data-rate]");if(r){const s=CZW.sessionsFor(r.dataset.d).find(x=>x.key===r.dataset.rate);if(s)CZW.openRpe(s,render);return}
   const c=t.closest("[data-comp]");if(c){CZW.openComplaint(c.dataset.comp,render);return}
   if(t.closest("[data-compnew]")){CZW.openComplaint(null,render);return}
-  if(t.closest("#bwSave"))bwSave()});
+  if(t.closest("#bwSave"))bwSave();
+  if(t.closest("#privOk"))CZW.openConsent(render);
+  if(t.closest("#privWipe")&&confirm("Alle Morgen-Checks, Beschwerden und Bewertungen auf diesem Gerät und in deinem Konto löschen? Das kann nicht rückgängig gemacht werden."))CZW.wipe().then(render)});
 document.addEventListener("czw-change",()=>setTimeout(render,0));
 addEventListener("pageshow",()=>{if(!VIEW.coach||VIEW.wel)render()});
 /* Anmeldung (für die Synchronisation und die Coach-Ansicht) */
