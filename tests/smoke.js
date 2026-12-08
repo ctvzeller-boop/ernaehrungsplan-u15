@@ -13,8 +13,13 @@ const TYPES={'.html':'text/html','.js':'application/javascript','.css':'text/css
 /* Einheit wie ein Coach-Link kodieren (#e=y…) */
 const enc=o=>'y'+zlib.deflateRawSync(Buffer.from(JSON.stringify(o)),{level:9}).toString('base64url');
 const SESSION={t:'Test Beine',a:'Test',f:'Test',i:['warmup',{i:'hipthrustbb',s:'3'},'splitsq','rdl',{i:'calf21'},'abs11']};
+const dkey=d=>d.toISOString().slice(0,10),ago=n=>dkey(new Date(Date.now()-n*864e5));
 const freshDB=()=>({users:[{id:'coach',email:'coach@x.ch',pw:'secret1',name:'Calvin',coach:true},{id:'finn',email:'f@x.ch',pw:'secret1',name:'Finn Kessler'}],
-  t:{groups:[{id:'g1',coach_id:'coach',name:'U15',sids:[],social:false}],group_members:[{group_id:'g1',player_id:'finn'}],profiles:[{id:'coach',name:'Calvin',is_coach:true},{id:'finn',name:'Finn Kessler'}]}});
+  t:{groups:[{id:'g1',coach_id:'coach',name:'U15',sids:[],social:false}],group_members:[{group_id:'g1',player_id:'finn'}],profiles:[{id:'coach',name:'Calvin',is_coach:true},{id:'finn',name:'Finn Kessler'}],
+    /* Morgen-Check eines Spielers für die Coach-Ansicht */
+    wellness_state:[{user_id:'finn',updated_at:new Date().toISOString(),data:{v:1,days:{[ago(0)]:{t:1,sleepMin:410,sq:3,en:2,so:2,mo:4,ill:'nein',pain:'ja',ment:{conf:4,flow:3,school:4,team:5,role:2}},[ago(1)]:{t:1,sleepMin:450,sq:4,en:3,so:3,mo:4,ill:'nein',pain:'nein'}},
+      rpe:{['p:'+ago(1)+':18:00:Training']:{d:ago(1),n:'Training',min:90,rpe:6,t:1}},comp:[{id:'k1',t:1,d:ago(2),reg:'knie',side:'r',kind:'schmerz',effect:'eingeschraenkt',flags:{},hist:[{d:ago(2),s:4,tr:'neu'},{d:ago(0),s:5,tr:'schlechter'}],closed:null}]}}],
+    app_state:[{user_id:'finn',data:{hist:[{d:Date.now()-864e5,t:'Gym',items:[{id:'hipthrustbb',n:'x',log:[{v:'10',kg:'60',st:'ok'},{v:'10',kg:'60',st:'ok'}]}]}],sessions:[]}}]}});
 const errs=[];let step=0;
 async function snap(p,lang,name){step++;const tag=`${String(step).padStart(2,'0')}-${lang}-${name}`;
   if(SNAP){const t=await p.evaluate(()=>document.body.innerText.replace(/\d{1,2}[.:]\d{2}(:\d{2})?|\d{4}-\d{2}-\d{2}|\d{1,2}\.\s?\w+\.?\s\d{4}/g,'#'));fs.writeFileSync(path.join(SNAP,tag+'.txt'),t)}
@@ -76,7 +81,11 @@ for(const lang of ['de','en']){
   c=await ctx(b,lang,freshDB(),{width:1100,height:900});p=await c.newPage();watch(p,'start',lang);
   await go(p,O+'start/');await p.waitForTimeout(1000);await snap(p,lang,'start-login');
   try{await p.fill('#acMail','coach@x.ch');await p.fill('#acPw','secret1');await p.click('button[type=submit]');await p.waitForTimeout(1200);await snap(p,lang,'start-coach');
-    if(await tryClick(p,'[data-pl="finn"]'))await snap(p,lang,'start-spieler')}catch(e){errs.push(`[start/${lang}] Login-Ablauf: ${e.message.split('\n')[0]}`)}
+    if(await tryClick(p,'[data-pl="finn"]'))await snap(p,lang,'start-spieler');
+    if(!await p.evaluate(()=>!!document.querySelector('.wdot.z-r,.wdot.z-o')))errs.push(`[start/${lang}] Befinden-Ampel beim Spieler fehlt`);
+    if(!await p.evaluate(()=>/Knie/.test((document.getElementById('panel')||{}).textContent||'')||/Knee/.test((document.getElementById('panel')||{}).textContent||'')))errs.push(`[start/${lang}] Beschwerde fehlt im Spieler-Panel`);
+    await go(p,O+'stats/?p=finn&n=Finn%20Kessler');await p.waitForTimeout(800);await snap(p,lang,'stats-coach');
+    if(!await p.evaluate(()=>document.querySelectorAll('#stats .card').length>=6&&!document.getElementById('gewicht')))errs.push(`[stats/${lang}] Coach-Ansicht unvollständig`)}catch(e){errs.push(`[start/${lang}] Login-Ablauf: ${e.message.split('\n')[0]}`)}
   await c.close()}
 await b.close();
 if(errs.length){console.error('FEHLER:\n'+errs.join('\n'));process.exit(1)}console.log(`OK – ${step} Schritte ohne Fehler`)})();

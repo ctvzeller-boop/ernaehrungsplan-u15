@@ -40,7 +40,7 @@ function sentences(t){var sent=t.split(/(?<=[.!?])\s+(?=[A-ZÄÖÜ«0-9•])/);i
   while(i<sent.length){var hit=null,len=1;for(var j=sent.length;j>i;j--){if(i===0&&j===sent.length)continue;var q=core(sent.slice(i,j).join(" "));if(q!=null){hit=q;len=j-i;break}}
     if(hit!=null)any=true;else if(GER.test(sent[i]))return null;o.push(hit!=null?hit:sent[i]);i+=len}
   return any?o.join(" "):null}
-function compose(t){if(depth>4)return null;depth++;try{var m,r;
+function compose(t){if(depth>6)return null;depth++;try{var m,r;
   if((r=sentences(t))!=null)return r;
   if((m=/^(.*\S)\s+([\d.,:–×x%\/ -]+(?:\s?(?:kg|g|l|h|s|km|m|Min\.?|min))?)$/.exec(t))&&/[A-Za-zÄÖÜäöü]/.test(m[1])&&(r=core(m[1]))!=null)return r+" "+m[2];
   if((m=/^([\d.,:–×x%\/ -]*\d[\d.,:–×x%\/ -]*?(?:\s?(?:kg|g|l|h|s|km|m))?)\s+(.*[A-Za-zÄÖÜäöü].*)$/.exec(t))&&(r=core(m[2]))!=null)return m[1]+" "+r;

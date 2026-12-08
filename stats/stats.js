@@ -2,7 +2,11 @@
    Liest: Morgen-Check/Beschwerden/RPE (shared/wellness.js, «cz-wellness-v1») und das Workout («u15-trainingseinheit-v1»: Verlauf, Körpergewicht).
    Schreibt nur: Körpergewicht ins Workout (state.bw), damit es dort und in der Cloud-Synchronisation des Workouts gleich bleibt. */
 const WO_KEY="u15-trainingseinheit-v1";
-function readWO(){try{return JSON.parse(localStorage.getItem(WO_KEY)||"{}")||{}}catch(e){return {}}}
+/* Coach-Ansicht: stats/?p=<Spieler-ID>&n=<Name> zeigt die Daten eines Spielers (nur lesen, ohne Körpergewicht) */
+const VIEW={coach:false,wel:null,wo:null,name:""};
+const SB_URL="https://momvxwtwrciwrkepkeig.supabase.co",SB_KEY="sb_publishable_m4X4Gblz8gWM0XAngsjiiQ_K1WbhBVl";
+function readWO(){if(VIEW.coach)return VIEW.wo||{};try{return JSON.parse(localStorage.getItem(WO_KEY)||"{}")||{}}catch(e){return {}}}
+function getWel(){if(VIEW.coach){const w=VIEW.wel||{};return {days:w.days||{},rpe:w.rpe||{},comp:w.comp||[]}}return CZW.load()}
 function esc(s){return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 /* von shared/heatmap.js benötigt */
 function exById(id){return EXBY[id]||(readWO().custom||[]).find(c=>c.id===id)}
@@ -27,14 +31,14 @@ function barsSVG(vals,labels,cur,unit){const W=480,H=170,PL=34,PB=24,PT=12,n=val
 function loadCard(st){const L=CZW.loads(st);const now=new Date(),w0=wstart(now);const weeks=[...Array(8)].map((_,i)=>CZW.addDays(w0,-7*(7-i)));
   const sum=weeks.map(w=>L.filter(x=>{const d=CZW.parseDk(x.d);return d>=w&&d<CZW.addDays(w,7)}).reduce((a,x)=>a+x.load,0));
   const cur=sum[7],prev=sum.slice(3,7),withData=prev.filter(v=>v>0).length,avg=prev.reduce((a,b)=>a+b,0)/4;
-  let amp=["n","Noch zu wenig Daten für einen Vergleich. Bewerte nach jedem Training, wie streng es war (0–10)."];
+  let amp=["n",VIEW.coach?"Noch zu wenig Daten für einen Vergleich (mind. 2 Wochen mit bewerteten Trainings).":"Noch zu wenig Daten für einen Vergleich. Bewerte nach jedem Training, wie streng es war (0–10)."];
   if(withData>=2&&avg>0){const q=cur/avg;
     amp=q>1.5?["r",`Diese Woche schon ${Math.round(q*100)} % vom Schnitt der letzten 4 Wochen – starker Anstieg. Achtung, das Verletzungsrisiko steigt. Mit dem Coach anschauen.`]
       :q>1.3?["o",`Diese Woche ${Math.round(q*100)} % vom Schnitt der letzten 4 Wochen – deutlich mehr als sonst.`]
       :q>=.8?["g",`Diese Woche ${Math.round(q*100)} % vom Schnitt der letzten 4 Wochen – im normalen Bereich.`]
       :["n",`Diese Woche bisher ${Math.round(q*100)} % vom Schnitt der letzten 4 Wochen.`]}
   const thisW=L.filter(x=>CZW.parseDk(x.d)>=w0).sort((a,b)=>a.d<b.d?1:-1);
-  const todo=[...Array(7)].flatMap((_,i)=>CZW.unrated(CZW.addDays(now,-i),st)).filter(s=>s.end<=Date.now());
+  const todo=VIEW.coach?[]:[...Array(7)].flatMap((_,i)=>CZW.unrated(CZW.addDays(now,-i),st)).filter(s=>s.end<=Date.now());
   return `<section class="card" id="belastung"><header><h2>Belastung</h2><span class="hint">Belastung = Anstrengung (0–10) × Minuten</span></header>
     <div class="kpis"><div class="kpi"><b>${Math.round(cur)}</b><span>diese Woche</span></div><div class="kpi"><b>${withData?Math.round(avg):"–"}</b><span>Schnitt 4 Wochen</span></div><div class="kpi"><b>${thisW.length}</b><span>bewertete Trainings</span></div></div>
     <div class="ampel ${amp[0]}">${esc(amp[1])}</div>
@@ -71,10 +75,10 @@ function compCard(st){const open=st.comp.filter(c=>!c.closed),closed=st.comp.fil
   const EFF={voll:"kann voll trainieren",eingeschraenkt:"eingeschränkt",nicht:"kann nicht trainieren"};
   const one=c=>{const s=CZW.lastScore(c),n=CZW.daysSince(c.d),h=c.hist||[],tr=h.length?h[h.length-1].tr:"";
     return `<div class="comp"><button type="button" class="open" data-comp="${c.id}"><span class="czw-dot czw-${CZW.painZone(s||0)}"></span>${esc(CZW.compLabel(c))} · ${s}/10</button>
-      <span class="meta">${c.closed?`${esc(fmtD(CZW.parseDk(c.d)))} – ${esc(fmtD(CZW.parseDk(c.closed)))}`:`${n===0?"seit heute":n===1?"seit gestern":`seit ${n} Tagen`}${tr&&tr!=="neu"?" · "+esc(tr):""} · ${esc(EFF[c.effect]||"")}`}</span>
+      ${c.flags&&(c.flags.sw||c.flags.numb||c.flags.head)?`<span class="czw-adv czw-r">${[c.flags.sw&&"Schwellung/Fehlstellung",c.flags.numb&&"Taubheit/Gelenk gibt nach",c.flags.head&&"Kopf"].filter(Boolean).map(esc).join(" · ")}</span>`:""}${c.note?`<span class="meta">«${esc(c.note)}»</span>`:""}<span class="meta">${c.closed?`${esc(fmtD(CZW.parseDk(c.d)))} – ${esc(fmtD(CZW.parseDk(c.closed)))}`:`${n===0?"seit heute":n===1?"seit gestern":`seit ${n} Tagen`}${tr&&tr!=="neu"?" · "+esc(tr):""} · ${esc(EFF[c.effect]||"")}`}</span>
       ${h.length>1?CZW.histHTML(c):""}${!c.closed&&n>=3&&s>=3?`<span class="czw-adv czw-o">Seit mehr als 3 Tagen: Lass es von einem Physio anschauen.</span>`:""}</div>`};
-  return `<section class="card" id="beschwerden"><header><h2>Beschwerden</h2><button type="button" class="btn" data-compnew>+ Beschwerde melden</button></header>
-    ${open.length?open.map(one).join(""):`<p class="empty">Keine offenen Beschwerden. Wenn etwas zwickt: gleich beim ersten Mal melden.</p>`}
+  return `<section class="card" id="beschwerden"><header><h2>Beschwerden</h2>${VIEW.coach?"":`<button type="button" class="btn" data-compnew>+ Beschwerde melden</button>`}</header>
+    ${open.length?open.map(one).join(""):`<p class="empty">${VIEW.coach?"Keine offenen Beschwerden.":"Keine offenen Beschwerden. Wenn etwas zwickt: gleich beim ersten Mal melden."}</p>`}
     ${closed.length?`<details><summary>Abgeschlossen (${closed.length})</summary>${closed.map(one).join("")}</details>`:""}</section>`}
 
 /* ---------- Körpergewicht ---------- */
@@ -120,14 +124,30 @@ function histCard(st){const H=readWO().hist||[];const since=Date.now()-30*864e5;
     ${ev.length?`<ul class="list">${ev.slice(0,12).map(e=>`<li><span>${esc(DAYN[new Date(e.t).getDay()])} ${esc(fmtD(new Date(e.t)))} · ${esc(e.n)}</span><span class="r">${esc(e.m)}</span></li>`).join("")}</ul>${ev.length>12?`<details><summary>Alle ${ev.length} anzeigen</summary><ul class="list">${ev.slice(12).map(e=>`<li><span>${esc(DAYN[new Date(e.t).getDay()])} ${esc(fmtD(new Date(e.t)))} · ${esc(e.n)}</span><span class="r">${esc(e.m)}</span></li>`).join("")}</ul></details>`:""}`:`<p class="empty">Noch keine Trainings.</p>`}</section>`}
 
 function toast(t){let f=document.getElementById("czwFlash");if(!f){f=document.createElement("div");f.id="czwFlash";f.className="czw-flash";f.setAttribute("role","status");document.body.appendChild(f)}f.textContent=t;f.classList.add("on");clearTimeout(f._t);f._t=setTimeout(()=>f.classList.remove("on"),2600)}
-function render(){const st=CZW.load();document.getElementById("check").innerHTML=CZW.cardHTML();
-  document.getElementById("stats").innerHTML=loadCard(st)+recCard(st)+mentCard(st)+compCard(st)+bwCard()+gymCard()+muscleCard()+histCard(st)}
+function render(){const st=getWel();document.getElementById("check").innerHTML=VIEW.coach?"":CZW.cardHTML();
+  document.getElementById("stats").innerHTML=loadCard(st)+recCard(st)+mentCard(st)+compCard(st)+(VIEW.coach?"":bwCard())+gymCard()+muscleCard()+histCard(st)}
 CZW.bindCard(document.getElementById("check"),{statsHref:"",onChange:render});
 document.getElementById("stats").addEventListener("click",e=>{const t=e.target;
+  if(VIEW.coach)return;
   const r=t.closest("[data-rate]");if(r){const s=CZW.sessionsFor(r.dataset.d).find(x=>x.key===r.dataset.rate);if(s)CZW.openRpe(s,render);return}
   const c=t.closest("[data-comp]");if(c){CZW.openComplaint(c.dataset.comp,render);return}
   if(t.closest("[data-compnew]")){CZW.openComplaint(null,render);return}
   if(t.closest("#bwSave"))bwSave()});
 document.addEventListener("czw-change",()=>setTimeout(render,0));
-addEventListener("pageshow",render);
-render();
+addEventListener("pageshow",()=>{if(!VIEW.coach||VIEW.wel)render()});
+/* Anmeldung (für die Synchronisation und die Coach-Ansicht) */
+const QP=new URLSearchParams(location.search);
+async function sbStart(){let sb=null;try{sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:"cz-training-auth"}})}catch(e){return}
+  let user=null;try{const {data}=await sb.auth.getSession();user=data&&data.session?data.session.user:null}catch(e){}
+  const pid=QP.get("p");
+  if(pid){const box=document.getElementById("stats");
+    if(!user){box.innerHTML=`<p class="empty">Bitte zuerst unter «Start» als Coach anmelden.</p>`;return}
+    VIEW.coach=true;VIEW.name=QP.get("n")||"Spieler";document.querySelector("h1").textContent="Stats: "+VIEW.name;
+    document.querySelector(".sub").innerHTML=`<a class="czw-link" href="../start/">← Zurück zu Start</a>`;document.querySelector(".local").textContent="Nur lesen. Körpergewicht siehst du nie.";
+    document.querySelector('.jump a[href="#gewicht"]')?.remove();box.innerHTML=`<p class="hint">Wird geladen …</p>`;document.getElementById("check").innerHTML="";
+    const [w,a]=await Promise.all([sb.from("wellness_state").select("data").eq("user_id",pid).maybeSingle(),sb.from("app_state").select("data").eq("user_id",pid).maybeSingle()].map(q=>q.then(r=>r,e=>({error:e}))));
+    if(w.error&&!a.data){box.innerHTML=`<p class="empty">Keine Daten. Entweder teilt der Spieler nicht mit dir, oder in Supabase fehlt noch der SQL-Teil 11 (siehe Start).</p>`;return}
+    VIEW.wel=(w.data&&w.data.data)||{};VIEW.wo=(a.data&&a.data.data)||{};render();return}
+  if(user)CZW.attach(sb,user)}
+if(QP.get("p")){VIEW.coach=true;document.getElementById("check").innerHTML="";document.getElementById("stats").innerHTML=`<p class="hint">Wird geladen …</p>`}else render();
+{let n=0;const go=()=>{if(window.supabase&&window.supabase.createClient){sbStart();return}if(++n<100)setTimeout(go,100);else if(QP.get("p"))document.getElementById("stats").innerHTML=`<p class="empty">Keine Verbindung.</p>`};go()}

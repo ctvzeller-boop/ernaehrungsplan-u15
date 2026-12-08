@@ -36,7 +36,7 @@ Die Spieler benutzen die Apps täglich, meist auf dem Handy, oft als App auf dem
   - `u15-ernaehrungswoche-v2` – Plan (Woche + Ernährung)
   - `u15-trainingseinheit-v1` – Workout (Einheiten, Verlauf, eigene Übungen)
   - `cz-planner-v1` – alter Planner
-  - `cz-wellness-v1` – Morgen-Check, Beschwerden, RPE (Format oben in `shared/wellness.js`). **Noch nur lokal**, Sync zum Coach folgt (SQL-Teil 11)
+  - `cz-wellness-v1` – Morgen-Check, Beschwerden, RPE (Format oben in `shared/wellness.js`). Sync über Tabelle `wellness_state` (SQL-Teil 11, `CZW.attach(sb,user)` in jeder App); Coach liest in Start und `stats/?p=<id>`
   - `cz-training-auth` – Supabase-Login, **gemeinsam für alle Apps** (gleicher `storageKey`)
   - `cz-lang` (`de`/`en`), `cz-theme` (`light`/`dark`)
 - **Bibliotheken** von CDNs (Version fest): Supabase JS 2.118.0 (jsDelivr), jsPDF 2.5.1 + autotable 3.8.2 (cdnjs).

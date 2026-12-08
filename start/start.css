@@ -47,7 +47,7 @@ input[type=time]{width:auto}
 .app .st{color:var(--muted);font-size:.92rem}
 .app .st.ok{color:var(--ok)}
 .app .go{color:var(--muted);font-size:1.3rem}
-.c-plan{--c:var(--c-plan);--cbg:var(--c-plan-bg)}.c-nut{--c:var(--c-nut);--cbg:var(--c-nut-bg)}.c-tr{--c:var(--c-tr);--cbg:var(--c-tr-bg)}
+.c-plan{--c:var(--c-plan);--cbg:var(--c-plan-bg)}.c-nut{--c:var(--c-nut);--cbg:var(--c-nut-bg)}.c-tr{--c:var(--c-tr);--cbg:var(--c-tr-bg)}.c-st{--c:#2f9e5b;--cbg:#e2f2e8}
 .who{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
 .who .hint b{color:var(--ink)}
 /* Coach */
@@ -92,3 +92,10 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px s
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--surface);padding:10px 16px;border-radius:12px;font-weight:600;max-width:calc(100% - 32px);z-index:60;box-shadow:0 6px 20px rgba(0,0,0,.2)}
 details summary{cursor:pointer;font-weight:600}
 .loading{color:var(--muted);padding:20px 0}
+
+/* Befinden & Belastung (Coach) */
+.wdot{width:12px;height:12px;border-radius:50%;align-self:center;flex:none;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--line)}
+.wdot.z-g{background:#2f9e5b}.wdot.z-y{background:#d9a514}.wdot.z-o{background:#ec7a2e}.wdot.z-r{background:#d93b3b}.wdot.z-n{background:var(--bg)}
+.wsum{padding:9px 12px;border-radius:10px;font-size:.9rem;border-left:4px solid var(--line);background:var(--bg)}
+.wsum.z-g{border-color:#2f9e5b}.wsum.z-y{border-color:#d9a514}.wsum.z-o{border-color:#ec7a2e}.wsum.z-r{border-color:#d93b3b}
+.wcomp{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:.9rem}.wcomp span{color:var(--muted)}

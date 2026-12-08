@@ -1608,7 +1608,8 @@ async function pullCoachPlan(){if(!sb||!sbUser)return;
 async function sbInit(){try{sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:AKEY}})}catch(e){sb=null;return}
   try{const {data}=await sb.auth.getSession();sbUser=data&&data.session?data.session.user:null}catch(e){}
   if(sbUser){pullCoachPlan();coachCheck()}
-  sb.auth.onAuthStateChange((ev,s2)=>{const was=sbUser;sbUser=s2?s2.user:null;if(sbUser&&!was){pullCoachPlan();coachCheck()}});
+  if(window.CZW)CZW.attach(sb,sbUser);
+  sb.auth.onAuthStateChange((ev,s2)=>{const was=sbUser;sbUser=s2?s2.user:null;if(sbUser&&!was){pullCoachPlan();coachCheck();if(window.CZW)CZW.attach(sb,sbUser)}if(!sbUser&&window.CZW)CZW.attach(null,null)});
   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&sbUser)pullCoachPlan()})}
 /* ---------- Coach: aktuellen Plan direkt an einen Spieler schicken (auch Änderungen) ---------- */
 let sbCoach=false,cPlayers=[],cSent={};

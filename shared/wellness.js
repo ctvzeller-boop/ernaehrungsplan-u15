@@ -22,7 +22,30 @@ const fmtDur=min=>{const h=Math.floor(min/60),m=min%60;return m?`${h}:${pad(m)} 
 const WD=["so","mo","di","mi","do","fr","sa"];
 function read(k){try{return JSON.parse(localStorage.getItem(k)||"null")}catch(e){return null}}
 function load(){const s=read(KEY)||{};s.v=1;s.days=s.days||{};s.rpe=s.rpe||{};s.comp=s.comp||[];return s}
-function save(s){s.upd=Date.now();try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}try{document.dispatchEvent(new CustomEvent("czw-change"))}catch(e){}}
+function save(s,quiet){s.upd=Date.now();try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}if(!quiet)schedulePush();try{document.dispatchEvent(new CustomEvent("czw-change"))}catch(e){}}
+
+/* ---------- Synchronisation mit Supabase (Tabelle wellness_state, SQL-Teil 11) ----------
+   Ein Eintrag pro Spieler mit dem ganzen Datensatz. Der Coach liest ihn nur bei Spielern, die teilen.
+   Die App ruft CZW.attach(supabaseClient, user) auf, sobald jemand angemeldet ist. */
+let SB=null,UID=null,pushT=null,syncOff=false;
+function schedulePush(){if(!SB||!UID||syncOff)return;clearTimeout(pushT);pushT=setTimeout(push,1500)}
+async function push(){if(!SB||!UID||syncOff)return;const st=load();
+  try{const r=await SB.from("wellness_state").upsert({user_id:UID,data:st,updated_at:new Date().toISOString()});if(r.error)handleErr(r.error)}catch(e){}}
+function handleErr(e){const m=String((e&&(e.code+" "+e.message))||"");if(/42P01|PGRST205|does not exist|schema cache/i.test(m))syncOff=true}
+/* zwei Stände zusammenführen: pro Tag/Bewertung/Beschwerde gewinnt der neuere */
+function merge(a,b){const o={v:1,days:Object.assign({},a.days),rpe:Object.assign({},a.rpe),comp:(a.comp||[]).slice()};
+  Object.entries(b.days||{}).forEach(([k,v])=>{const x=o.days[k];if(!x||(v&&(v.t||0)>(x.t||0)))o.days[k]=v});
+  Object.entries(b.rpe||{}).forEach(([k,v])=>{const x=o.rpe[k];if(!x||(v&&(v.t||0)>(x.t||0)))o.rpe[k]=v});
+  const stamp=c=>{const h=c.hist||[];return [(h.length?h[h.length-1].d:""),h.length,c.closed||""].join("|")};
+  (b.comp||[]).forEach(c=>{const i=o.comp.findIndex(x=>x.id===c.id);if(i<0)o.comp.push(c);else if(stamp(c)>stamp(o.comp[i]))o.comp[i]=c});
+  return o}
+async function pull(){if(!SB||!UID||syncOff)return;
+  try{const r=await SB.from("wellness_state").select("data,updated_at").eq("user_id",UID).maybeSingle();if(r.error){handleErr(r.error);return}
+    const loc=load();if(!r.data||!r.data.data){if(Object.keys(loc.days).length||loc.comp.length||Object.keys(loc.rpe).length)push();return}
+    const m=merge(loc,r.data.data);const changed=JSON.stringify([m.days,m.rpe,m.comp])!==JSON.stringify([loc.days,loc.rpe,loc.comp]);
+    if(changed)save(Object.assign(loc,m),true);
+    if(JSON.stringify([m.days,m.rpe,m.comp])!==JSON.stringify([r.data.data.days||{},r.data.data.rpe||{},r.data.data.comp||[]]))push()}catch(e){}}
+function attach(client,user){SB=client||null;UID=user&&user.id||null;if(SB&&UID){pull();if(!attach._v){attach._v=1;document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull()})}}}
 
 /* ---------- Skalen ---------- */
 const LIK={
@@ -263,6 +286,26 @@ function bindCard(root,opts){Object.assign(opts0,opts||{});root.addEventListener
   const a=b.dataset.czw;if(a==="check")openCheck({sleep:opts0.sleep?opts0.sleep():null,onDone:re});else if(a==="comp")openComplaint(b.dataset.id,re);else if(a==="comp-new")openComplaint(null,re);
   else if(a==="rpe"){const s=sessionsFor(new Date()).find(x=>x.key===b.dataset.key);if(s)openRpe(s,re)}})}
 
-window.CZW={KEY,load,save,dk,parseDk,addDays,fmtDur,LIK,LIKSHORT,MENT,AGREE,mentalDue,PAIN,RPE,REG,REGN,painZone,rpeZone,compLabel,lastScore,openComps,daysSince,advice,
+/* ---------- Zusammenfassung für den Coach (Ampel) ---------- */
+function weekStart(d){const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return x}
+function loadRatio(st){const L=loads(st),w0=weekStart(new Date());const sumW=w=>L.filter(x=>{const d=parseDk(x.d);return d>=w&&d<addDays(w,7)}).reduce((a,x)=>a+x.load,0);
+  const cur=sumW(w0),prev=[1,2,3,4].map(i=>sumW(addDays(w0,-7*i))),n=prev.filter(v=>v>0).length,avg=prev.reduce((a,b)=>a+b,0)/4;
+  return {cur,avg,q:n>=2&&avg>0?cur/avg:null}}
+/* z: g/y/o/r/n (keine Daten), why: Gründe in Stichworten, last: letzter Morgen-Check */
+function status(st){st={days:(st&&st.days)||{},rpe:(st&&st.rpe)||{},comp:(st&&st.comp)||[]};const why={r:[],o:[],y:[]};const today=dk(new Date());
+  const ds=Object.keys(st.days).sort();const lastK=ds[ds.length-1],last=lastK?st.days[lastK]:null;const ago=lastK?daysSince(lastK):null;
+  const open=st.comp.filter(c=>!c.closed);
+  open.forEach(c=>{const s=lastScore(c)||0,f=c.flags||{},l=compLabel(c)+" "+s+"/10";if(s>=6||f.sw||f.numb||f.head||c.effect==="nicht")why.r.push(l);else if(s>=3||c.effect==="eingeschraenkt")why.o.push(l);else why.y.push(l)});
+  const rec=ds.filter(k=>daysSince(k)<=2).map(k=>st.days[k]);
+  if(rec.some(d=>d.ill==="krank"))why.r.push("krank");else if(rec.some(d=>d.ill==="leicht"))why.y.push("leicht krank");
+  const avg=k=>{const v=rec.map(d=>d[k]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
+  const sl=avg("sleepMin");if(sl!=null&&sl<420)why.o.push("wenig Schlaf ("+fmtDur(Math.round(sl))+")");
+  [["en","sehr müde"],["mo","Stimmung tief"],["so","starker Muskelkater"]].forEach(([k,t])=>{const v=avg(k);if(v!=null&&v<=2)why.o.push(t)});
+  const lm=ds.slice().reverse().map(k=>st.days[k]).find(d=>d&&d.ment);if(lm&&MENT.some(([k])=>lm.ment[k]!=null&&lm.ment[k]<=2))why.y.push("Mental: "+MENT.filter(([k])=>lm.ment[k]<=2).map(x=>x[2]).join(", "));
+  const lr=loadRatio(st);if(lr.q!=null){if(lr.q>1.5)why.r.push("Belastung "+Math.round(lr.q*100)+" %");else if(lr.q>1.3)why.o.push("Belastung "+Math.round(lr.q*100)+" %")}
+  if(ago==null&&!open.length)return {z:"n",why:["Noch kein Morgen-Check"],last:null,ago,lr};
+  if(ago!=null&&ago>=3)why.y.push(ago+" Tage kein Check");
+  const z=why.r.length?"r":why.o.length?"o":why.y.length?"y":"g";return {z,why:[...why.r,...why.o,...why.y],last,lastK,ago,lr,open}}
+window.CZW={KEY,load,save,attach,merge,pull,status,loadRatio,dk,parseDk,addDays,fmtDur,LIK,LIKSHORT,MENT,AGREE,mentalDue,PAIN,RPE,REG,REGN,painZone,rpeZone,compLabel,lastScore,openComps,daysSince,advice,
   sessionsFor,unrated,loads,gymMin,openCheck,openComplaint,openRpe,rpeBlockHTML,bindRpeBlock,cardHTML,bindCard,histHTML,setStatsHref:h=>{opts0.statsHref=h}};
 })();

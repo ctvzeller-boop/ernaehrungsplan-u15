@@ -23,7 +23,7 @@ Bestehende Adressen bleiben (Homescreen-Apps, alte Links). Neues in eigene Ordne
 
 1. ✅ **Fundament** – Code in CSS/JS-Dateien, Übersetzungs-Werkzeuge, Tests, Anleitung, Datenbank-Doku.
 2. ✅ **Morgen-Check, Beschwerden, RPE, Stats** – vorerst nur auf dem Gerät des Spielers gespeichert.
-3. ⬜ **Sync + Coach-Ansicht** – SQL-Teil 11 (Tabellen unten), Daten an Supabase, Ampel und Meldungen unter «Team».
+3. ✅ **Sync + Coach-Ansicht** – SQL-Teil 11 (`wellness_state`), Ampel pro Spieler und «Befinden & Belastung» in Start, Stats jedes Spielers (`stats/?p=…`).
 4. ⬜ **Übungsregister Unihockey** – Übungen mit Video/Skizze und Kategorien (Quelle: Instagram-Videos von Calvins Kollege).
 5. ⬜ **Coach-Planung** – Teamtrainings aus dem Register, erscheinen automatisch in der Woche der Spieler.
 6. ⬜ **Optimierung** – Vorschläge zur Belastungssteuerung.

@@ -14,14 +14,15 @@ function sbMsg(e){const m=String(e&&e.message||e||"");if(/Invalid login/i.test(m
   if(/Password should be/i.test(m))return "Das Passwort ist zu kurz (mind. 6 Zeichen).";if(/valid email|invalid.*email/i.test(m))return "Bitte eine gültige E-Mail-Adresse eingeben.";if(/fetch|network/i.test(m))return "Keine Verbindung – bitte Internet prüfen.";return m}
 const missing=e=>{const m=String(e&&((e.code||"")+" "+(e.message||"")));return /42P01|PGRST205/.test(m)||/nutrition_state/.test(m)&&/exist|find|schema/i.test(m)};
 function cacheUser(u){try{u?localStorage.setItem(UKEY,JSON.stringify({id:u.id,email:u.email,user_metadata:u.user_metadata||{}})):localStorage.removeItem(UKEY)}catch(e){}}
-let sb=null,user=null,isCoach=false,players=[],sel=null,info={},noNut=false,oldList=false,groups=[],gfilter="",gsel=null,needG=false,gNew=false;
+let sb=null,user=null,isCoach=false,players=[],sel=null,info={},noNut=false,oldList=false,groups=[],gfilter="",gsel=null,needG=false,gNew=false,needW=false;
 const uname=()=>user?((user.user_metadata||{}).name||String(user.email||"").split("@")[0]):"";
 
 /* ---------- Ansichten ---------- */
-const ICON={plan:"🗓",nut:"🍽",tr:"🏋"};
+const ICON={plan:"🗓",nut:"🍽",tr:"🏋",st:"📈"};
 function appCards(st){st=st||{};const c=(cls,href,ic,name,txt,ok)=>`<a class="app ${cls}" href="${href}"><span class="ic" aria-hidden="true">${ic}</span><span><b>${name}</b><span class="st${ok?" ok":""}">${txt}</span></span><span class="go" aria-hidden="true">›</span></a>`;
   return `<div class="apps">${c("c-plan","../",ICON.plan,"Plan",st.plan||"Deine Woche: Schule, Trainings, Schlaf und Essen",st.planOk)}
-  ${c("c-tr","../training/",ICON.tr,"Workout",st.tr||"Deine Trainingseinheiten, Sätze und Gewichte",st.trOk)}</div>`}
+  ${c("c-tr","../training/",ICON.tr,"Workout",st.tr||"Deine Trainingseinheiten, Sätze und Gewichte",st.trOk)}
+  ${c("c-st","../stats/",ICON.st,"Stats","Morgen-Check, Belastung, Beschwerden und Fortschritt",false)}</div>`}
 function viewLogin(msg){$("app").innerHTML=`<h1>CZ Athlete</h1><p class="lead">Plan und Workout in einem Konto. Melde dich einmal an – dein Coach schickt dir Wochenplan, Trainings und Ernährungsplan direkt hierhin, auf jedem Gerät.</p>
   <div class="card"><h2>Anmelden oder Konto erstellen</h2>
   <form id="acForm" autocomplete="on">
@@ -52,7 +53,7 @@ async function coachPlayersRPC(){try{const r=await sb.rpc("coach_players");if(!r
 async function loadGroups(){groups=[];try{const g=await sb.from("groups").select("id,name,social,sids").eq("coach_id",user.id);if(g.error)return;
   const ids=(g.data||[]).map(x=>x.id);let mem=[];if(ids.length){const m=await sb.from("group_members").select("group_id,player_id").in("group_id",ids);if(!m.error)mem=m.data||[]}
   groups=(g.data||[]).map(x=>Object.assign({},x,{sids:x.sids||[],members:mem.filter(m=>m.group_id===x.id).map(m=>m.player_id)})).sort((a,b)=>a.name.localeCompare(b.name,"de"))}catch(e){}
-  try{const v=await sb.rpc("cz_sql_version");needG=!!(v.error||!(v.data>=10))}catch(e){needG=true}}
+  try{const v=await sb.rpc("cz_sql_version");needG=!!(v.error||!(v.data>=10));needW=!!(v.error||!(v.data>=11))}catch(e){needG=true;needW=true}}
 const gOf=pid=>groups.filter(g=>g.members.includes(pid));
 async function loadCoach(){await loadGroups();const r=await coachPlayersRPC();oldList=r.old;players=r.list.slice().sort((a,b)=>pname(a).localeCompare(pname(b),"de"));const ids=players.map(p=>p.player_id);info={};
   ids.forEach(id=>info[id]={plan:null,nut:null,tr:[]});if(!ids.length)return;
@@ -63,13 +64,17 @@ async function loadCoach(){await loadGroups();const r=await coachPlayersRPC();ol
   /* Was der Spieler im Workout hat (nur von Spielern, die mit dir teilen) */
   const shareIds=players.filter(p=>p.shares!==false).map(p=>p.player_id);
   if(shareIds.length)try{const w=await sb.from("app_state").select("user_id,data").in("user_id",shareIds);(w.data||[]).forEach(x=>{const d=x.data||{};if(!info[x.user_id])return;
-    const H=(d.hist||[]);info[x.user_id].app=(d.sessions||[]).filter(z=>!z.free&&(z.items||[]).length).map(z=>{const done=H.filter(h=>h.sid===z.id||(!h.sid&&h.t===z.t)).map(h=>+h.d).sort((p,q)=>q-p);return {t:z.t||"Einheit",coach:!!z.assign,n:done.length,last:done[0]||0}})})}catch(e){}}
+    info[x.user_id].hist=d.hist||[];const H=(d.hist||[]);info[x.user_id].app=(d.sessions||[]).filter(z=>!z.free&&(z.items||[]).length).map(z=>{const done=H.filter(h=>h.sid===z.id||(!h.sid&&h.t===z.t)).map(h=>+h.d).sort((p,q)=>q-p);return {t:z.t||"Einheit",coach:!!z.assign,n:done.length,last:done[0]||0}})})}catch(e){}
+  /* Morgen-Check, Beschwerden, Belastung (SQL-Teil 11) */
+  if(shareIds.length&&window.CZW)try{const w=await sb.from("wellness_state").select("user_id,data,updated_at").in("user_id",shareIds);(w.data||[]).forEach(x=>{if(info[x.user_id]){info[x.user_id].wel=x.data||{};info[x.user_id].st=CZW.status(x.data)}})}catch(e){}}
+const ZT={g:"alles gut",y:"beobachten",o:"Achtung",r:"handeln",n:"keine Daten"};
+function wDot(id){const i=info[id]||{},s=i.st;if(!s)return "";return `<span class="wdot z-${s.z}" title="${esc(ZT[s.z]+(s.why.length?": "+s.why.join(", "):""))}" aria-label="Befinden: ${esc(ZT[s.z])}"></span>`}
 function dots(id){const i=info[id]||{},nb=i.plan&&i.plan.data&&i.plan.data.tpl?Object.values(i.plan.data.tpl).reduce((s,d)=>s+((d&&d.b)||[]).length,0):0;
-  return `<span class="dots"><span class="dot c-plan${i.nut?" on":""}" title="Plan">${ICON.plan}${i.nut?" ✓":""}</span><span class="dot c-tr${i.tr&&i.tr.length?" on":""}" title="Trainings">${ICON.tr} ${i.tr?i.tr.length:0}</span></span>`}
+  return `<span class="dots">${wDot(id)}<span class="dot c-plan${i.nut?" on":""}" title="Plan">${ICON.plan}${i.nut?" ✓":""}</span><span class="dot c-tr${i.tr&&i.tr.length?" on":""}" title="Trainings">${ICON.tr} ${i.tr?i.tr.length:0}</span></span>`}
 function viewCoach(){const plans=nutPlans(),S=trSessions();
   let h=`<div class="who"><div><h1>Spieler</h1><p class="hint" style="margin:0">Coach: <b>${esc(uname())}</b></p></div><button type="button" class="btn sm" id="acOut">Abmelden</button></div>
   <p class="lead">Wähle einen Spieler und schick ihm seinen Plan (Woche mit Schule, Trainings, Schlaf und Essen) und Trainings. Er sieht alles sofort, wenn er mit seinem Konto angemeldet ist.</p>`;
-  if(noNut||oldList)h+=sqlCard();else if(needG)h+=sqlCardG();
+  if(noNut||oldList)h+=sqlCard();else if(needG)h+=sqlCardG();else if(needW)h+=sqlCardW();
   if(!players.length)h+=`<div class="card"><h2>Noch keine Spieler</h2><p>Schick deinen Spielern diesen Link. Sie erstellen dort ihr Konto und erscheinen dann hier:</p><p><b>${esc(location.origin+location.pathname)}</b></p><div class="acts"><button type="button" class="btn" id="copyStart">Link kopieren</button></div></div>`;
   else{h+=`<div class="card"><div class="f" style="margin-bottom:8px"><label for="pq">Spieler suchen</label><input type="search" id="pq" placeholder="Name oder E-Mail"></div><div id="plist">${playerList("")}</div>
     <div class="acts" style="margin-top:10px"><button type="button" class="btn sm" id="copyStart">Anmelde-Link für neue Spieler kopieren</button></div></div>`;
@@ -98,6 +103,7 @@ function playerPanel(plans,S){const p=players.find(x=>x.player_id===sel),i=info[
   const dayOpts=v=>`<option value="">nicht im Plan</option>`+DAYS.map(([k,l])=>`<option value="${k}"${v===k?" selected":""}>${l}</option>`).join("");
   return `<div class="card" id="panel"><h2>${esc(pname(p))}</h2>${p.email?`<p class="hint">${esc(p.email)}</p>`:""}${p.shares===false?`<p class="hint">Er teilt seine Resultate nicht mit dir. Pläne und Trainings kannst du ihm trotzdem schicken.</p>`:""}${p.confirmed===false?`<p class="hint">Seine E-Mail ist noch nicht bestätigt. Was du schickst, sieht er nach dem Bestätigen.</p>`:""}
   ${groups.length?`<div class="chips" role="group" aria-label="Gruppen von ${esc(pname(p))}"><span class="hint" style="align-self:center">Gruppen:</span>${groups.map(g=>`<button type="button" class="chip" data-gtog="${esc(g.id)}" aria-pressed="${g.members.includes(sel)}">${g.members.includes(sel)?"✓ ":""}${esc(g.name)}</button>`).join("")}</div>`:""}
+  ${wellSec(p,i)}
   <div class="sec c-plan"><div class="sechead"><span class="ic" aria-hidden="true">${ICON.plan}</span><h3>Plan</h3></div>
     <p class="now${i.nut?" ok":""}">${i.nut?`Hat jetzt: «${esc(i.nut.data.n||"Plan")}», geschickt ${fdate(i.nut.updated_at)}`:noNut?"Zuerst das SQL oben in Supabase ausführen.":"Noch kein Plan geschickt."}</p>
     ${plans.length?`<div class="f"><label for="nutSel">Plan</label><select id="nutSel"><option value="">– keinen schicken –</option>${plans.map(x=>`<option value="${esc(x.id)}"${x.id===pid?" selected":""}>${esc(x.name||"Ohne Name")}</option>`).join("")}</select></div>`:`<p class="hint">Auf diesem Gerät gibt es noch keinen Plan. <a href="../">In Plan erstellen</a> – für Spieler ohne Ernährung dort «Essen anzeigen» ausschalten.</p>`}
@@ -135,6 +141,24 @@ async function setMembers(g,want){const add=[...want].filter(x=>!g.members.inclu
 async function setSids(g,want){const add=[...want].filter(x=>!g.sids.includes(x)),rem=g.sids.filter(x=>!want.has(x));if(!add.length&&!rem.length)return;
   const r=await sb.from("groups").update({sids:[...want]}).eq("id",g.id);if(r.error)throw r.error;await grantSids(g.members,add);g.sids=[...want];await revokeSids(g.members,rem,g.id)}
 async function refresh(keepScroll){const y=scrollY;await loadCoach();viewCoach();if(keepScroll)scrollTo(0,y)}
+/* Befinden & Belastung eines Spielers (Morgen-Check, Beschwerden, RPE) */
+function wellSec(p,i){const head=`<div class="sec c-st"><div class="sechead"><span class="ic" aria-hidden="true">${ICON.st}</span><h3>Befinden &amp; Belastung</h3></div>`;
+  if(!window.CZW)return "";
+  if(p.shares===false)return head+`<p class="now">Er teilt nicht – Morgen-Check, Beschwerden und Belastung siehst du nicht.</p></div>`;
+  if(needW)return head+`<p class="now">Zuerst den SQL-Teil 11 oben in Supabase ausführen.</p></div>`;
+  const s=i.st;if(!s||s.z==="n")return head+`<p class="now">Noch kein Morgen-Check. Der Spieler findet ihn im Plan unter «Heute» oder in Stats.</p></div>`;
+  const d=s.last,chip=(l,v,z)=>`<span class="czw-chip czw-${z}">${esc(l)} <b>${esc(v)}</b></span>`,zl=v=>v>=4?"g":v===3?"y":"r";
+  const lr=s.lr||{};const amp=lr.q==null?"":`<span class="czw-chip czw-${lr.q>1.5?"r":lr.q>1.3?"y":"g"}">Belastung <b>${Math.round(lr.q*100)} %</b></span>`;
+  return head+`<div class="wsum z-${s.z}"><b>${esc(ZT[s.z])}</b>${s.why.length?" – "+s.why.map(esc).join(" · "):""}</div>
+    ${d?`<p class="now" style="margin:8px 0 4px">Letzter Morgen-Check: ${s.ago===0?"heute":s.ago===1?"gestern":`vor ${s.ago} Tagen`}</p>
+    <div class="czw-chips">${d.sleepMin?chip("Schlaf",CZW.fmtDur(d.sleepMin),d.sleepMin>=480?"g":d.sleepMin>=420?"y":"r"):""}${d.sq?chip("Schlafqualität",d.sq+"/5",zl(d.sq)):""}${d.en?chip("Energie",d.en+"/5",zl(d.en)):""}${d.so?chip("Muskelkater",d.so+"/5",zl(d.so)):""}${d.mo?chip("Stimmung",d.mo+"/5",zl(d.mo)):""}${d.ill&&d.ill!=="nein"?chip("Krank",d.ill,d.ill==="krank"?"r":"y"):""}${amp}</div>`:""}
+    ${(s.open||[]).length?`<ul class="czw-comps">${s.open.map(c=>{const sc=CZW.lastScore(c)||0,n=CZW.daysSince(c.d);return `<li><div class="wcomp"><span class="czw-dot czw-${CZW.painZone(sc)}"></span><b>${esc(CZW.compLabel(c))}</b> <span>${sc}/10 · ${n===0?"seit heute":n===1?"seit gestern":`seit ${n} Tagen`}</span></div></li>`}).join("")}</ul>`:""}
+    <p style="margin:10px 0 0"><a class="czw-link" href="../stats/?p=${encodeURIComponent(p.player_id)}&n=${encodeURIComponent(pname(p))}">Alle Stats von ${esc(pname(p).split(" ")[0])} ansehen →</a></p></div>`}
+function sqlCardW(){setTimeout(async()=>{const el=$("sqlW");if(!el)return;try{const r=await fetch("../supabase/teil-11-wellness.sql",{cache:"no-cache"});el.textContent=r.ok?await r.text():"SQL konnte nicht geladen werden."}catch(e){el.textContent="SQL konnte nicht geladen werden."}},0);
+  return `<div class="card"><h2>Einmalig: Supabase für Stats ergänzen</h2><p>Damit du <b>Morgen-Check, Beschwerden und Belastung</b> deiner Spieler siehst, braucht Supabase eine neue Tabelle. Du siehst nur Spieler, die «Resultate mit Coach teilen» eingeschaltet haben; das Körpergewicht siehst du nie.</p>
+  <p>Öffne Supabase → <b>SQL Editor</b>, füge dieses Skript ein und klicke <b>Run</b>. Danach hier neu laden.</p>
+  <p class="hint">Gesundheitsdaten von Minderjährigen: Hol vorher das Einverständnis der Eltern ein.</p>
+  <pre id="sqlW">Wird geladen …</pre><div class="acts"><button type="button" class="btn" id="copySqlW">SQL kopieren</button><button type="button" class="btn" id="reload">Erledigt – neu laden</button></div></div>`}
 function sqlCardG(){return `<div class="card"><h2>Einmalig: Supabase für Gruppen ergänzen</h2><p>Damit du <b>alle registrierten Spieler</b> in Gruppen einteilen kannst (auch solche, die ihre Resultate nicht teilen, z. B. Diego), braucht Supabase noch eine kleine Ergänzung. Öffne in Supabase den <b>SQL Editor</b>, füge dieses Skript ein und klicke <b>Run</b>:</p>
   <pre id="sqlTxt">${esc(SQL10)}</pre><div class="acts"><button type="button" class="btn" id="copySql" data-sql="10">SQL kopieren</button><button type="button" class="btn" id="reload">Erledigt – neu laden</button></div></div>`}
 const SQL10=`-- Teil 10: Gruppen für alle registrierten Spieler (auch ohne «Resultate teilen»).
@@ -253,6 +277,7 @@ async function sendAll(){const btn=$("sendAll"),errEl=$("sendErr");btn.disabled=
 /* ---------- Ablauf ---------- */
 async function route(){if(!user){viewLogin();return}
   try{const r=await sb.rpc("is_coach");isCoach=!r.error&&r.data===true}catch(e){isCoach=false}
+  if(window.CZW)CZW.attach(sb,user);
   if(isCoach){$("app").innerHTML=`<p class="loading">Spieler werden geladen …</p>`;try{await loadCoach()}catch(e){}viewCoach()}else viewPlayer()}
 document.addEventListener("submit",async e=>{if(e.target.id!=="acForm")return;e.preventDefault();
   const {data,error}=await sb.auth.signInWithPassword({email:$("acMail").value.trim(),password:$("acPw").value});if(error){$("acErr").textContent=sbMsg(error);return}user=data.user;cacheUser(user);route()});
@@ -281,6 +306,7 @@ document.addEventListener("click",async e=>{const t=e.target;
   const gt=t.closest("[data-gtog]");if(gt){const g=groups.find(x=>x.id===gt.dataset.gtog);if(!g)return;gt.disabled=true;const want=new Set(g.members);want.has(sel)?want.delete(sel):want.add(sel);
     try{const r=await setMembers(g,want);await refresh(true);toast(r.add.length?`In «${g.name}» aufgenommen${g.sids.length?` – ${g.sids.length} Einheit${g.sids.length===1?"":"en"} zugewiesen`:""}`:`Aus «${g.name}» entfernt`)}catch(e){toast(gErrMsg(e));await refresh(true)}return}
   if(t.closest("#copyStart")){const l=location.origin+location.pathname;try{await navigator.clipboard.writeText(l);toast("Link kopiert – jetzt den Spielern schicken")}catch(_){prompt("Link kopieren:",l)}return}
+  if(t.closest("#copySqlW")){try{await navigator.clipboard.writeText($("sqlW").textContent);toast("SQL kopiert")}catch(_){toast("Bitte den Text markieren und kopieren")}return}
   if(t.closest("#copySql")){const txt=t.closest("#copySql").dataset.sql==="10"?SQL10:SQL;try{await navigator.clipboard.writeText(txt);toast("SQL kopiert")}catch(_){const r=document.createRange();r.selectNodeContents($("sqlTxt"));getSelection().removeAllRanges();getSelection().addRange(r)}return}
   if(t.closest("#reload")){location.reload();return}});
 /* Spieler per Drag & Drop in eine Gruppe ziehen: aus Gruppe A nach B = verschieben, aus «Ohne Gruppe» = aufnehmen, nach «Ohne Gruppe» = aus Gruppe A nehmen */

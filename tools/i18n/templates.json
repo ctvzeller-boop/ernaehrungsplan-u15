@@ -778,5 +778,37 @@
  [
   "{0}: wie ist es heute?",
   "{0}: how is it today?"
+ ],
+ [
+  "Letzter Morgen-Check: vor {0} Tagen",
+  "Last morning check: {0} days ago"
+ ],
+ [
+  "Alle Stats von {0} ansehen →",
+  "See all stats of {0} →"
+ ],
+ [
+  "Stats: {0}",
+  "Stats: {0}"
+ ],
+ [
+  "{0} Tage kein Check",
+  "no check for {0} days"
+ ],
+ [
+  "Belastung {0} %",
+  "Load {0} %"
+ ],
+ [
+  "Mental: {0}",
+  "Mental: {0}"
+ ],
+ [
+  "wenig Schlaf ({0})",
+  "little sleep ({0})"
+ ],
+ [
+  "Befinden: {0}",
+  "Wellbeing: {0}"
  ]
 ]

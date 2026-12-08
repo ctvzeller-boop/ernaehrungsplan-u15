@@ -21,16 +21,18 @@ Die Apps benutzen nur den **publishable** Key; was jemand lesen/schreiben darf, 
 | `group_members` | `group_id`, `player_id` | beide | Coach (Teil 10) |
 | `shared_exercises` | vom Coach freigegebene eigene Übungen | `id` | alle lesen, Coach schreibt |
 | `exercise_suggestions` | Übungsvorschläge von Spielern | `id` | Spieler schreibt, Coach liest |
+| `wellness_state` | Morgen-Check, Beschwerden, RPE (`data` jsonb, Format in `shared/wellness.js`) | `user_id` | Spieler selbst; Coach nur lesen, wenn der Spieler teilt (Teil 11) |
 
 ## Funktionen (RPC)
 
 `is_coach()`, `coach_players()`, `my_players()`, `is_registered_player(uuid)`, `my_groups()`, `group_feed(...)`,
-`cz_sql_version()` (aktuell **10**; die Start-Seite zeigt eine SQL-Karte, wenn die Version zu alt ist).
+`player_shares(uuid)`, `cz_sql_version()` (aktuell **11**; die Start-Seite zeigt eine SQL-Karte, wenn die Version zu alt ist).
 
 ## SQL-Dateien
 
 - `supabase/teil-08-09-coach-sieht-alle-spieler.sql`
 - `supabase/teil-10-gruppen.sql`
+- `supabase/teil-11-wellness.sql` (die Start-Seite lädt diese Datei für die SQL-Karte)
 
 Neue Änderungen als `supabase/teil-11-….sql` usw. ablegen, **wiederholbar schreiben** (`create … if not exists`,
 `drop policy if exists` vor `create policy`) und am Ende `cz_sql_version()` auf die neue Nummer setzen.

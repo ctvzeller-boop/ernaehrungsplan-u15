@@ -1140,7 +1140,8 @@ async function sbInit(){
   else if(sbUser&&hasStoredSession()){sbErr="offline"}  /* Sitzung noch gespeichert, nur gerade keine Verbindung */
   else{sbUser=null;cacheUser(null)}
   acctUI();loadShared();if(session){sbPull(false);loadPlayers();checkCoach().then(loadShared)}
-  sb.auth.onAuthStateChange((ev,ses)=>{if(ses){const first=!sbUser||sbErr==="offline";sbUser=ses.user;cacheUser(sbUser);if(first&&sbErr==="offline"){sbErr="";sbPull(false);loadPlayers();checkCoach()}}
+  if(session&&window.CZW)CZW.attach(sb,session.user);
+  sb.auth.onAuthStateChange((ev,ses)=>{if(ses){const first=!sbUser||sbErr==="offline";sbUser=ses.user;cacheUser(sbUser);if(first&&window.CZW)CZW.attach(sb,sbUser);if(first&&sbErr==="offline"){sbErr="";sbPull(false);loadPlayers();checkCoach()}}
     else if(ev==="SIGNED_OUT"){sbUser=null;cacheUser(null);if(!sbManualOut)flash("Bitte nochmals anmelden.")}acctUI()});
   document.addEventListener("visibilitychange",()=>{if(!sbUser)return;if(document.hidden){if(sbDirty){clearTimeout(sbT);sbPush()}}else sbPull(false)});
   addEventListener("online",()=>{if(sbUser)sbPull(false)})}
