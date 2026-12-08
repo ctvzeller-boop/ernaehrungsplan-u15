@@ -45,7 +45,7 @@ for(const lang of ['de','en']){
   await tryClick(p,'[data-nav="heute"]');
   if(!await tryClick(p,'[data-czw=check]'))errs.push(`[plan/${lang}] Morgen-Check-Karte fehlt`);
   else{for(const k of ['sq','en','so','mo'])await p.click(`.czw-modal [data-lik=${k}] [data-v="4"]`);
-    for(const k of ['m_conf','m_flow','m_team','m_role'])if(await p.$(`.czw-modal [data-lik=${k}]`))await p.click(`.czw-modal [data-lik=${k}] [data-v="4"]`);else errs.push(`[plan/${lang}] Mental-Fragen fehlen im ersten Morgen-Check`);
+    for(const k of ['m_conf','m_flow','m_school','m_team','m_role'])if(await p.$(`.czw-modal [data-lik=${k}]`))await p.click(`.czw-modal [data-lik=${k}] [data-v="4"]`);else errs.push(`[plan/${lang}] Mental-Fragen fehlen im ersten Morgen-Check`);
     await p.click('.czw-modal [data-choice=ill] [data-v=nein]');await p.click('.czw-modal [data-choice=pain] [data-v=ja]');await snap(p,lang,'morgen-check');
     await p.click('.czw-modal [data-save]');await p.waitForTimeout(400);
     await p.click('.czw-modal .czw-spot[data-reg=knie][data-side=r] >> nth=0');

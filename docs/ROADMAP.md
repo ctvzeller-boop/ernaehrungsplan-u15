@@ -36,7 +36,7 @@ Phase 2: Smartwatch/Recovery-Daten (Garmin, Polar, Oura, Whoop …; Apple Health
 2. Schlafqualität 1–5 · 3. Energie 1–5 · 4. Muskelkater 1–5 (≤ 3 → optional «Wo?») · 5. Stimmung/Stress 1–5
    (angelehnt an den Hooper-Index)
    **Mental, 1× pro Woche** (erscheint, wenn in den letzten 6 Tagen nicht beantwortet; 1 = stimmt gar nicht … 5 = stimmt völlig):
-   Ich fühle mich selbstbewusst. · Es läuft mir gut. · Ich fühle mich wohl im Team. · Ich bin zufrieden mit meiner Rolle im Team.
+   Ich fühle mich selbstbewusst. · Es läuft mir gut im Unihockey. · Es läuft mir gut in der Schule / Lehre. · Ich fühle mich wohl im Team. · Ich bin zufrieden mit meiner Rolle im Team.
 6. Krank? Nein / leicht / krank (→ Hinweis: kein Training)
 7. Offene Beschwerden: besser / gleich / schlechter / weg + Stärke · neue Schmerzen? Ja → «Beschwerde melden»
 8. Training gestern noch nicht bewertet? → Anstrengung 0–10 + Dauer (Belastung = RPE × Minuten)

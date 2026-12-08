@@ -3,7 +3,7 @@
 
    Aufbau der Daten:
    { v:1, upd,
-     days: { "2026-12-08": { t, bed:"22:30", wake:"06:45", sleepMin, sq, en, so, soWhere:[…], mo, ment:{conf,flow,team,role} (1×/Woche), ill:"nein|leicht|krank", pain:"nein|ja", note } },
+     days: { "2026-12-08": { t, bed:"22:30", wake:"06:45", sleepMin, sq, en, so, soWhere:[…], mo, ment:{conf,flow,school,team,role} (1×/Woche), ill:"nein|leicht|krank", pain:"nein|ja", note } },
      rpe:  { "<key>": { d:"2026-12-08", n:"Training", src:"plan|gym", min:90, rpe:6, t } },
      comp: [ { id, t, d, reg, side:"l|r|b|", kind:"schmerz|verletzung", onset:"ploetzlich|schleichend", act, effect:"voll|eingeschraenkt|nicht",
                flags:{sw,numb,head}, note, hist:[{d,s,tr}], closed:null|"2026-12-10" } ] }
@@ -33,7 +33,7 @@ const LIK={
 const LIKSHORT={sq:"Schlafqualität",en:"Energie",so:"Muskelkater",mo:"Stimmung"};
 /* Mental: 1× pro Woche im Morgen-Check (wenn in den letzten 6 Tagen nicht beantwortet). 5 = stimmt völlig */
 const AGREE=["stimmt gar nicht","stimmt eher nicht","teils, teils","stimmt eher","stimmt völlig"];
-const MENT=[["conf","Ich fühle mich selbstbewusst.","Selbstvertrauen"],["flow","Es läuft mir gut.","Es läuft"],["team","Ich fühle mich wohl im Team.","Wohl im Team"],["role","Ich bin zufrieden mit meiner Rolle im Team.","Zufrieden mit Rolle"]];
+const MENT=[["conf","Ich fühle mich selbstbewusst.","Selbstvertrauen"],["flow","Es läuft mir gut im Unihockey.","Läuft im Unihockey"],["school","Es läuft mir gut in der Schule / Lehre.","Läuft in Schule/Lehre"],["team","Ich fühle mich wohl im Team.","Wohl im Team"],["role","Ich bin zufrieden mit meiner Rolle im Team.","Zufrieden mit Rolle"]];
 MENT.forEach(([k,q,sh])=>{LIK["m_"+k]=[q,AGREE];LIKSHORT["m_"+k]=sh});
 function mentalDue(st,today){const t=parseDk(today);return !Object.entries(st.days).some(([d,x])=>x&&x.ment&&d!==today&&(t-parseDk(d))/864e5<6)}
 const PAIN=[
