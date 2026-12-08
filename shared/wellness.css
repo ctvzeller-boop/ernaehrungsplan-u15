@@ -82,3 +82,11 @@
 /* Inhalt des Trainings */
 .czw-tags{margin-top:10px}
 .czw-tags .czw-ch button{font-size:13px;padding:6px 10px}
+/* Teamtermine (Plan «Heute») */
+.czw-team ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.czw-tm{display:flex;gap:10px;align-items:flex-start;background:var(--bg);border-radius:10px;padding:8px 10px;border-left:4px solid var(--accent,#1D63C9)}
+.czw-tm.game{border-left-color:#d93b3b}.czw-tm.off{opacity:.6}.czw-tm.off b{text-decoration:line-through}
+.czw-tmt{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:.9rem}.czw-tmt span{color:var(--muted)}
+.czw-tmn{display:flex;flex-direction:column;gap:1px;min-width:0}.czw-tmn small{color:var(--muted);font-size:.8rem}.czw-tmp{font-style:italic}
+.czw-tag{font-size:.7rem;font-weight:700;border-radius:6px;padding:1px 6px;background:#ffe1e1;color:#7a0d0d}
+.czw-next{margin-top:10px}

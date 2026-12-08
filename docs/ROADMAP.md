@@ -29,12 +29,12 @@ Bestehende Adressen bleiben (Homescreen-Apps, alte Links). Neues in eigene Ordne
 | 10 | Training planen: ein-/austragen, Gäste, Bereitschaft, «diese Woche schon trainiert» | ✅ |
 | 11 | Ablauf aus Übungen (Unihockey, Gym, frei), Präsentieren (iPad), A4-Druck | ✅ |
 | 12 | Unihockey-Übungsbibliothek: Import coach.floorball (Instagram-Export JSON) | wartet auf Export |
-| 13 | Teamtrainings erscheinen im Plan der Spieler | offen |
+| 13 | Teamtrainings erscheinen im Plan der Spieler (`CZW.teamSync` → `cz-team-v1`, Karte «Team» unter «Heute», Bewertung mit Schlüssel `t:<id>` bzw. `t:<slot>:<datum>`) | ✅ |
 | 14 | Mannschaften wählen, Spiele von swissunihockey.ch (API v2: `/api/clubs`, `/api/teams?mode=by_club`, `/api/games?mode=team`), Vereinstrainings selbst eintragen | offen |
 | 15 | Navigation nach Rolle (`cz-coach`, Link «Planung» nur für Coaches) | ✅ |
 | 16 | Einwilligung Eltern, Datenschutz-Einstellungen | offen |
 | 17 | Team-Übersicht Belastung (Spieler × Tag) | offen |
-| 18 | Belastungsempfehlung pro Training (Spieltag MD±, Bereitschaft, Wochenbelastung, Entlastungswoche) | erste Version ✅, weiter mit Spielen aus Schritt 14 |
+| 18 | Belastungsempfehlung pro Training (Spieltag MD±, Bereitschaft, Wochenbelastung, Entlastungswoche), geplant vs. tatsächlich | erste Version ✅, weiter mit Spielen aus Schritt 14 |
 | 19 | Smartwatch (Phase 2) | später |
 
 ### Belastungsempfehlung (Planung, `recommend()` in `planung/planung.js`)

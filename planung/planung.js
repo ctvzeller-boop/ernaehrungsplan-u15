@@ -334,8 +334,14 @@ function mdOnly(s,md){const dur=durOf(s);const lv=md.next===1?4:md.prev===1?0:md
 /* Was die geplante Intensität für jeden Teilnehmer bedeutet (Woche danach im Vergleich zum Schnitt) */
 function projected(s){const r=s.planned_rpe,m=durOf(s)||planMin(s);if(r==null||!m)return [];
   return s.players.filter(id=>D.wel[id]).map(id=>{const lr=stOf(id).lr||{};if(!lr.avg)return null;const q2=(lr.cur+r*m)/lr.avg;return q2>1.5?{id,q:q2}:null}).filter(Boolean)}
+/* Geplant vs. tatsächlich: Bewertungen der Spieler zu dieser Einheit (Schlüssel aus shared/wellness.js teamSync) */
+function actualHTML(s){const keys=["t:"+s.id,"t:"+s.slot_id+":"+s.date];const R=s.players.map(id=>{const w=D.wel[id];if(!w)return null;const r=keys.map(k=>(w.rpe||{})[k]).find(Boolean);return r&&!r.skip&&r.rpe!=null?{id,r}:null}).filter(Boolean);
+  if(!R.length)return "";const a=Math.round(avg(R.map(x=>+x.r.rpe))*10)/10,m=Math.round(avg(R.map(x=>+x.r.min||0)));const diff=s.planned_rpe!=null?a-s.planned_rpe:null;
+  return `<div class="actual"><b>Bewertung der Spieler</b> <span>${R.length} von ${s.players.length} bewertet · Ø Anstrengung <b>${a}</b>${s.planned_rpe!=null?` (geplant ${s.planned_rpe})`:""} · Ø ${m} Min.</span>
+    ${diff!=null&&Math.abs(diff)>=1.5?`<span class="${diff>0?"over":"hint"}">${diff>0?"Strenger empfunden als geplant.":"Leichter empfunden als geplant."}</span>`:""}
+    <span class="hint">${R.sort((x,y)=>y.r.rpe-x.r.rpe).map(x=>esc(first(pname(x.id)))+" "+x.r.rpe).join(" · ")}</span></div>`}
 function recHTML(s){const R=recommend(s);const P=projected(s);
-  return `${R.level==null?`<p class="hint">${esc(R.why[0])}</p>`:`<div class="rec lv${R.level}"><div class="rech"><span>Empfehlung</span><b>${esc(R.name)}</b><span class="rv">Intensität ${R.rpe[0]}–${R.rpe[1]}${R.min?` · ca. ${R.min} Min.`:""}</span>
+  return `${actualHTML(s)}${R.level==null?`<p class="hint">${esc(R.why[0])}</p>`:`<div class="rec lv${R.level}"><div class="rech"><span>Empfehlung</span><b>${esc(R.name)}</b><span class="rv">Intensität ${R.rpe[0]}–${R.rpe[1]}${R.min?` · ca. ${R.min} Min.`:""}</span>
     <button type="button" class="btn sm" id="recTake" data-rpe="${Math.round((R.rpe[0]+R.rpe[1])/2)}">Übernehmen</button></div>
     <ul>${R.why.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>${R.warn.length?`<p class="hint"><b>Einzelne Spieler</b></p><ul class="warn">${R.warn.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:""}</div>`}
     ${P.length?`<p class="over">Mit Intensität ${s.planned_rpe} kämen über 150 % ihres Schnitts: ${P.map(x=>esc(first(pname(x.id)))+" ("+Math.round(x.q*100)+" %)").join(", ")}</p>`:""}`}

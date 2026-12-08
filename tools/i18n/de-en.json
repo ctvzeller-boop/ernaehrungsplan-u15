@@ -1985,7 +1985,6 @@
  "Ort": "Place",
  "z. B. Halle Davos": "e.g. Davos gym",
  "alle Spieler des Teams eintragen": "add all players of the team",
- "Zusatztraining": "Extra training",
  "Spiel gegen …": "Game vs …",
  "Meine Teams": "My teams",
  "+ Team": "+ Team",
@@ -2023,7 +2022,6 @@
  "Stammbesetzung": "Regular squad",
  "Zuerst Spieler zum Team hinzufügen.": "Add players to the team first.",
  "aktiv (in der Woche anzeigen)": "active (show in the week)",
- "Montagstraining": "Monday training",
  "Dieses wiederkehrende Training löschen? Bereits geplante Einheiten bleiben erhalten.": "Delete this recurring training? Sessions already planned are kept.",
  "Einzeltraining": "Single training",
  "Spiel am selben Tag": "Game on the same day",
@@ -2141,7 +2139,10 @@
  "Teams, Trainings, Teilnehmer, Bereitschaft und Ablauf – auch fürs iPad und zum Drucken": "Teams, trainings, participants, readiness and session plan – also for the iPad and for printing",
  "Total": "Total",
  "(Gast)": "(guest)",
- "Vereinstraining": "Club training",
  "pausiert": "paused",
- "Einlaufen": "Warm-up run"
+ "Als Nächstes": "Next",
+ "Heute kein Teamtraining.": "No team training today.",
+ "Bewertung der Spieler": "Players' rating",
+ "Strenger empfunden als geplant.": "Felt harder than planned.",
+ "Leichter empfunden als geplant.": "Felt easier than planned."
 }

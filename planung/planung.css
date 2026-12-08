@@ -229,3 +229,4 @@ p.over{margin:0;font-size:.88rem;font-weight:600;color:var(--warn)}
 .ses{min-width:0}.ses .tt,.ses .tn{overflow-wrap:break-word;hyphens:auto}
 .pick button>span span{display:inline}
 @media (max-width:430px){.appnav div{gap:2px}.appnav a{font-size:.8rem;padding-left:1px;padding-right:1px}}
+.actual{display:flex;flex-direction:column;gap:2px;background:var(--accent-soft);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:.9rem}.actual .over{color:var(--warn);font-weight:600}

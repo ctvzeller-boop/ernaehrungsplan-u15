@@ -45,7 +45,25 @@ async function pull(){if(!SB||!UID||syncOff)return;
     const m=merge(loc,r.data.data);const changed=JSON.stringify([m.days,m.rpe,m.comp])!==JSON.stringify([loc.days,loc.rpe,loc.comp]);
     if(changed)save(Object.assign(loc,m),true);
     if(JSON.stringify([m.days,m.rpe,m.comp])!==JSON.stringify([r.data.data.days||{},r.data.data.rpe||{},r.data.data.comp||[]]))push()}catch(e){}}
-function attach(client,user){SB=client||null;UID=user&&user.id||null;if(SB&&UID){pull();if(!attach._v){attach._v=1;document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull()})}}}
+/* ---------- Teamtrainings und Spiele aus der Planung (SQL-Teil 12) ----------
+   Der Spieler liest die Trainings seiner Teams (nur solche, bei denen er eingetragen ist) und speichert sie in «cz-team-v1»:
+   {t, list:[{key:"t:<id>"|"t:<slot>:<date>", d:"YYYY-MM-DD", s:"HH:MM", e, n, team, place, kind:"training"|"spiel", off, plan:[Titel]}]} */
+const TEAM_KEY="cz-team-v1";
+function teamList(){const t=read(TEAM_KEY);return (t&&t.list)||[]}
+function teamOn(day){const key=typeof day==="string"?day:dk(day);return teamList().filter(x=>x.d===key).sort((a,b)=>(a.s||"").localeCompare(b.s||""))}
+async function teamSync(){if(!SB||!UID)return;try{
+  const tp=await SB.from("team_players").select("team_id").eq("player_id",UID);if(tp.error){if(/42P01|PGRST205|does not exist|schema cache/i.test(String(tp.error.code+" "+tp.error.message)))return;return}
+  const ids=(tp.data||[]).map(x=>x.team_id);if(!ids.length){localStorage.setItem(TEAM_KEY,JSON.stringify({t:Date.now(),list:[]}));document.dispatchEvent(new CustomEvent("czw-team"));return}
+  const from=dk(addDays(new Date(),-14)),to=dk(addDays(new Date(),21));
+  const [tm,sl,ts]=await Promise.all([SB.from("teams").select("id,name").in("id",ids),SB.from("slots").select("*").in("team_id",ids),SB.from("team_sessions").select("*").in("team_id",ids).gte("date",from).lte("date",to)]);
+  const TN=Object.fromEntries((tm.data||[]).map(t=>[t.id,t.name]));const saved=ts.data||[];const list=[];
+  const add=(x,key,isSaved)=>{const pl=x.players||[];if(!pl.includes(UID))return;
+    list.push({key,d:x.date,s:x.start_time||"",e:x.end_time||"",n:x.title||"Training",team:TN[x.team_id]||"",place:x.place||"",kind:x.kind||"training",off:!!x.cancelled,plan:isSaved?(x.plan||[]).map(b=>b.t).filter(Boolean):[]})};
+  saved.forEach(x=>add(x,"t:"+x.id,true));
+  (sl.data||[]).filter(x=>x.active!==false).forEach(slot=>{for(let d=parseDk(from);d<=parseDk(to);d=addDays(d,1)){if(d.getDay()!==slot.weekday)continue;const k=dk(d);
+    if(saved.some(x=>x.slot_id===slot.id&&x.date===k))continue;add(Object.assign({},slot,{date:k}),"t:"+slot.id+":"+k,false)}});
+  localStorage.setItem(TEAM_KEY,JSON.stringify({t:Date.now(),list}));document.dispatchEvent(new CustomEvent("czw-team"))}catch(e){}}
+function attach(client,user){SB=client||null;UID=user&&user.id||null;if(SB&&UID){pull();teamSync();if(!attach._v){attach._v=1;document.addEventListener("visibilitychange",()=>{if(!document.hidden){pull();teamSync()}})}}}
 
 /* ---------- Skalen ---------- */
 const LIK={
@@ -106,10 +124,14 @@ function setsOf(x){return (x.items||[]).reduce((a,y)=>a+(y.log||[]).length,0)}
 function gymMin(x){return Math.min(120,Math.max(20,Math.round((setsOf(x)*2.5+10)/5)*5))}
 /* alle Trainings eines Tages: aus dem Plan (Trainings, Spiele, Gym) und abgeschlossene Workouts */
 function sessionsFor(day){const d=typeof day==="string"?parseDk(day):day,key=dk(d);const out=[];
+  const team=teamOn(key).filter(x=>!x.off);
+  team.forEach(x=>{const a=toMin(x.s),b=toMin(x.e);const end=new Date(d);end.setHours(0,(b!=null?b:(a!=null?a+90:20*60)),0,0);
+    out.push({key:x.key,d:key,n:x.n+(x.team?" ("+x.team+")":""),min:a!=null&&b!=null&&b>a?b-a:90,src:x.kind==="spiel"?"spiel":"team",end:+end})});
+  const nearTeam=a=>a!=null&&team.some(x=>{const t=toMin(x.s);return t!=null&&Math.abs(t-a)<=45});
   const hist=(workoutState().hist||[]).filter(x=>dk(new Date(x.d))===key);
   hist.forEach(x=>out.push({key:"g:"+x.d,d:key,n:x.t||"Gym",min:gymMin(x),src:"gym",end:x.d}));
   const pl=read(PLAN_KEY);const day0=pl&&pl.plan&&pl.plan[WD[d.getDay()]];
-  ((day0&&day0.ses)||[]).forEach(s=>{if(s.g&&hist.length)return;const a=toMin(s.s),b=toMin(s.e);if(a==null)return;
+  ((day0&&day0.ses)||[]).forEach(s=>{if(s.g&&hist.length)return;const a=toMin(s.s),b=toMin(s.e);if(a==null||(!s.g&&nearTeam(a)))return;
     const min=b!=null&&b>a?b-a:60;const end=new Date(d);end.setHours(0,(b!=null?b:a+60),0,0);
     out.push({key:"p:"+key+":"+s.s+":"+(s.n||""),d:key,n:s.n||"Training",min,src:s.g?"gym":"plan",end:+end})});
   return out}
@@ -276,6 +298,16 @@ function bindRpeBlock(root){root.querySelectorAll(".czw-rpeblock").forEach(b=>{i
   b.addEventListener("change",sv);b.addEventListener("czw-tag",sv);b.addEventListener("czw-range",()=>{clearTimeout(b._t);b._t=setTimeout(sv,400)})})}
 function openRpe(s,onDone){open(`<h2 id="czwTitle">${esc(s.n)}</h2>${rpeBlockHTML(s)}<button type="button" class="czw-primary" data-czw-close>Fertig</button>`,m=>{bindRpeBlock(m);m.querySelector("[data-czw-close].czw-primary").addEventListener("click",()=>onDone&&onDone())})}
 
+/* ---------- Teamtermine eines Tages (Plan «Heute») ---------- */
+function teamHTML(day){const L=teamOn(day);const nx=teamList().filter(x=>x.d>dk(day)&&!x.off).sort((a,b)=>(a.d+a.s).localeCompare(b.d+b.s)).slice(0,3);
+  if(!L.length&&!nx.length)return "";const WDN=["So","Mo","Di","Mi","Do","Fr","Sa"];
+  const row=(x,date)=>`<li class="czw-tm${x.off?" off":""}${x.kind==="spiel"?" game":""}"><span class="czw-tmt">${date?`<span>${esc(WDN[parseDk(x.d).getDay()])} ${esc(parseDk(x.d).getDate()+"."+(parseDk(x.d).getMonth()+1)+".")}</span> `:""}${esc(x.s)}${x.e?"–"+esc(x.e):""}</span>
+    <span class="czw-tmn"><b>${esc(x.n)}</b>${x.kind==="spiel"?` <span class="czw-tag">Spiel</span>`:""}${x.off?` <span class="czw-tag off">fällt aus</span>`:""}<small>${esc(x.team)}${x.place?" · "+esc(x.place):""}</small>
+    ${x.plan&&x.plan.length&&!date?`<small class="czw-tmp">${x.plan.map(esc).join(" · ")}</small>`:""}</span></li>`;
+  return `<section class="czw-card czw-team" aria-label="Team"><div class="czw-eyebrow">Team</div>
+    ${L.length?`<ul>${L.map(x=>row(x,false)).join("")}</ul>`:`<p class="czw-hint">Heute kein Teamtraining.</p>`}
+    ${nx.length?`<div class="czw-eyebrow czw-next">Als Nächstes</div><ul>${nx.map(x=>row(x,true)).join("")}</ul>`:""}</section>`}
+
 /* ---------- Karte für «Heute» ---------- */
 function cardHTML(){const st=load();const today=dk(new Date());const d=st.days[today];const comps=openComps(st);
   const now=Date.now();const todo=unrated(new Date(),st).filter(s=>s.end<=now);
@@ -313,5 +345,5 @@ function status(st){st={days:(st&&st.days)||{},rpe:(st&&st.rpe)||{},comp:(st&&st
   if(ago!=null&&ago>=3)why.y.push(ago+" Tage kein Check");
   const z=why.r.length?"r":why.o.length?"o":why.y.length?"y":"g";return {z,why:[...why.r,...why.o,...why.y],last,lastK,ago,lr,open}}
 window.CZW={KEY,load,save,attach,merge,pull,status,loadRatio,dk,parseDk,addDays,fmtDur,LIK,LIKSHORT,MENT,AGREE,mentalDue,PAIN,RPE,TAGS,TAGN,REG,REGN,painZone,rpeZone,compLabel,lastScore,openComps,daysSince,advice,
-  sessionsFor,unrated,loads,gymMin,openCheck,openComplaint,openRpe,rpeBlockHTML,bindRpeBlock,cardHTML,bindCard,histHTML,setStatsHref:h=>{opts0.statsHref=h}};
+  sessionsFor,unrated,loads,teamList,teamOn,teamSync,teamHTML,gymMin,openCheck,openComplaint,openRpe,rpeBlockHTML,bindRpeBlock,cardHTML,bindCard,histHTML,setStatsHref:h=>{opts0.statsHref=h}};
 })();

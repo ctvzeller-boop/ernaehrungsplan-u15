@@ -98,7 +98,12 @@ for(const lang of ['de','en']){
       if(!await p.evaluate(()=>!!document.querySelector('#rec .rec')))errs.push(`[planung/${lang}] Belastungsempfehlung fehlt`);
       const n=await p.evaluate(()=>(JSON.parse(localStorage.__mockdb).t.team_sessions||[]).map(x=>x.plan.length).join());if(n!=='2')errs.push(`[planung/${lang}] Ablauf nicht gespeichert (${n})`);
       await p.click('a[href^="#p/"]');await p.waitForTimeout(300);await snap(p,lang,'planung-praesentieren');
-      if(await p.evaluate(()=>/Knie|Knee|Schlaf|Sleep/.test(document.getElementById('main').innerText)))errs.push(`[planung/${lang}] Präsentieren zeigt Gesundheitsdaten`)}}catch(e){errs.push(`[start/${lang}] Login-Ablauf: ${e.message.split('\n')[0]}`)}
+      if(await p.evaluate(()=>/Knie|Knee|Schlaf|Sleep/.test(document.getElementById('main').innerText)))errs.push(`[planung/${lang}] Präsentieren zeigt Gesundheitsdaten`)};
+    /* Spieler sieht das Teamtraining im Plan unter «Heute» */
+    await p.evaluate(()=>{localStorage.setItem('cz-training-auth',JSON.stringify({user:{id:'finn',email:'f@x.ch'}}));localStorage.removeItem('cz-coach')});
+    await go(p,O);await p.waitForTimeout(1500);await snap(p,lang,'plan-team');
+    if(!await p.evaluate(()=>/Montagstraining|Monday training/.test((document.getElementById('hTeam')||{}).innerText||'')))errs.push(`[plan/${lang}] Teamtraining fehlt unter «Heute»`);
+    if(await p.evaluate(()=>!document.querySelector('.appnav [data-coach]').hidden))errs.push(`[plan/${lang}] Spieler sieht «Planung» in der Navigation`)}catch(e){errs.push(`[start/${lang}] Login-Ablauf: ${e.message.split('\n')[0]}`)}
   await c.close()}
 await b.close();
 if(errs.length){console.error('FEHLER:\n'+errs.join('\n'));process.exit(1)}console.log(`OK – ${step} Schritte ohne Fehler`)})();

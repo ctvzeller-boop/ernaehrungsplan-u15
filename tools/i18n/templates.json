@@ -986,5 +986,21 @@
  [
   "{0} Spieler:",
   "{0} players:"
+ ],
+ [
+  "{0} von {1} bewertet",
+  "{0} of {1} rated"
+ ],
+ [
+  "Ø Anstrengung {0}",
+  "Avg exertion {0}"
+ ],
+ [
+  "(geplant {0})",
+  "(planned {0})"
+ ],
+ [
+  "Ø {0} Min.",
+  "Avg {0} min"
  ]
 ]
