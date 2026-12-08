@@ -1,0 +1,690 @@
+[
+ [
+  "(zuletzt {0})",
+  "(last {0})"
+ ],
+ [
+  "({0} lbs)",
+  "({0} lbs)"
+ ],
+ [
+  "= {0} kg (wird in kg gespeichert)",
+  "= {0} kg (saved in kg)"
+ ],
+ [
+  "Als Nächstes: {0}",
+  "Next: {0}"
+ ],
+ [
+  "Als Nächstes: {0}, Satz {1}",
+  "Next: {0}, set {1}"
+ ],
+ [
+  "Am Abend viele Kohlenhydrate{0}",
+  "Lots of carbs in the evening{0}"
+ ],
+ [
+  "Am Vorabend mehr machen, reicht auch für: {0}",
+  "Make more the evening before, also enough for: {0}"
+ ],
+ [
+  "An {0} geschickt: {1}",
+  "Sent to {0}: {1}"
+ ],
+ [
+  "An {0} schicken",
+  "Send to {0}"
+ ],
+ [
+  "Aufstehen ({0})",
+  "Get up ({0})"
+ ],
+ [
+  "Aus dem Planner übernommen: {0} Trainings, Schule/Arbeit und Tagestypen dieser Woche. Die Essenszeiten passen sich an.",
+  "Taken over from the Planner: {0} trainings, school/work and day types of this week. Meal times adjust."
+ ],
+ [
+  "Aus «{0}» entfernt",
+  "Removed from «{0}»"
+ ],
+ [
+  "Backup geladen – {0} {1}",
+  "Backup loaded – {0} {1}"
+ ],
+ [
+  "Backup importiert ✓ – {0} Einheiten, {1} Trainings",
+  "Backup imported ✓ – {0} sessions, {1} workouts"
+ ],
+ [
+  "Bewertung: Kohlenhydrate {0}/5, Protein {1}/5, Fett {2}/5, Gesundheit {3}/5 ({4})",
+  "Rating: carbs {0}/5, protein {1}/5, fat {2}/5, health {3}/5 ({4})"
+ ],
+ [
+  "Coach: {0}",
+  "Coach: {0}"
+ ],
+ [
+  "Dein Schlafplan: {0} bis {1} ({2}). Gut so.",
+  "Your sleep plan: {0} to {1} ({2}). Good."
+ ],
+ [
+  "Design: {0}",
+  "Design: {0}"
+ ],
+ [
+  "Design: {0} – tippen zum Wechseln",
+  "Design: {0} – tap to switch"
+ ],
+ [
+  "Diese Nacht ist vor dem Matchday am {0}.",
+  "This night is before matchday on {0}."
+ ],
+ [
+  "Durchschnitt diese Woche: {0} · {1} von {2} Nächten mit mind. 8 h",
+  "Average this week: {0} · {1} of {2} nights with at least 8 h"
+ ],
+ [
+  "Einheiten für «{0}»",
+  "Sessions for «{0}»"
+ ],
+ [
+  "Eintrag vom {0} gelöscht",
+  "Entry from {0} deleted"
+ ],
+ [
+  "Erstes Spiel in {0}{1} min",
+  "First game in {0}{1} min"
+ ],
+ [
+  "Frühstück am {0}",
+  "Breakfast on {0}"
+ ],
+ [
+  "Für 8 Stunden Schlaf müsstest du spätestens um {0} schlafen.",
+  "For 8 hours of sleep you'd have to be asleep by {0} at the latest."
+ ],
+ [
+  "Für 8 h Schlaf spätestens um {0} ins Bett.",
+  "For 8 h of sleep, in bed by {0} at the latest."
+ ],
+ [
+  "Gespeichert als Einheit «{0}» – oben in der Leiste, jederzeit wiederholbar.",
+  "Saved as session «{0}» – at the top in the bar, repeatable any time."
+ ],
+ [
+  "Gespeichert als «{0}» – oben bei den Einheiten. Umbenennen im Tab «Bearbeiten».",
+  "Saved as «{0}» – at the top with the sessions. Rename in the «Edit» tab."
+ ],
+ [
+  "Gespeichert ✓ – {0} Übungen im Verlauf",
+  "Saved ✓ – {0} exercises in the history"
+ ],
+ [
+  "Gespeichert: {0}",
+  "Saved: {0}"
+ ],
+ [
+  "Gruppe «{0}» angelegt",
+  "Group «{0}» created"
+ ],
+ [
+  "Gruppe «{0}» erstellt – jetzt Mitglieder wählen",
+  "Group «{0}» created – now choose members"
+ ],
+ [
+  "Gruppe «{0}» gelöscht",
+  "Group «{0}» deleted"
+ ],
+ [
+  "Gruppe «{0}» löschen?",
+  "Delete group «{0}»?"
+ ],
+ [
+  "Hat jetzt «{0}». Er wird durch «{1}» ersetzt.",
+  "Has «{0}» now. It will be replaced by «{1}»."
+ ],
+ [
+  "Hat jetzt: {0}",
+  "Has now: {0}"
+ ],
+ [
+  "Hat «{0}» schon in dieser Version.",
+  "Already has «{0}» in this version."
+ ],
+ [
+  "Hat «{0}» – deine Änderungen hier sind noch nicht geschickt.",
+  "Has «{0}» – your changes here haven't been sent yet."
+ ],
+ [
+  "In Ordner «{0}» verschoben",
+  "Moved to folder «{0}»"
+ ],
+ [
+  "In «{0}» aufgenommen{1}",
+  "Added to «{0}»{1}"
+ ],
+ [
+  "Leer = {0} wie im Plan → geschafft",
+  "Empty = {0} as planned → done"
+ ],
+ [
+  "Leer lassen = {0} wie im Plan.",
+  "Leave empty = {0} as planned."
+ ],
+ [
+  "Letztes Mal ({0}), Satz {1}: {2}.",
+  "Last time ({0}), set {1}: {2}."
+ ],
+ [
+  "Letztes Mal ({0}): {1}.",
+  "Last time ({0}): {1}."
+ ],
+ [
+  "Letztes Mal · {0}",
+  "Last time · {0}"
+ ],
+ [
+  "Mitglieder von «{0}»",
+  "Members of «{0}»"
+ ],
+ [
+  "Nacht {0} auf {1}",
+  "Night {0} to {1}"
+ ],
+ [
+  "Neu vom Coach: {0}",
+  "New from coach: {0}"
+ ],
+ [
+  "Ordner «{0}» angelegt – Einheiten über «Ordner» im Kopf der Einheit zuordnen",
+  "Folder «{0}» created – assign sessions via «Folder» in the session header"
+ ],
+ [
+  "Ordner «{0}» gelöscht",
+  "Folder «{0}» deleted"
+ ],
+ [
+  "Ordner «{0}» löschen?",
+  "Delete folder «{0}»?"
+ ],
+ [
+  "Ordner «{0}» umbenennen",
+  "Rename folder «{0}»"
+ ],
+ [
+  "Plan an {0} geschickt",
+  "Plan sent to {0}"
+ ],
+ [
+  "Protein ca. {0} g{1}",
+  "Protein about {0} g{1}"
+ ],
+ [
+  "Protein {0}/{1} g",
+  "Protein {0}/{1} g"
+ ],
+ [
+  "Runde {0} von {1} erledigt",
+  "Round {0} of {1} done"
+ ],
+ [
+  "Satz hinzugefügt – jetzt {0} Sätze",
+  "Set added – now {0} sets"
+ ],
+ [
+  "Seite {0} von {1}",
+  "Page {0} of {1}"
+ ],
+ [
+  "Superset: {0} und {1} abwechselnd",
+  "Superset: {0} and {1} alternately"
+ ],
+ [
+  "Umbenannt in «{0}»",
+  "Renamed to «{0}»"
+ ],
+ [
+  "Vegetarisch an · {0} Gerichte mit Fleisch markiert, mit ↻ ersetzen",
+  "Vegetarian on · {0} dishes with meat marked, replace with ↻"
+ ],
+ [
+  "Verlauf ({0} Trainings)",
+  "History ({0} workouts)"
+ ],
+ [
+  "Vom Coach aktualisiert: {0}",
+  "Updated by coach: {0}"
+ ],
+ [
+  "Vom {0} vorbereitet",
+  "Prepared on {0}"
+ ],
+ [
+  "Von dir zugewiesen: {0}.",
+  "Assigned by you: {0}."
+ ],
+ [
+  "Vor dem Matchday am {0}: mind. 8 h",
+  "Before matchday on {0}: at least 8 h"
+ ],
+ [
+  "Vorlage „{0}“ geladen",
+  "Template „{0}“ loaded"
+ ],
+ [
+  "Ziel: {0}",
+  "Goal: {0}"
+ ],
+ [
+  "Zmittag = Reste vom Znacht am {0}",
+  "Lunch = leftovers from dinner on {0}"
+ ],
+ [
+  "Znacht am {0} und Zmittag am {1} neu",
+  "Dinner on {0} and lunch on {1} new"
+ ],
+ [
+  "Zuweisung gespeichert – {0} Spieler",
+  "Assignment saved – {0} players"
+ ],
+ [
+  "bis {0} · {1}{2}",
+  "until {0} · {1}{2}"
+ ],
+ [
+  "ca. {0} g von {1} g",
+  "about {0} g of {1} g"
+ ],
+ [
+  "noch {0} Wdh im Tank",
+  "{0} reps left in the tank"
+ ],
+ [
+  "von {0} Sätzen{1}",
+  "of {0} sets{1}"
+ ],
+ [
+  "von {0} · {1}",
+  "of {0} · {1}"
+ ],
+ [
+  "{0} Einheit{1}: {2}",
+  "{0} session{1:s}: {2}"
+ ],
+ [
+  "{0} Mitglied{1} · {2} Einheit{3}",
+  "{0} member{1:s} · {2} session{3:s}"
+ ],
+ [
+  "{0} Sätze erledigt",
+  "{0} sets done"
+ ],
+ [
+  "{0} Trainings an {1} Tagen übernommen. Tipp: «Woche automatisch füllen».",
+  "{0} trainings on {1} days taken over. Tip: «Fill week automatically»."
+ ],
+ [
+  "{0} Trainings erkannt in «{1}». Prüfe Tag, Zeit und Name und passe sie bei Bedarf an.",
+  "{0} trainings detected in «{1}». Check day, time and name and adjust if needed."
+ ],
+ [
+  "{0} auf {1} {2}{3} verschoben{4}. Zeit antippen zum Ändern.",
+  "{0} moved to {1} {2}{3}{4}. Tap the time to change it."
+ ],
+ [
+  "{0} auf {1}–{2} verschoben",
+  "{0} moved to {1}–{2}"
+ ],
+ [
+  "{0} aus «{1}» genommen",
+  "{0} removed from «{1}»"
+ ],
+ [
+  "{0} entfernen?",
+  "Remove {0}?"
+ ],
+ [
+  "{0} ist Matchday",
+  "{0} is matchday"
+ ],
+ [
+  "{0} kg am {1} gespeichert ✓",
+  "{0} kg on {1} saved ✓"
+ ],
+ [
+  "{0} von {1} Sätzen erledigt",
+  "{0} of {1} sets done"
+ ],
+ [
+  "{0} {1} (Ziel {2} × {3}{4})",
+  "{0} {1} (goal {2} × {3}{4})"
+ ],
+ [
+  "{0} · {1} Sätze · alle Details unter «Stats»",
+  "{0} · {1} sets · all details under «Stats»"
+ ],
+ [
+  "{0} Übungen auf {1} gesetzt",
+  "{0} exercises set to {1}"
+ ],
+ [
+  "{0} – so schwer wie noch nie!",
+  "{0} – heavier than ever!"
+ ],
+ [
+  "{0} – so viel wie noch nie!",
+  "{0} – more than ever!"
+ ],
+ [
+  "{0} → {1} getauscht",
+  "{0} → {1} swapped"
+ ],
+ [
+  "{0}: Zeit wieder automatisch",
+  "{0}: time automatic again"
+ ],
+ [
+  "{0}Eigene Übung – soll sie für alle in die Liste?",
+  "{0}Own exercise – should it go into the list for everyone?"
+ ],
+ [
+  "«{0}» aktualisiert ✓",
+  "«{0}» updated ✓"
+ ],
+ [
+  "«{0}» aus der Liste entfernen?",
+  "Remove «{0}» from the list?"
+ ],
+ [
+  "«{0}» ausgewählt",
+  "«{0}» selected"
+ ],
+ [
+  "«{0}» bei {1} entfernt",
+  "«{0}» removed from {1}"
+ ],
+ [
+  "«{0}» eingefügt{1}",
+  "«{0}» inserted{1}"
+ ],
+ [
+  "«{0}» gelöscht",
+  "«{0}» deleted"
+ ],
+ [
+  "«{0}» hinzugefügt",
+  "«{0}» added"
+ ],
+ [
+  "«{0}» ist jetzt für alle in der Übungsliste",
+  "«{0}» is now in the exercise list for everyone"
+ ],
+ [
+  "«{0}» ist jetzt ohne Ordner",
+  "«{0}» now has no folder"
+ ],
+ [
+  "«{0}» liegt jetzt im Ordner «{1}»",
+  "«{0}» is now in folder «{1}»"
+ ],
+ [
+  "«{0}» liegt jetzt in «{1}»",
+  "«{0}» is now in «{1}»"
+ ],
+ [
+  "«{0}» vom Coach{1}",
+  "«{0}» from coach{1}"
+ ],
+ [
+  "«{0}» vorgeschlagen – der Coach gibt sie frei",
+  "«{0}» suggested – the coach approves it"
+ ],
+ [
+  "«{0}» wirklich löschen?",
+  "Really delete «{0}»?"
+ ],
+ [
+  "«{0}» wurde vom Coach aktualisiert. Deine abgehakten Mahlzeiten bleiben erhalten.",
+  "«{0}» was updated by your coach. Your ticked-off meals are kept."
+ ],
+ [
+  "«{0}» wurde vom Coach aktualisiert. Deine bisherigen Werte im Verlauf bleiben erhalten.",
+  "«{0}» was updated by your coach. Your previous values in the history are kept."
+ ],
+ [
+  "«{0}» zuweisen",
+  "Assign «{0}»"
+ ],
+ [
+  "«{0}»: {1} Einheit{2} zugewiesen",
+  "«{0}»: {1} session{2:s} assigned"
+ ],
+ [
+  "«{0}»: {1} Mitglied{2}",
+  "«{0}»: {1} member{2:s}"
+ ],
+ [
+  "«{0}»: {1} Spieler, {2} Einheit{3}",
+  "«{0}»: {1} players, {2} session{3:s}"
+ ],
+ [
+  "· Stand {0}",
+  "· as of {0}"
+ ],
+ [
+  "· zuletzt {0}: {1}",
+  "· last {0}: {1}"
+ ],
+ [
+  "· {0} zugewiesen",
+  "· {0} assigned"
+ ],
+ [
+  "„{0}“ ausgeblendet",
+  "„{0}“ hidden"
+ ],
+ [
+  "„{0}“ entfernt",
+  "„{0}“ removed"
+ ],
+ [
+  "„{0}“ gelöscht",
+  "„{0}“ deleted"
+ ],
+ [
+  "„{0}“ hinzugefügt",
+  "„{0}“ added"
+ ],
+ [
+  "„{0}“ in der Übungsliste",
+  "„{0}“ in the exercise list"
+ ],
+ [
+  "„{0}“ ist jetzt ein Favorit",
+  "„{0}“ is now a favourite"
+ ],
+ [
+  "„{0}“ ist kein Favorit mehr",
+  "„{0}“ is no longer a favourite"
+ ],
+ [
+  "„{0}“ wieder eingeblendet",
+  "„{0}“ shown again"
+ ],
+ [
+  "↩ Zurück zu {0}",
+  "↩ Back to {0}"
+ ],
+ [
+  "▶ Video{0}",
+  "▶ Video{0}"
+ ],
+ [
+  "✓ Superset mit {0}",
+  "✓ Superset with {0}"
+ ],
+ [
+  "＋ Superset mit {0}",
+  "＋ Superset with {0}"
+ ],
+ [
+  "🍱 1 Portion mehr kochen für Zmittag am {0}",
+  "🍱 Cook 1 extra portion for lunch on {0}"
+ ],
+ [
+  "🍱 Reste vom Znacht am {0}",
+  "🍱 Leftovers from dinner on {0}"
+ ],
+ [
+  "Uhrzeit {0} ändern",
+  "Change time of {0}"
+ ],
+ [
+  "{0} verschieben, auch mit Pfeiltasten",
+  "Move {0}, also with arrow keys"
+ ],
+ [
+  "{0} als Favorit",
+  "{0} as favourite"
+ ],
+ [
+  "{0} ausblenden",
+  "Hide {0}"
+ ],
+ [
+  "Anderer Vorschlag: {0}",
+  "Other suggestion: {0}"
+ ],
+ [
+  "{0} von 5, Erklärung anzeigen",
+  "{0} of 5, show explanation"
+ ],
+ [
+  "{0} um {1}: {2}. Aufklappen",
+  "{0} at {1}: {2}. Expand"
+ ],
+ [
+  "{0} zuklappen",
+  "Collapse {0}"
+ ],
+ [
+  "Tagestyp {0}: nicht gewählt",
+  "Day type {0}: not chosen"
+ ],
+ [
+  "Tagestyp {0}: {1}",
+  "Day type {0}: {1}"
+ ],
+ [
+  "{0} nach oben",
+  "Move {0} up"
+ ],
+ [
+  "{0} nach unten",
+  "Move {0} down"
+ ],
+ [
+  "{0} entfernen",
+  "Remove {0}"
+ ],
+ [
+  "{0} zur Einheit hinzufügen",
+  "Add {0} to the session"
+ ],
+ [
+  "Bild und Ausführung: {0}",
+  "Picture and technique: {0}"
+ ],
+ [
+  "Satz {0} eintragen (Plan {1})",
+  "Log set {0} (plan {1})"
+ ],
+ [
+  "Pause {0}",
+  "Rest {0}"
+ ],
+ [
+  "Es fehlen noch ca. {0} g. Ein proteinreicher Snack hilft, z. B. {1}. Richtwert: {2} g pro kg bei {3} kg.",
+  "About {0} g still missing. A high-protein snack helps, e.g. {1}. Guideline: {2} g per kg at {3} kg."
+ ],
+ [
+  "{0} l Wasser hinzufügen",
+  "Add {0} l water"
+ ],
+ [
+  "Noch {0} l bis zum Ziel",
+  "{0} l to go"
+ ],
+ [
+  "{0} (pro Bein falls einbeinig)",
+  "{0} (per leg if single-leg)"
+ ],
+ [
+  "noch {0} Wdh im Tank",
+  "{0} reps left in the tank"
+ ],
+ [
+  "Satz {0}",
+  "Set {0}"
+ ],
+ [
+  "{0} Spieler",
+  "{0} players"
+ ],
+ [
+  "{0} Einheiten",
+  "{0} sessions"
+ ],
+ [
+  "{0} Einheit",
+  "{0} session"
+ ],
+ [
+  "Hast du CZ {0} schon auf dem Homescreen? Dann so in die App holen: 1. «Link kopieren» tippen · 2. App öffnen · 3. «{1}». Noch keine App?",
+  "Already have CZ {0} on your home screen? Get it into the app like this: 1. tap «Copy link» · 2. open the app · 3. «{1}». No app yet?"
+ ],
+ [
+  "{0}: nichts gewählt. Aufklappen",
+  "{0}: nothing chosen. Expand"
+ ],
+ [
+  "{0} um {1}: nichts gewählt. Aufklappen",
+  "{0} at {1}: nothing chosen. Expand"
+ ],
+ [
+  "Hast du CZ {0} schon auf dem Homescreen? Dann so in die App holen: 1. «Link kopieren» tippen · 2. App öffnen · 3. «{1}». Noch keine App? Dann jetzt über Teilen → «Zum Home-Bildschirm» speichern.",
+  "Already have CZ {0} on your home screen? Get it into the app like this: 1. tap «Copy link» · 2. open the app · 3. «{1}». No app yet? Then save it now via Share → «Add to Home Screen»."
+ ],
+ [
+  "Hast du CZ {0} schon auf dem Homescreen? Dann so in die App holen: 1. «Link kopieren» tippen · 2. App öffnen · 3. «{1}». Noch keine App? Dann jetzt über Teilen → «Zum Home-Bildschirm» speichern",
+  "Already have CZ {0} on your home screen? Get it into the app like this: 1. tap «Copy link» · 2. open the app · 3. «{1}». No app yet? Then save it now via Share → «Add to Home Screen»"
+ ],
+ [
+  "{0} ({1} / Seite)",
+  "{0} ({1} / side)"
+ ],
+ [
+  "{0} verschieben (gedrückt halten und ziehen)",
+  "Move {0} (press, hold and drag)"
+ ],
+ [
+  "Verlauf {0}: Gewicht und Wiederholungen aller Sätze pro Training",
+  "History {0}: weight and reps of all sets per workout"
+ ],
+ [
+  "{0} aus der Übungsliste entfernen",
+  "Remove {0} from the exercise list"
+ ],
+ [
+  "＋ Übung nicht gefunden? Eigene erstellen «{0}»",
+  "＋ Exercise not found? Create your own «{0}»"
+ ],
+ [
+  "≈ {0} Sätze",
+  "≈ {0} sets"
+ ],
+ [
+  "≈ {0} Satz",
+  "≈ {0} set"
+ ]
+]

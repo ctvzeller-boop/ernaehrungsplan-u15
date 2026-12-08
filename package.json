@@ -1,0 +1,13 @@
+{
+  "name": "cz-apps",
+  "private": true,
+  "description": "CZ Apps – Start, Plan, Workout (statische Web-Apps auf GitHub Pages)",
+  "scripts": {
+    "test": "node tests/smoke.js",
+    "i18n": "python3 tools/i18n/build.py",
+    "i18n:check": "python3 tools/i18n/build.py --check"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

@@ -1,0 +1,65 @@
+/* Smoke-Test für Start, Plan und Workout (Deutsch + Englisch).
+   Lädt die Seiten aus diesem Repo unter https://cz.test/ (kein Server nötig), ersetzt Supabase durch tests/mock-supabase.js
+   und klickt die wichtigsten Abläufe durch. Fehler in der Seite (pageerror) lassen den Test scheitern.
+   Aufruf:  node tests/smoke.js                 → prüfen
+            node tests/smoke.js --snap out/a    → zusätzlich sichtbaren Text jedes Schritts speichern (zum Vergleichen vor/nach einem Umbau)
+            node tests/smoke.js --shots out/a   → zusätzlich Screenshots speichern */
+const {chromium}=require('playwright'),fs=require('fs'),path=require('path'),zlib=require('zlib');
+const REPO=path.resolve(__dirname,'..'),O='https://cz.test/';
+const arg=k=>{const i=process.argv.indexOf(k);return i>0?process.argv[i+1]:null};
+const SNAP=arg('--snap'),SHOTS=arg('--shots');[SNAP,SHOTS].forEach(d=>d&&fs.mkdirSync(d,{recursive:true}));
+const MOCK=fs.readFileSync(path.join(__dirname,'mock-supabase.js'),'utf8');
+const TYPES={'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml'};
+/* Einheit wie ein Coach-Link kodieren (#e=y…) */
+const enc=o=>'y'+zlib.deflateRawSync(Buffer.from(JSON.stringify(o)),{level:9}).toString('base64url');
+const SESSION={t:'Test Beine',a:'Test',f:'Test',i:['warmup',{i:'hipthrustbb',s:'3'},'splitsq','rdl',{i:'calf21'},'abs11']};
+const freshDB=()=>({users:[{id:'coach',email:'coach@x.ch',pw:'secret1',name:'Calvin',coach:true},{id:'finn',email:'f@x.ch',pw:'secret1',name:'Finn Kessler'}],
+  t:{groups:[{id:'g1',coach_id:'coach',name:'U15',sids:[],social:false}],group_members:[{group_id:'g1',player_id:'finn'}],profiles:[{id:'coach',name:'Calvin',is_coach:true},{id:'finn',name:'Finn Kessler'}]}});
+const errs=[];let step=0;
+async function snap(p,lang,name){step++;const tag=`${String(step).padStart(2,'0')}-${lang}-${name}`;
+  if(SNAP){const t=await p.evaluate(()=>document.body.innerText.replace(/\d{1,2}[.:]\d{2}(:\d{2})?|\d{4}-\d{2}-\d{2}|\d{1,2}\.\s?\w+\.?\s\d{4}/g,'#'));fs.writeFileSync(path.join(SNAP,tag+'.txt'),t)}
+  if(SHOTS)await p.screenshot({path:path.join(SHOTS,tag+'.png')})}
+async function ctx(b,lang,DB,vp){const c=await b.newContext({viewport:vp||{width:420,height:900},serviceWorkers:'block'});
+  await c.addInitScript(([l,d])=>{try{localStorage.setItem('cz-lang',l);if(!localStorage.getItem('__mockdb'))localStorage.setItem('__mockdb',d)}catch(e){}},[lang,JSON.stringify(DB)]);
+  await c.route('**/*',async r=>{const u=new URL(r.request().url());
+    if(u.host==='cdn.jsdelivr.net'&&u.pathname.includes('supabase'))return r.fulfill({contentType:'application/javascript',body:MOCK});
+    if(u.host==='cz.test'){
+      let p=decodeURIComponent(u.pathname).replace(/^\//,'');if(!p||p.endsWith('/'))p+='index.html';const f=path.join(REPO,p);
+      if(fs.existsSync(f)&&fs.statSync(f).isFile())return r.fulfill({body:fs.readFileSync(f),contentType:TYPES[path.extname(f)]||'application/octet-stream'});
+      return r.fulfill({status:404,body:''})}
+    if(/cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net/.test(u.host))return r.fulfill({contentType:'application/javascript',body:''});
+    return r.fulfill({status:404,body:''})});
+  return c}
+const watch=(p,app,lang)=>{p.on('pageerror',e=>errs.push(`[${app}/${lang}] ${e.message}`));p.on('dialog',d=>d.accept())};
+/* goto/reload: auf «commit» warten, dann bis die Seite fertig ist (domcontentloaded hängt mit route() in Playwright manchmal) */
+const go=async(p,url)=>{await p.goto(url,{waitUntil:'commit'});await p.waitForFunction(()=>document.readyState==='complete',null,{timeout:15000})};
+const tryClick=async(p,sel)=>{try{await p.click(sel,{timeout:2000});await p.waitForTimeout(300);return true}catch(e){return false}};
+(async()=>{const b=await chromium.launch();
+for(const lang of ['de','en']){
+  /* Plan */
+  let c=await ctx(b,lang,freshDB());let p=await c.newPage();watch(p,'plan',lang);
+  await go(p,O);await p.waitForTimeout(1200);await snap(p,lang,'plan-heute');
+  for(const v of ['woche','gerichte','trainer']){if(await tryClick(p,`[data-nav="${v}"]`))await snap(p,lang,'plan-'+v)}
+  await tryClick(p,'[data-nav="woche"]');if(await tryClick(p,'#foodBtn'))await snap(p,lang,'plan-ohne-essen');
+  await c.close();
+  /* Workout */
+  c=await ctx(b,lang,freshDB());p=await c.newPage();watch(p,'workout',lang);
+  await go(p,O+'training/#e='+enc(SESSION));await p.waitForTimeout(1200);await snap(p,lang,'workout-import');
+  await p.evaluate(()=>{const it=cur().items.find(x=>x.id==='splitsq');const b=document.querySelector(`[data-u="${it.u}"] [data-var="bbsplitsq"]`);b&&b.click()});await p.waitForTimeout(200);
+  const v=await p.evaluate(()=>cur().items.some(x=>x.id==='bbsplitsq'));if(!v)errs.push(`[workout/${lang}] Varianten-Schalter hat nicht gewechselt`);
+  await p.evaluate(()=>{cur().items.forEach(it=>{const n=Math.max(1,parseInt(it.s)||3);it.log=Array.from({length:n},()=>({st:'ok',v:'10',kg:'20'}))});save();finishTraining()});
+  await p.waitForTimeout(500);await snap(p,lang,'workout-heatmap');
+  const hm=await p.evaluate(()=>!document.getElementById('heatModal').hidden);if(!hm)errs.push(`[workout/${lang}] Heatmap nach dem Training fehlt`);
+  await p.evaluate(()=>document.getElementById('heatModal').hidden=true);
+  for(const m of ['stats','edit','train']){if(await tryClick(p,`[data-mode="${m}"]`))await snap(p,lang,'workout-'+m)}
+  await p.evaluate(()=>openPick());await p.waitForTimeout(300);await snap(p,lang,'workout-uebung-hinzufuegen');
+  await go(p,O+'training/');await p.waitForTimeout(800);await snap(p,lang,'workout-neu-geladen');
+  await c.close();
+  /* Start */
+  c=await ctx(b,lang,freshDB(),{width:1100,height:900});p=await c.newPage();watch(p,'start',lang);
+  await go(p,O+'start/');await p.waitForTimeout(1000);await snap(p,lang,'start-login');
+  try{await p.fill('#acMail','coach@x.ch');await p.fill('#acPw','secret1');await p.click('button[type=submit]');await p.waitForTimeout(1200);await snap(p,lang,'start-coach');
+    if(await tryClick(p,'[data-pl="finn"]'))await snap(p,lang,'start-spieler')}catch(e){errs.push(`[start/${lang}] Login-Ablauf: ${e.message.split('\n')[0]}`)}
+  await c.close()}
+await b.close();
+if(errs.length){console.error('FEHLER:\n'+errs.join('\n'));process.exit(1)}console.log(`OK – ${step} Schritte ohne Fehler`)})();
