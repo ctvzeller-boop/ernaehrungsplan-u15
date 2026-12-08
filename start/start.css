@@ -19,8 +19,8 @@
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--body)}
 .appnav{position:sticky;top:0;z-index:45;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(6px + env(safe-area-inset-top,0px)) 16px 6px}
-.appnav div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:3px;max-width:480px;margin:0 auto}
-.appnav a{text-align:center;padding:7px 4px;border-radius:9px;font-weight:600;font-size:.92rem;line-height:1.2;text-decoration:none;color:var(--ink)}
+.appnav div{display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:3px;max-width:480px;margin:0 auto}
+.appnav a{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;padding:7px 4px;border-radius:9px;font-weight:600;font-size:.92rem;line-height:1.2;text-decoration:none;color:var(--ink)}
 main{max-width:720px;margin:0 auto;padding:18px 16px 60px}
 h1{font:700 2.1rem/1.05 var(--display);margin:6px 0 4px;letter-spacing:.01em}
 h2{font:700 1.35rem/1.1 var(--display);margin:0 0 6px}
@@ -99,3 +99,7 @@ details summary{cursor:pointer;font-weight:600}
 .wsum{padding:9px 12px;border-radius:10px;font-size:.9rem;border-left:4px solid var(--line);background:var(--bg)}
 .wsum.z-g{border-color:#2f9e5b}.wsum.z-y{border-color:#d9a514}.wsum.z-o{border-color:#ec7a2e}.wsum.z-r{border-color:#d93b3b}
 .wcomp{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:.9rem}.wcomp span{color:var(--muted)}
+@media (max-width:430px){.appnav div{gap:2px}.appnav a{font-size:.8rem;padding-left:1px;padding-right:1px}}
+/* Link zur Planung (Coach) */
+.plancard{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--ink);border-radius:14px;padding:12px 14px;margin:0 0 14px}
+.plancard .ic{font-size:1.6rem}.plancard>span:nth-child(2){flex:1;display:flex;flex-direction:column;gap:2px}.plancard>span:nth-child(2)>span{font-size:.86rem;color:var(--muted)}.plancard>span:last-child{font-size:1.3rem}

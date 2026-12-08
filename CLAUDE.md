@@ -14,6 +14,7 @@ Drei Web-Apps für Coach und Spieler, live über GitHub Pages:
 | **Plan** | `/` | `index.html`, `plan.css`, `plan.js` | Wochenplan: Schule, Trainings, Spiele, Gym, Schlaf und Ernährung |
 | **Workout** | `training/` | `index.html`, `training.css`, `exercises.js`, `training.js` | Trainingseinheiten, Sätze/Gewichte loggen, Verlauf, Muskel-Heatmap |
 | **Stats** | `stats/` | `index.html`, `stats.css`, `stats.js` | Spieler: Belastung, Recovery (Morgen-Check), Beschwerden, Körpergewicht, Gym, Muskeln, Verlauf |
+| **Planung** | `planung/` | `index.html`, `planung.css`, `planung.js` | Coach: Teams (mehrere Coaches), wiederkehrende Trainings, Teilnehmer pro Datum, Bereitschaft, Belastungsempfehlung, Ablauf aus Übungen, iPad-Ansicht, A4-Druck |
 | (alt) Planner | `planner/` | `index.html` | Abgelöst durch «Plan», funktioniert noch für alte Links. Nicht weiterentwickeln. |
 
 Gemeinsam: `i18n.js` (Deutsch/Englisch), Supabase (Konten + Daten), Service Worker (`sw.js`, `training/sw.js`) und `shared/`:
@@ -22,7 +23,7 @@ Gemeinsam: `i18n.js` (Deutsch/Englisch), Supabase (Konten + Daten), Service Work
 - `shared/heatmap.js/.css` – Muskel-Heatmap (Workout und Stats). Braucht `esc`, `exById`, `isSimpleId`, `isCardioId` der Seite.
 Die Spieler benutzen die Apps täglich, meist auf dem Handy, oft als App auf dem Homescreen.
 
-**Roadmap und geplante Erweiterungen:** `docs/ROADMAP.md`. **Datenbank:** `docs/supabase.md`.
+**Roadmap und geplante Erweiterungen:** `docs/ROADMAP.md` (Schritte mit Status, gleiche Nummern wie Calvins «Umsetzungsplan»). **Datenbank:** `docs/supabase.md`.
 
 ## Technik
 
@@ -39,6 +40,7 @@ Die Spieler benutzen die Apps täglich, meist auf dem Handy, oft als App auf dem
   - `cz-wellness-v1` – Morgen-Check, Beschwerden, RPE (Format oben in `shared/wellness.js`). Sync über Tabelle `wellness_state` (SQL-Teil 11, `CZW.attach(sb,user)` in jeder App); Coach liest in Start und `stats/?p=<id>`
   - `cz-training-auth` – Supabase-Login, **gemeinsam für alle Apps** (gleicher `storageKey`)
   - `cz-lang` (`de`/`en`), `cz-theme` (`light`/`dark`)
+  - `cz-coach` (`1`, von Start gesetzt) – blendet «Planung» in der oberen Leiste ein (`<a data-coach hidden>`); `cz-planung-ui` – Teamfilter der Planung
 - **Bibliotheken** von CDNs (Version fest): Supabase JS 2.118.0 (jsDelivr), jsPDF 2.5.1 + autotable 3.8.2 (cdnjs).
 - **Teilen per Link:** Einheiten als `training/#e=y…` (oder `?e=y…`), Pläne als `/#plan=z…`.
   Inhalt = JSON, `deflate-raw` komprimiert, base64url. Format siehe `packItem`/`unpackItem` in `training.js`.
@@ -60,7 +62,7 @@ Die Apps sind **auf Deutsch geschrieben**. `i18n.js` übersetzt zur Laufzeit all
 
 Eigene `.js`/`.css`-Dateien und Seiten werden zuerst frisch aus dem Netz geladen, Bilder/Icons aus dem Cache.
 **Bei jeder Änderung an einer App die Cache-Version erhöhen**, sonst behalten installierte Apps alte Dateien:
-- Plan/Start: `sw.js` → `const C="nutrition-vN"`
+- Plan/Start/Stats/Planung: `sw.js` → `const C="nutrition-vN"`
 - Workout: `training/sw.js` → `const C="training-vN"`
 Neue Dateien, die offline gebraucht werden, in die `CORE`-Liste des passenden Service Workers aufnehmen.
 
@@ -105,3 +107,4 @@ Alles in `training/exercises.js`:
 
 Viele Spieler sind minderjährig. Gesundheitsdaten (Schlaf, Wellness, Körpergewicht) nur mit Einwilligung (bei Minderjährigen der Eltern),
 sparsam erheben und so, dass nur der Spieler und berechtigte Coaches sie sehen. Körpergewicht sieht der Coach heute nie.
+Planung: «Präsentieren» (iPad in der Halle) und «Drucken» zeigen **keine** Gesundheitsdaten, nur Namen und Ablauf.

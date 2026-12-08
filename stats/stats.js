@@ -44,7 +44,7 @@ function loadCard(st){const L=CZW.loads(st);const now=new Date(),w0=wstart(now);
     <div class="ampel ${amp[0]}">${esc(amp[1])}</div>
     ${barsSVG(sum,weeks.map(w=>fmtD(w)),7,"")}
     ${todo.length?`<div><p class="hint">Noch nicht bewertet:</p><div class="btnrow">${todo.map(s=>`<button type="button" class="btn" data-rate="${esc(s.key)}" data-d="${esc(s.d)}">${esc(DAYN[CZW.parseDk(s.d).getDay()])}: ${esc(s.n)}</button>`).join("")}</div></div>`:""}
-    ${thisW.length?`<ul class="list">${thisW.map(x=>`<li><span>${esc(DAYN[CZW.parseDk(x.d).getDay()])} · ${esc(x.n)}</span><span class="r">${x.min} Min. × ${x.rpe} = <b>${Math.round(x.load)}</b></span></li>`).join("")}</ul>`:""}</section>`}
+    ${thisW.length?`<ul class="list">${thisW.map(x=>`<li><span>${esc(DAYN[CZW.parseDk(x.d).getDay()])} · ${esc(x.n)}${x.tags.length?`<small class="tags">${x.tags.map(t=>esc(CZW.TAGN[t]||t)).join(" · ")}</small>`:""}</span><span class="r">${x.min} Min. × ${x.rpe} = <b>${Math.round(x.load)}</b></span></li>`).join("")}</ul>`:""}</section>`}
 
 /* ---------- Recovery (Morgen-Check) ---------- */
 function recCard(st){const today=new Date();const days=[...Array(14)].map((_,i)=>CZW.addDays(today,i-13));

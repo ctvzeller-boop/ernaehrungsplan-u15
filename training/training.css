@@ -31,8 +31,8 @@
 [hidden]{display:none!important}
 /* Gemeinsame Navigation über alle drei Apps */
 .appnav{position:sticky;top:0;z-index:45;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(6px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 6px max(16px,env(safe-area-inset-left,0px))}
-.appnav div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:3px;max-width:480px;margin:0 auto}
-.appnav a{text-align:center;padding:7px 4px;border-radius:9px;font-weight:600;font-size:.92rem;line-height:1.2;text-decoration:none;color:var(--ink)}
+.appnav div{display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:3px;max-width:480px;margin:0 auto}
+.appnav a{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;padding:7px 4px;border-radius:9px;font-weight:600;font-size:.92rem;line-height:1.2;text-decoration:none;color:var(--ink)}
 .appnav a[aria-current="page"]{background:var(--ink);color:var(--surface)}
 .lib{top:calc(62px + env(safe-area-inset-top,0px))!important;max-height:calc(100vh - 74px)!important}
 *{box-sizing:border-box}
@@ -551,3 +551,4 @@ textarea#planText{min-height:140px;font-size:.85rem;background:var(--bg)}
 .iimg .thumb.none{width:52px;height:40px}
 .iimg:not(:has(.thumb)){display:none}
 @media (max-width:600px){.dose .d-w{width:7.2em}.dose .d-kg{width:6.4em}.dose .d-p{width:5.4em}.ecard .imove .iconbtn{width:32px;height:32px}}
+@media (max-width:430px){.appnav div{gap:2px}.appnav a{font-size:.8rem;padding-left:1px;padding-right:1px}}

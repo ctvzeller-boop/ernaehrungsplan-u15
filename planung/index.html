@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<script>try{var t=localStorage.getItem("cz-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<script src="../i18n.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CZ Planung</title>
+<meta name="theme-color" content="#14232C">
+<link rel="icon" type="image/png" sizes="32x32" href="../icons/favicon-32.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="planung.css">
+<link rel="stylesheet" href="../shared/wellness.css">
+</head>
+<body>
+<nav class="appnav" aria-label="Apps"><div><a href="../start/">Start</a><a href="../">Plan</a><a href="../training/">Workout</a><a href="../stats/">Stats</a><a href="../planung/" aria-current="page">Planung</a></div></nav>
+<div class="wrap">
+  <h1 class="apph">Planung</h1>
+  <main id="main"><p class="hint">Wird geladen …</p></main>
+</div>
+<div id="printArea" aria-hidden="true"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js" defer></script>
+<script src="../training/exercises.js"></script>
+<script src="../shared/wellness.js"></script>
+<script src="planung.js"></script>
+</body>
+</html>

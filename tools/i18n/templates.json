@@ -810,5 +810,181 @@
  [
   "Befinden: {0}",
   "Wellbeing: {0}"
+ ],
+ [
+  "KW {0}",
+  "Wk {0}"
+ ],
+ [
+  "Ablauf {0} Min.",
+  "Plan {0} min"
+ ],
+ [
+  "{0} von {1} Min.",
+  "{0} of {1} min"
+ ],
+ [
+  "{0} Min.",
+  "{0} min"
+ ],
+ [
+  "{0} kritisch",
+  "{0} critical"
+ ],
+ [
+  "{0} Achtung",
+  "{0} attention"
+ ],
+ [
+  "{0} beobachten",
+  "{0} watch"
+ ],
+ [
+  "{0} gut",
+  "{0} good"
+ ],
+ [
+  "{0} ohne Daten",
+  "{0} no data"
+ ],
+ [
+  "Nicht dabei ({0})",
+  "Not taking part ({0})"
+ ],
+ [
+  "{0} dabei",
+  "{0} taking part"
+ ],
+ [
+  "letzter Check vor {0} Tagen",
+  "last check {0} days ago"
+ ],
+ [
+  "Ø {0}",
+  "Avg {0}"
+ ],
+ [
+  "Ø Belastung diese Woche {0} vom Schnitt",
+  "Avg load this week {0} of average"
+ ],
+ [
+  "{0} Sp.",
+  "{0} pl."
+ ],
+ [
+  "RPE Ø {0}",
+  "RPE avg {0}"
+ ],
+ [
+  "Intensität {0}–{1}",
+  "Intensity {0}–{1}"
+ ],
+ [
+  "ca. {0} Min.",
+  "approx. {0} min"
+ ],
+ [
+  "{0} von {1} Spielern mit Ampel orange oder rot",
+  "{0} of {1} players with orange or red light"
+ ],
+ [
+  "Energie tief (Ø {0}/5)",
+  "Low energy (avg {0}/5)"
+ ],
+ [
+  "viel Muskelkater (Ø {0}/5)",
+  "lots of soreness (avg {0}/5)"
+ ],
+ [
+  "wenig Schlaf (Ø {0})",
+  "little sleep (avg {0})"
+ ],
+ [
+  "{0} von {1} hatten gestern ein strenges Training (RPE 7+)",
+  "{0} of {1} had a hard training yesterday (RPE 7+)"
+ ],
+ [
+  "Belastung diese Woche schon {0} % vom Schnitt",
+  "Load this week already {0} % of average"
+ ],
+ [
+  "Gruppe frisch und Belastung erst {0} % vom Schnitt",
+  "Group fresh and load only {0} % of average"
+ ],
+ [
+  "Spiel in {0} Tagen (MD−{1}): Hauptbelastung der Woche möglich (Kraft, intensive Spielformen)",
+  "Game in {0} days (MD−{1}): main load of the week possible (strength, intense game forms)"
+ ],
+ [
+  "Mit Intensität {0} kämen über 150 % ihres Schnitts: {1}",
+  "With intensity {0} these players would exceed 150 % of their average: {1}"
+ ],
+ [
+  "Teilnehmer ({0})",
+  "Participants ({0})"
+ ],
+ [
+  "Total {0} Min.",
+  "Total {0} min"
+ ],
+ [
+  "geplante Intensität {0}/10",
+  "planned intensity {0}/10"
+ ],
+ [
+  "passt für {0} Spieler",
+  "fits {0} players"
+ ],
+ [
+  "{0}–{1} Spieler",
+  "{0}–{1} players"
+ ],
+ [
+  "{0} Spieler im Team",
+  "{0} players in the team"
+ ],
+ [
+  "{0} Trainings pro Woche",
+  "{0} trainings per week"
+ ],
+ [
+  "Coaches: {0}",
+  "Coaches: {0}"
+ ],
+ [
+  "{0} aus dem Team entfernen?",
+  "Remove {0} from the team?"
+ ],
+ [
+  "{0} als Coach entfernen?",
+  "Remove {0} as coach?"
+ ],
+ [
+  "Team «{0}» mit allen Trainings und Plänen löschen?",
+  "Delete team «{0}» with all trainings and plans?"
+ ],
+ [
+  "{0} Goalie",
+  "{0} goalie"
+ ],
+ [
+  "Farbe {0}",
+  "Colour {0}"
+ ],
+ [
+  "{0} – nur nach Absprache, eher Pause oder Ersatzprogramm",
+  "{0} – only after talking, rather rest or alternative programme"
+ ],
+ [
+  "{0} – angepasst trainieren",
+  "{0} – train with adjustments"
+ ],
+ [
+  "{0} – Umfang reduzieren",
+  "{0} – reduce volume"
+ ],
+ [
+  "{0} Spieler:",
+  "{0} players:"
  ]
 ]

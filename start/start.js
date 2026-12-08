@@ -9,6 +9,7 @@ const readJSON=k=>{try{return JSON.parse(localStorage.getItem(k)||"null")}catch(
 const toM=t=>{const m=/^(\d{1,2}):(\d{2})$/.exec(t||"");return m?(+m[1])*60+(+m[2]):null};
 const fmt=m=>{m=((Math.round(m)%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")};
 const fdate=d=>{if(!d)return "";const x=new Date(d);return isNaN(x)?"":x.toLocaleDateString("de-CH",{day:"numeric",month:"numeric"})+", "+x.toLocaleTimeString("de-CH",{hour:"2-digit",minute:"2-digit"})};
+function showCoachNav(){let on=false;try{on=localStorage.getItem("cz-coach")==="1"}catch(e){}document.querySelectorAll(".appnav [data-coach]").forEach(a=>a.hidden=!on)}
 function toast(msg){const t=$("toast");t.textContent=msg;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,3200)}
 function sbMsg(e){const m=String(e&&e.message||e||"");if(/Invalid login/i.test(m))return "E-Mail oder Passwort stimmt nicht.";if(/already registered|already exists/i.test(m))return "Für diese E-Mail gibt es schon ein Konto – bitte «Anmelden».";
   if(/Password should be/i.test(m))return "Das Passwort ist zu kurz (mind. 6 Zeichen).";if(/valid email|invalid.*email/i.test(m))return "Bitte eine gültige E-Mail-Adresse eingeben.";if(/fetch|network/i.test(m))return "Keine Verbindung – bitte Internet prüfen.";return m}
@@ -73,6 +74,7 @@ function dots(id){const i=info[id]||{},nb=i.plan&&i.plan.data&&i.plan.data.tpl?O
   return `<span class="dots">${wDot(id)}<span class="dot c-plan${i.nut?" on":""}" title="Plan">${ICON.plan}${i.nut?" ✓":""}</span><span class="dot c-tr${i.tr&&i.tr.length?" on":""}" title="Trainings">${ICON.tr} ${i.tr?i.tr.length:0}</span></span>`}
 function viewCoach(){const plans=nutPlans(),S=trSessions();
   let h=`<div class="who"><div><h1>Spieler</h1><p class="hint" style="margin:0">Coach: <b>${esc(uname())}</b></p></div><button type="button" class="btn sm" id="acOut">Abmelden</button></div>
+  <a class="plancard" href="../planung/"><span class="ic" aria-hidden="true">📋</span><span><b>Planung</b><span>Teams, Trainings, Teilnehmer, Bereitschaft und Ablauf – auch fürs iPad und zum Drucken</span></span><span aria-hidden="true">→</span></a>
   <p class="lead">Wähle einen Spieler und schick ihm seinen Plan (Woche mit Schule, Trainings, Schlaf und Essen) und Trainings. Er sieht alles sofort, wenn er mit seinem Konto angemeldet ist.</p>`;
   if(noNut||oldList)h+=sqlCard();else if(needG)h+=sqlCardG();else if(needW)h+=sqlCardW();
   if(!players.length)h+=`<div class="card"><h2>Noch keine Spieler</h2><p>Schick deinen Spielern diesen Link. Sie erstellen dort ihr Konto und erscheinen dann hier:</p><p><b>${esc(location.origin+location.pathname)}</b></p><div class="acts"><button type="button" class="btn" id="copyStart">Link kopieren</button></div></div>`;
@@ -278,6 +280,8 @@ async function sendAll(){const btn=$("sendAll"),errEl=$("sendErr");btn.disabled=
 async function route(){if(!user){viewLogin();return}
   try{const r=await sb.rpc("is_coach");isCoach=!r.error&&r.data===true}catch(e){isCoach=false}
   if(window.CZW)CZW.attach(sb,user);
+  /* Coach-Kennzeichen für die Navigation (zeigt «Planung» in allen Apps) */
+  try{if(isCoach)localStorage.setItem("cz-coach","1");else localStorage.removeItem("cz-coach")}catch(e){}showCoachNav();
   if(isCoach){$("app").innerHTML=`<p class="loading">Spieler werden geladen …</p>`;try{await loadCoach()}catch(e){}viewCoach()}else viewPlayer()}
 document.addEventListener("submit",async e=>{if(e.target.id!=="acForm")return;e.preventDefault();
   const {data,error}=await sb.auth.signInWithPassword({email:$("acMail").value.trim(),password:$("acPw").value});if(error){$("acErr").textContent=sbMsg(error);return}user=data.user;cacheUser(user);route()});
@@ -287,7 +291,7 @@ document.addEventListener("click",async e=>{const t=e.target;
     const {data,error}=await sb.auth.signUp({email:$("acMail").value.trim(),password:$("acPw").value,options:{data:{name}}});if(error){$("acErr").textContent=sbMsg(error);return}
     if(!data.session){$("acErr").textContent="Konto erstellt – bitte die E-Mail bestätigen und dann hier anmelden.";return}
     try{await sb.from("profiles").update({name}).eq("id",data.user.id)}catch(_){}user=data.user;cacheUser(user);route();return}
-  if(t.closest("#acOut")){await sb.auth.signOut();user=null;cacheUser(null);isCoach=false;sel=null;viewLogin();return}
+  if(t.closest("#acOut")){await sb.auth.signOut();user=null;cacheUser(null);isCoach=false;try{localStorage.removeItem("cz-coach")}catch(_){}showCoachNav();sel=null;viewLogin();return}
   const pl=t.closest("[data-pl]");if(pl){sel=pl.dataset.pl===sel?null:pl.dataset.pl;viewCoach();const pn=$("panel");if(pn)pn.scrollIntoView({behavior:"smooth",block:"start"});return}
   if(t.closest("#sendAll")){sendAll();return}
   const fa=t.closest("[data-fall]");if(fa){e.preventDefault();const dd=fa.closest("details");if(dd)dd.open=true;const f=fa.dataset.fall;const cbs=[...document.querySelectorAll("[data-sid]")].filter(c=>{const x=trSessions().find(z=>z.id===c.dataset.sid);return x&&(x.folder||"")===f});const on=!cbs.every(c=>c.checked);cbs.forEach(c=>c.checked=on);fa.textContent=on?"Keine wählen":"Alle wählen";return}

@@ -22,19 +22,26 @@ Die Apps benutzen nur den **publishable** Key; was jemand lesen/schreiben darf, 
 | `shared_exercises` | vom Coach freigegebene eigene Übungen | `id` | alle lesen, Coach schreibt |
 | `exercise_suggestions` | Übungsvorschläge von Spielern | `id` | Spieler schreibt, Coach liest |
 | `wellness_state` | Morgen-Check, Beschwerden, RPE (`data` jsonb, Format in `shared/wellness.js`) | `user_id` | Spieler selbst; Coach nur lesen, wenn der Spieler teilt (Teil 11) |
+| `teams` | `name`, `kind` (rlz/verein/team/gruppe), `color`, `phase` (vorbereitung/saison/off), `created_by` | `id` | alle Coaches lesen; Coaches des Teams schreiben; Spieler des Teams lesen (Teil 12) |
+| `team_coaches` | `team_id`, `coach_id` (wer ein Team anlegt, wird per Trigger Coach) | beide | Coaches des Teams |
+| `team_players` | `team_id`, `player_id` | beide | Coaches des Teams; Spieler sieht eigene Zeilen |
+| `slots` | wiederkehrendes Training: `weekday` (0 = So), `start_time`, `end_time`, `place`, `players` uuid[] (Stammbesetzung), `active` | `id` | Coaches des Teams schreiben, Spieler lesen |
+| `team_sessions` | Einheit an einem Datum: `slot_id`?, `date`, `kind` (training/spiel), `players` uuid[], `guests` jsonb, `plan` jsonb (Blöcke `{k:'drill'|'ex'|'frei',id,t,min,cat,note}`), `notes`, `planned_rpe`, `cancelled` | `id`, eindeutig `(slot_id,date)` | wie `slots` |
+| `drills` | Unihockey-Übungen: `title`, `data` jsonb `{cat[],pmin,pmax,gk,min,desc,video,src}` | `id` | alle lesen, Coaches schreiben |
 
 ## Funktionen (RPC)
 
 `is_coach()`, `coach_players()`, `my_players()`, `is_registered_player(uuid)`, `my_groups()`, `group_feed(...)`,
-`player_shares(uuid)`, `cz_sql_version()` (aktuell **11**; die Start-Seite zeigt eine SQL-Karte, wenn die Version zu alt ist).
+`player_shares(uuid)`, `is_team_coach(uuid)`, `is_team_player(uuid)`, `user_is_coach(uuid)`, `coach_list()`, `cz_sql_version()` (aktuell **12**; die Start-Seite zeigt eine SQL-Karte, wenn die Version zu alt ist).
 
 ## SQL-Dateien
 
 - `supabase/teil-08-09-coach-sieht-alle-spieler.sql`
 - `supabase/teil-10-gruppen.sql`
 - `supabase/teil-11-wellness.sql` (die Start-Seite lädt diese Datei für die SQL-Karte)
+- `supabase/teil-12-teams-planung.sql` (die Planung zeigt diese Datei an, wenn die Version < 12 ist). Lokal geprüft mit Postgres 16 und Test-Rollen.
 
-Neue Änderungen als `supabase/teil-11-….sql` usw. ablegen, **wiederholbar schreiben** (`create … if not exists`,
+Neue Änderungen als `supabase/teil-13-….sql` usw. ablegen, **wiederholbar schreiben** (`create … if not exists`,
 `drop policy if exists` vor `create policy`) und am Ende `cz_sql_version()` auf die neue Nummer setzen.
 Dann im Code (Start-Seite) die erwartete Version anheben, damit Coaches einen Hinweis bekommen.
 

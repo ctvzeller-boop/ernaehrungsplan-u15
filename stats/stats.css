@@ -32,8 +32,8 @@
 html{-webkit-text-size-adjust:100%;scroll-padding-top:70px}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45;-webkit-tap-highlight-color:transparent}
 .appnav{position:sticky;top:0;z-index:45;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(6px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 6px max(16px,env(safe-area-inset-left,0px))}
-.appnav div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:3px;max-width:480px;margin:0 auto}
-.appnav a{text-align:center;padding:7px 4px;border-radius:9px;font-weight:600;font-size:.92rem;line-height:1.2;text-decoration:none;color:var(--ink)}
+.appnav div{display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:3px;max-width:480px;margin:0 auto}
+.appnav a{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;padding:7px 4px;border-radius:9px;font-weight:600;font-size:.92rem;line-height:1.2;text-decoration:none;color:var(--ink)}
 .appnav a[aria-current="page"]{background:var(--ink);color:var(--surface)}
 .wrap{max-width:760px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-right,0px)) 60px max(16px,env(safe-area-inset-left,0px))}
 h1{font-family:var(--display);font-size:2.2rem;line-height:1;margin:6px 0 4px;letter-spacing:.01em}
@@ -75,3 +75,5 @@ h2{font-family:var(--display);font-size:1.4rem;margin:0;letter-spacing:.01em}
 .ampel.g,.ampel.y,.ampel.o,.ampel.r{}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .ampel.g{background:#17321f;color:#bfe9cd}:root:not([data-theme=light]) .ampel.y{background:#3a3000;color:#ffe9a6}:root:not([data-theme=light]) .ampel.o{background:#3d1f0a;color:#ffd2b3}:root:not([data-theme=light]) .ampel.r{background:#401414;color:#ffc9c9}}
 :root[data-theme=dark] .ampel.g{background:#17321f;color:#bfe9cd}:root[data-theme=dark] .ampel.y{background:#3a3000;color:#ffe9a6}:root[data-theme=dark] .ampel.o{background:#3d1f0a;color:#ffd2b3}:root[data-theme=dark] .ampel.r{background:#401414;color:#ffc9c9}
+.list small.tags{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+@media (max-width:430px){.appnav div{gap:2px}.appnav a{font-size:.8rem;padding-left:1px;padding-right:1px}}

@@ -19,16 +19,32 @@ Schule, Teamtrainings, individuelle Trainings, Ernährung und ihre Stats. Alles 
 
 Bestehende Adressen bleiben (Homescreen-Apps, alte Links). Neues in eigene Ordner, damit zwei Leute parallel arbeiten können.
 
-## Status Phase 1 (ohne Smartwatch)
+## Schritte (gleiche Nummern wie Calvins «CZ Apps – Umsetzungsplan»)
 
-1. ✅ **Fundament** – Code in CSS/JS-Dateien, Übersetzungs-Werkzeuge, Tests, Anleitung, Datenbank-Doku.
-2. ✅ **Morgen-Check, Beschwerden, RPE, Stats** – vorerst nur auf dem Gerät des Spielers gespeichert.
-3. ✅ **Sync + Coach-Ansicht** – SQL-Teil 11 (`wellness_state`), Ampel pro Spieler und «Befinden & Belastung» in Start, Stats jedes Spielers (`stats/?p=…`).
-4. ⬜ **Übungsregister Unihockey** – Übungen mit Video/Skizze und Kategorien (Quelle: Instagram-Videos von Calvins Kollege).
-5. ⬜ **Coach-Planung** – Teamtrainings aus dem Register, erscheinen automatisch in der Woche der Spieler.
-6. ⬜ **Optimierung** – Vorschläge zur Belastungssteuerung.
+| Nr. | Schritt | Status |
+|---|---|---|
+| 1–7 | Plan, Workout, DE/EN, Fundament, Stats + Morgen-Check + Beschwerden + RPE, Mental, Coach-Ansicht (SQL 11) | ✅ |
+| 8 | Training bewerten mit Inhalt (`rpe[key].tags`, `CZW.TAGS`) | ✅ |
+| 9 | Planung: Teams, mehrere Coaches, Spieler, wiederkehrende Trainings (`planung/`, SQL 12) | ✅ |
+| 10 | Training planen: ein-/austragen, Gäste, Bereitschaft, «diese Woche schon trainiert» | ✅ |
+| 11 | Ablauf aus Übungen (Unihockey, Gym, frei), Präsentieren (iPad), A4-Druck | ✅ |
+| 12 | Unihockey-Übungsbibliothek: Import coach.floorball (Instagram-Export JSON) | wartet auf Export |
+| 13 | Teamtrainings erscheinen im Plan der Spieler | offen |
+| 14 | Mannschaften wählen, Spiele von swissunihockey.ch (API v2: `/api/clubs`, `/api/teams?mode=by_club`, `/api/games?mode=team`), Vereinstrainings selbst eintragen | offen |
+| 15 | Navigation nach Rolle (`cz-coach`, Link «Planung» nur für Coaches) | ✅ |
+| 16 | Einwilligung Eltern, Datenschutz-Einstellungen | offen |
+| 17 | Team-Übersicht Belastung (Spieler × Tag) | offen |
+| 18 | Belastungsempfehlung pro Training (Spieltag MD±, Bereitschaft, Wochenbelastung, Entlastungswoche) | erste Version ✅, weiter mit Spielen aus Schritt 14 |
+| 19 | Smartwatch (Phase 2) | später |
 
-Phase 2: Smartwatch/Recovery-Daten (Garmin, Polar, Oura, Whoop …; Apple Health nur mit eigener iPhone-App).
+### Belastungsempfehlung (Planung, `recommend()` in `planung/planung.js`)
+
+Stufen: Regeneration (RPE 2–3, 60 % Dauer) · leicht (3–4, 80 %) · normal (5–6) · streng möglich (7–8) · kurz und scharf (MD−1: 3–4, 65 %).
+Regeln: Spiel gestern → Regeneration · Spiel morgen → kurz und scharf · MD−2 höchstens normal · MD−3/−4 Hauptbelastung möglich ·
+≥ 30 % der Teilnehmer orange/rot, Ø Energie oder Muskelkater ≤ 2.5, Ø Schlaf < 7 h oder die Hälfte gestern RPE ≥ 7 → höchstens leicht ·
+Wochenbelastung > 130 % → leicht, > 150 % → Regeneration · Gruppe frisch und < 80 % (nicht vor Spiel) → streng möglich ·
+ausserhalb der Saison: 3 Wochen gesteigert → Entlastungswoche. Dazu Hinweise pro Spieler (rot, Beschwerde ≥ 3, > 150 %) und
+Warnung, wer mit der geplanten Intensität über 150 % käme.
 
 ## Morgen-Check (für alle Spieler, ≈ 30 s; 5 = gut, 1 = schlecht)
 
@@ -73,7 +89,7 @@ Schlag auf den Kopf? (→ immer Pause und abklären). Der Regler hat keinen Star
 
 Diese Woche im Vergleich zum Schnitt der letzten 4 Wochen (mind. 2 Wochen mit Daten): > 150 % rot · 130–150 % orange · 80–130 % grün.
 
-## Datenmodell für Sync und Coach (SQL-Teil 11, noch nicht angelegt)
+## Ursprüngliches Datenmodell-Konzept (umgesetzt anders: `wellness_state` als JSON, Teil 11; Teams/Planung Teil 12 – siehe docs/supabase.md)
 
 | Tabelle | Wichtige Spalten |
 |---|---|

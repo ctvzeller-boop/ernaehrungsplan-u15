@@ -73,6 +73,11 @@ const PAIN=[
   ["Unerträgliche Schmerzen","Notfall, Tel. 144"]];
 const painZone=s=>s<=2?"g":s<=4?"y":s<=6?"o":"r";
 const RPE=["Ruhe","sehr leicht","leicht","mässig","etwas streng","streng","streng","sehr streng","sehr streng","extrem","Maximum"];
+/* Inhalt eines Trainings (Spieler tippt an, Coach sieht, was die Woche schon trainiert wurde) */
+const TAGS=[["technik","Technik"],["pass","Pass"],["abschluss","Abschluss"],["spielform","Spielform"],["taktik","Taktik"],["kondi","Kondition / Ausdauer"],["speed","Schnelligkeit"],["kraft","Kraft"],["plyo","Sprung / Plyo"],["goalie","Goalie"],["regen","Regeneration"],["match","Match"]];
+const TAGN=Object.fromEntries(TAGS);
+function tagsHTML(sel){sel=sel||[];return `<fieldset class="czw-q czw-tags"><legend>Was habt ihr gemacht? <span class="czw-opt">(optional)</span></legend><div class="czw-ch czw-multi">${TAGS.map(([k,n])=>`<button type="button" aria-pressed="${sel.includes(k)}" data-tag="${k}">${esc(n)}</button>`).join("")}</div></fieldset>`}
+const tagsOf=root=>[...root.querySelectorAll("[data-tag][aria-pressed=true]")].map(b=>b.dataset.tag);
 const rpeZone=s=>s<=2?"g":s<=4?"y":s<=6?"o":"r";
 const REG=[["kopf","Kopf",0],["nacken","Nacken",0],["schulter","Schulter",1],["oberarm","Oberarm",1],["ellbogen","Ellbogen",1],["unterarm","Unterarm / Handgelenk",1],["hand","Hand / Finger",1],
   ["brust","Brust / Rippen",0],["bauch","Bauch",0],["oberer_ruecken","Oberer Rücken",0],["unterer_ruecken","Unterer Rücken",0],["huefte","Hüfte / Leiste",1],["gesaess","Gesäss",1],
@@ -109,7 +114,7 @@ function sessionsFor(day){const d=typeof day==="string"?parseDk(day):day,key=dk(
     out.push({key:"p:"+key+":"+s.s+":"+(s.n||""),d:key,n:s.n||"Training",min,src:s.g?"gym":"plan",end:+end})});
   return out}
 function unrated(day,st){st=st||load();return sessionsFor(day).filter(s=>!st.rpe[s.key])}
-function loads(st){st=st||load();return Object.entries(st.rpe).filter(([,r])=>r&&r.rpe!=null&&!r.skip).map(([k,r])=>({key:k,d:r.d,n:r.n,min:+r.min||0,rpe:+r.rpe,load:(+r.min||0)*(+r.rpe)}))}
+function loads(st){st=st||load();return Object.entries(st.rpe).filter(([,r])=>r&&r.rpe!=null&&!r.skip).map(([k,r])=>({key:k,d:r.d,n:r.n,src:r.src,min:+r.min||0,rpe:+r.rpe,load:(+r.min||0)*(+r.rpe),tags:r.tags||[]}))}
 
 /* ---------- Bausteine ---------- */
 function likHTML(k,v){const [q,L]=LIK[k];return `<fieldset class="czw-q" data-lik="${k}"><legend>${esc(q)}</legend>
@@ -151,6 +156,7 @@ function close(){if(!modal)return;modal.hidden=true;document.documentElement.cla
 function flash(m,t){let f=document.getElementById("czwFlash");if(!f){f=document.createElement("div");f.id="czwFlash";f.className="czw-flash";f.setAttribute("role","status");document.body.appendChild(f)}f.textContent=t;f.classList.add("on");clearTimeout(f._t);f._t=setTimeout(()=>f.classList.remove("on"),2600)}
 /* gemeinsames Verhalten: Skalen-Knöpfe, Auswahl, Regler, Körperfigur */
 function wire(root){
+  root.addEventListener("click",e=>{const t=e.target.closest("button[data-tag]");if(t&&root.contains(t)&&!e._czwTag){e._czwTag=1;t.setAttribute("aria-pressed",String(t.getAttribute("aria-pressed")!=="true"));root.dispatchEvent(new CustomEvent("czw-tag",{detail:{el:t}}))}});
   root.addEventListener("click",e=>{const b=e.target.closest("button[role=radio]");if(!b||!root.contains(b))return;const grp=b.parentElement;
     grp.querySelectorAll("button[role=radio]").forEach(x=>x.setAttribute("aria-checked",String(x===b)));
     const lk=b.closest("[data-lik]");if(lk){const k=lk.dataset.lik;lk.querySelector(".czw-ltxt").textContent=LIK[k][1][+b.dataset.v-1]}
@@ -183,7 +189,7 @@ function openCheck(opts){opts=opts||{};const st=load();const today=dk(new Date()
    <p class="czw-hint" data-painhint ${d0.pain==="ja"?"":"hidden"}>Nach dem Speichern meldest du die Beschwerde: Stelle antippen und Stärke wählen.</p>
    ${ses.length?`<h3 class="czw-h3">Wie streng war das Training gestern?</h3>${ses.map((s,i)=>{const r=st.rpe[s.key]||{};return `<fieldset class="czw-q czw-rpe" data-rpe="${esc(s.key)}"><legend>${esc(s.n)}</legend>
      ${rangeHTML("rpe","czwr"+i,r.skip?null:r.rpe,"Anstrengung 0–10")}<div class="czw-rpemeta"><label>Dauer<input type="number" min="5" max="400" step="5" inputmode="numeric" data-min value="${esc(r.min||s.min)}"> Min.</label>
-     <label class="czw-chk"><input type="checkbox" data-skip ${r.skip?"checked":""}> nicht mitgemacht</label></div></fieldset>`}).join("")}`:""}
+     <label class="czw-chk"><input type="checkbox" data-skip ${r.skip?"checked":""}> nicht mitgemacht</label></div>${s.src==="gym"?"":tagsHTML(r.tags)}</fieldset>`}).join("")}`:""}
    <label class="czw-note">Bemerkung <span class="czw-opt">(optional)</span><textarea data-f="note" rows="2">${esc(d0.note||"")}</textarea></label>
    <p class="czw-err" role="alert" hidden></p>
    <button type="button" class="czw-primary" data-save>Speichern</button>`;
@@ -209,7 +215,7 @@ function openCheck(opts){opts=opts||{};const st=load();const today=dk(new Date()
         note:m.querySelector('[data-f=note]').value.trim(),rated:[]});
       fus.forEach(({c,tr,s})=>{const cc=st2.comp.find(x=>x.id===c.id);if(!cc)return;cc.hist=(cc.hist||[]).filter(h=>h.d!==today);cc.hist.push({d:today,s,tr});if(tr==="weg")cc.closed=today});
       m.querySelectorAll("[data-rpe]").forEach(f=>{const k=f.dataset.rpe,s=ses.find(x=>x.key===k);const skip=f.querySelector("[data-skip]").checked;const r=rangeVal(f,f.querySelector(".czw-range").id);
-        if(!skip&&r==null)return;st2.rpe[k]={d:s.d,n:s.n,src:s.src,min:+f.querySelector("[data-min]").value||s.min,rpe:skip?null:r,skip:skip||undefined,t:Date.now()};st2.days[today].rated.push(k)});
+        if(!skip&&r==null)return;st2.rpe[k]={d:s.d,n:s.n,src:s.src,min:+f.querySelector("[data-min]").value||s.min,rpe:skip?null:r,skip:skip||undefined,tags:skip?undefined:(tagsOf(f).length?tagsOf(f):undefined),t:Date.now()};st2.days[today].rated.push(k)});
       save(st2);close();flash(null,"Morgen-Check gespeichert ✓");opts.onDone&&opts.onDone();
       if(v.pain==="ja")setTimeout(()=>openComplaint(null,opts.onDone),150)})})}
 
@@ -264,10 +270,10 @@ function histHTML(c){const h=c.hist||[];if(!h.length)return "";const W=300,H=70,
 /* ---------- Trainingsbewertung einzeln (z. B. nach dem Workout oder heute im Plan) ---------- */
 function rpeBlockHTML(s){const st=load();const r=st.rpe[s.key]||{};const id="czwrb"+Math.random().toString(36).slice(2,7);
   return `<div class="czw-rpeblock" data-rpekey="${esc(s.key)}" data-n="${esc(s.n)}" data-d="${esc(s.d)}" data-src="${esc(s.src||"")}"><h3 class="czw-h3">Wie streng war das Training?</h3>
-   ${rangeHTML("rpe",id,r.rpe,"Anstrengung 0–10")}<div class="czw-rpemeta"><label>Dauer<input type="number" min="5" max="400" step="5" inputmode="numeric" data-min value="${esc(r.min||s.min)}"> Min.</label><span class="czw-saved" aria-live="polite">${r.rpe!=null?"gespeichert ✓":""}</span></div></div>`}
+   ${rangeHTML("rpe",id,r.rpe,"Anstrengung 0–10")}<div class="czw-rpemeta"><label>Dauer<input type="number" min="5" max="400" step="5" inputmode="numeric" data-min value="${esc(r.min||s.min)}"> Min.</label><span class="czw-saved" aria-live="polite">${r.rpe!=null?"gespeichert ✓":""}</span></div>${s.src==="gym"?"":tagsHTML(r.tags)}</div>`}
 function bindRpeBlock(root){root.querySelectorAll(".czw-rpeblock").forEach(b=>{if(b._w)return;b._w=1;wire(b);
-  const sv=()=>{const r=rangeVal(b,b.querySelector(".czw-range").id);if(r==null)return;const st=load();st.rpe[b.dataset.rpekey]={d:b.dataset.d,n:b.dataset.n,src:b.dataset.src,min:+b.querySelector("[data-min]").value||60,rpe:r,t:Date.now()};save(st);b.querySelector(".czw-saved").textContent="gespeichert ✓"};
-  b.addEventListener("change",sv);b.addEventListener("czw-range",()=>{clearTimeout(b._t);b._t=setTimeout(sv,400)})})}
+  const sv=()=>{const r=rangeVal(b,b.querySelector(".czw-range").id);if(r==null)return;const st=load();const tg=tagsOf(b);st.rpe[b.dataset.rpekey]={d:b.dataset.d,n:b.dataset.n,src:b.dataset.src,min:+b.querySelector("[data-min]").value||60,rpe:r,tags:tg.length?tg:undefined,t:Date.now()};save(st);b.querySelector(".czw-saved").textContent="gespeichert ✓"};
+  b.addEventListener("change",sv);b.addEventListener("czw-tag",sv);b.addEventListener("czw-range",()=>{clearTimeout(b._t);b._t=setTimeout(sv,400)})})}
 function openRpe(s,onDone){open(`<h2 id="czwTitle">${esc(s.n)}</h2>${rpeBlockHTML(s)}<button type="button" class="czw-primary" data-czw-close>Fertig</button>`,m=>{bindRpeBlock(m);m.querySelector("[data-czw-close].czw-primary").addEventListener("click",()=>onDone&&onDone())})}
 
 /* ---------- Karte für «Heute» ---------- */
@@ -306,6 +312,6 @@ function status(st){st={days:(st&&st.days)||{},rpe:(st&&st.rpe)||{},comp:(st&&st
   if(ago==null&&!open.length)return {z:"n",why:["Noch kein Morgen-Check"],last:null,ago,lr};
   if(ago!=null&&ago>=3)why.y.push(ago+" Tage kein Check");
   const z=why.r.length?"r":why.o.length?"o":why.y.length?"y":"g";return {z,why:[...why.r,...why.o,...why.y],last,lastK,ago,lr,open}}
-window.CZW={KEY,load,save,attach,merge,pull,status,loadRatio,dk,parseDk,addDays,fmtDur,LIK,LIKSHORT,MENT,AGREE,mentalDue,PAIN,RPE,REG,REGN,painZone,rpeZone,compLabel,lastScore,openComps,daysSince,advice,
+window.CZW={KEY,load,save,attach,merge,pull,status,loadRatio,dk,parseDk,addDays,fmtDur,LIK,LIKSHORT,MENT,AGREE,mentalDue,PAIN,RPE,TAGS,TAGN,REG,REGN,painZone,rpeZone,compLabel,lastScore,openComps,daysSince,advice,
   sessionsFor,unrated,loads,gymMin,openCheck,openComplaint,openRpe,rpeBlockHTML,bindRpeBlock,cardHTML,bindCard,histHTML,setStatsHref:h=>{opts0.statsHref=h}};
 })();

@@ -1,4 +1,4 @@
-/* Smoke-Test für Start, Plan und Workout (Deutsch + Englisch).
+/* Smoke-Test für Start, Plan, Workout, Stats und Planung (Deutsch + Englisch).
    Lädt die Seiten aus diesem Repo unter https://cz.test/ (kein Server nötig), ersetzt Supabase durch tests/mock-supabase.js
    und klickt die wichtigsten Abläufe durch. Fehler in der Seite (pageerror) lassen den Test scheitern.
    Aufruf:  node tests/smoke.js                 → prüfen
@@ -85,7 +85,20 @@ for(const lang of ['de','en']){
     if(!await p.evaluate(()=>!!document.querySelector('.wdot.z-r,.wdot.z-o')))errs.push(`[start/${lang}] Befinden-Ampel beim Spieler fehlt`);
     if(!await p.evaluate(()=>/Knie/.test((document.getElementById('panel')||{}).textContent||'')||/Knee/.test((document.getElementById('panel')||{}).textContent||'')))errs.push(`[start/${lang}] Beschwerde fehlt im Spieler-Panel`);
     await go(p,O+'stats/?p=finn&n=Finn%20Kessler');await p.waitForTimeout(800);await snap(p,lang,'stats-coach');
-    if(!await p.evaluate(()=>document.querySelectorAll('#stats .card').length>=6&&!document.getElementById('gewicht')))errs.push(`[stats/${lang}] Coach-Ansicht unvollständig`)}catch(e){errs.push(`[start/${lang}] Login-Ablauf: ${e.message.split('\n')[0]}`)}
+    if(!await p.evaluate(()=>document.querySelectorAll('#stats .card').length>=6&&!document.getElementById('gewicht')))errs.push(`[stats/${lang}] Coach-Ansicht unvollständig`);
+    /* Planung (Coach): Team, Spieler, wiederkehrendes Training, Einheit planen, Präsentieren */
+    await go(p,O+'planung/');await p.waitForTimeout(800);await snap(p,lang,'planung-leer');
+    await p.evaluate(()=>location.hash='#teams');await p.waitForTimeout(300);await p.click('#newTeam');await p.fill('#dlg [data-f=name]','RLZ Davos');await p.click('#dlg [data-ok]');await p.waitForTimeout(500);
+    await p.fill('#pSearch','Finn');await p.waitForTimeout(200);await p.click('#pHits [data-addp]');await p.waitForTimeout(400);
+    await p.click('#newSlot');await p.selectOption('#dlg [data-f=wd]',String(new Date().getDay()));await p.click('#dlg [data-ok]');await p.waitForTimeout(400);await snap(p,lang,'planung-team');
+    await p.evaluate(()=>location.hash='#woche');await p.waitForTimeout(400);await snap(p,lang,'planung-woche');
+    if(!await tryClick(p,'.day.today .ses'))errs.push(`[planung/${lang}] Training heute fehlt in der Woche`);
+    else{await p.click('#addFree');await p.fill('[data-bt="0"]','Einlaufen');await p.click('#addEx');await p.click('#dlg [data-pick] >> nth=0');await p.waitForTimeout(900);await snap(p,lang,'planung-training');
+      if(!await p.evaluate(()=>!!document.querySelector('.pr .zd.z-o,.pr .zd.z-r')))errs.push(`[planung/${lang}] Bereitschaft des Spielers fehlt`);
+      if(!await p.evaluate(()=>!!document.querySelector('#rec .rec')))errs.push(`[planung/${lang}] Belastungsempfehlung fehlt`);
+      const n=await p.evaluate(()=>(JSON.parse(localStorage.__mockdb).t.team_sessions||[]).map(x=>x.plan.length).join());if(n!=='2')errs.push(`[planung/${lang}] Ablauf nicht gespeichert (${n})`);
+      await p.click('a[href^="#p/"]');await p.waitForTimeout(300);await snap(p,lang,'planung-praesentieren');
+      if(await p.evaluate(()=>/Knie|Knee|Schlaf|Sleep/.test(document.getElementById('main').innerText)))errs.push(`[planung/${lang}] Präsentieren zeigt Gesundheitsdaten`)}}catch(e){errs.push(`[start/${lang}] Login-Ablauf: ${e.message.split('\n')[0]}`)}
   await c.close()}
 await b.close();
 if(errs.length){console.error('FEHLER:\n'+errs.join('\n'));process.exit(1)}console.log(`OK – ${step} Schritte ohne Fehler`)})();

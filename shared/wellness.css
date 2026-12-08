@@ -68,7 +68,7 @@
 .czw-cardq{margin:2px 0 0;font-weight:700;font-size:1.02rem}.czw-cardq span{font-weight:400;color:var(--muted);font-size:.88rem}
 .czw-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .czw-chip{font-size:.8rem;padding:3px 9px;border-radius:999px;background:var(--bg);border:1px solid var(--line)}
-.czw-chip.czw-g b{color:#2f9e5b}.czw-chip.czw-y b{color:#b38600}.czw-chip.czw-r b{color:#d93b3b}
+.czw-chip.czw-g b{color:#2f9e5b}.czw-chip.czw-y b{color:#b38600}.czw-chip.czw-o b{color:#e06a1a}.czw-chip.czw-r b{color:#d93b3b}
 .czw-link{background:none;border:0;color:var(--accent);font:inherit;font-weight:600;font-size:.9rem;cursor:pointer;padding:6px 0;min-height:36px;text-decoration:none;display:inline-flex;align-items:center}
 .czw-comps{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
 .czw-comps button{width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;color:var(--ink);font:inherit;font-size:.9rem;cursor:pointer;min-height:42px}
@@ -79,3 +79,6 @@
 .czw-rpeblock{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .czw-adv.czw-y{background:#3a3000;color:#ffe9a6}:root:not([data-theme=light]) .czw-adv.czw-o{background:#3d1f0a;color:#ffd2b3}:root:not([data-theme=light]) .czw-adv.czw-r{background:#401414;color:#ffc9c9}}
 :root[data-theme=dark] .czw-adv.czw-y{background:#3a3000;color:#ffe9a6}:root[data-theme=dark] .czw-adv.czw-o{background:#3d1f0a;color:#ffd2b3}:root[data-theme=dark] .czw-adv.czw-r{background:#401414;color:#ffc9c9}
+/* Inhalt des Trainings */
+.czw-tags{margin-top:10px}
+.czw-tags .czw-ch button{font-size:13px;padding:6px 10px}
