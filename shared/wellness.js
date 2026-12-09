@@ -102,7 +102,9 @@ const SU_PROXY="https://momvxwtwrciwrkepkeig.supabase.co/functions/v1/swissuniho
 async function suFetch(url,headers){const c=new AbortController();const to=setTimeout(()=>c.abort(),12000);try{const r=await fetch(url,{signal:c.signal,headers});if(!r.ok){const e=new Error("HTTP "+r.status);e.status=r.status;throw e}return await r.json()}finally{clearTimeout(to)}}
 async function suGet(path){let mode=null;try{mode=sessionStorage.getItem("cz-su-mode")}catch(e){}
   if(mode!=="proxy"){try{const j=await suFetch(SU+path,{Accept:"application/json"});try{sessionStorage.setItem("cz-su-mode","direct")}catch(e){}return j}catch(e){if(e.status)throw e}}
-  try{const j=await suFetch(SU_PROXY+encodeURIComponent(path),{apikey:"sb_publishable_m4X4Gblz8gWM0XAngsjiiQ_K1WbhBVl"});try{sessionStorage.setItem("cz-su-mode","proxy")}catch(e){}return j}
+  /* Angemeldet: Login-Token mitschicken (falls die JWT-Prüfung der Funktion noch eingeschaltet ist) */
+  const H={apikey:"sb_publishable_m4X4Gblz8gWM0XAngsjiiQ_K1WbhBVl"};try{const a=JSON.parse(localStorage.getItem("cz-training-auth")||"null");const tok=a&&(a.access_token||(a.currentSession&&a.currentSession.access_token));if(tok)H.Authorization="Bearer "+tok}catch(e){}
+  try{const j=await suFetch(SU_PROXY+encodeURIComponent(path),H);try{sessionStorage.setItem("cz-su-mode","proxy")}catch(e){}return j}
   catch(e){if(e.status===404)throw new Error("Zwischenschritt in Supabase fehlt");if(e.status===401)throw new Error("Zwischenschritt: JWT-Prüfung ausschalten");throw e}}
 /* Dropdown-Antworten (Vereine, Teams): alle Einträge mit set_in_context, auch verschachtelt */
 function suEntries(j,key){const out=[];const walk=L=>(L||[]).forEach(e=>{const c=e.set_in_context||{};if(c[key]!=null)out.push({id:c[key],name:String(e.text||"").trim()});if(e.entries)walk(e.entries)});walk(j&&(j.entries||(j.data&&j.data.entries)));return out}
