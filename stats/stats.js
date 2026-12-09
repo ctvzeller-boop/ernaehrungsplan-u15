@@ -30,17 +30,18 @@ function barsSVG(vals,labels,cur,unit){const W=480,H=170,PL=34,PB=24,PT=12,n=val
 /* ---------- Belastung ---------- */
 function loadCard(st){const L=CZW.loads(st);const now=new Date(),w0=wstart(now);const weeks=[...Array(8)].map((_,i)=>CZW.addDays(w0,-7*(7-i)));
   const sum=weeks.map(w=>L.filter(x=>{const d=CZW.parseDk(x.d);return d>=w&&d<CZW.addDays(w,7)}).reduce((a,x)=>a+x.load,0));
-  const cur=sum[7],prev=sum.slice(3,7),withData=prev.filter(v=>v>0).length,avg=prev.reduce((a,b)=>a+b,0)/4;
+  /* Ampel: letzte 7 Tage vs. Wochenschnitt der 4 Wochen davor (gleich wie Coach-Ansicht, CZW.loadRatio) */
+  const LR=CZW.loadRatio(st),cur=LR.cur,avg=LR.avg,withData=LR.q!=null?2:0;
   let amp=["n",VIEW.coach?"Noch zu wenig Daten für einen Vergleich (mind. 2 Wochen mit bewerteten Trainings).":"Noch zu wenig Daten für einen Vergleich. Bewerte nach jedem Training, wie streng es war (0–10)."];
-  if(withData>=2&&avg>0){const q=cur/avg;
-    amp=q>1.5?["r",`Diese Woche schon ${Math.round(q*100)} % vom Schnitt der letzten 4 Wochen – starker Anstieg. Achtung, das Verletzungsrisiko steigt. Mit dem Coach anschauen.`]
-      :q>1.3?["o",`Diese Woche ${Math.round(q*100)} % vom Schnitt der letzten 4 Wochen – deutlich mehr als sonst.`]
-      :q>=.8?["g",`Diese Woche ${Math.round(q*100)} % vom Schnitt der letzten 4 Wochen – im normalen Bereich.`]
-      :["n",`Diese Woche bisher ${Math.round(q*100)} % vom Schnitt der letzten 4 Wochen.`]}
+  if(LR.q!=null){const q=LR.q;
+    amp=q>1.5?["r",`Letzte 7 Tage: ${Math.round(q*100)} % vom Schnitt der 4 Wochen davor – starker Anstieg. Achtung, das Verletzungsrisiko steigt. Mit dem Coach anschauen.`]
+      :q>1.3?["o",`Letzte 7 Tage: ${Math.round(q*100)} % vom Schnitt der 4 Wochen davor – deutlich mehr als sonst.`]
+      :q>=.8?["g",`Letzte 7 Tage: ${Math.round(q*100)} % vom Schnitt der 4 Wochen davor – im normalen Bereich.`]
+      :["n",`Letzte 7 Tage: ${Math.round(q*100)} % vom Schnitt der 4 Wochen davor – weniger als sonst.`]}
   const thisW=L.filter(x=>CZW.parseDk(x.d)>=w0).sort((a,b)=>a.d<b.d?1:-1);
   const todo=VIEW.coach?[]:[...Array(7)].flatMap((_,i)=>CZW.unrated(CZW.addDays(now,-i),st)).filter(s=>s.end<=Date.now());
   return `<section class="card" id="belastung"><header><h2>Belastung</h2><span class="hint">Belastung = Anstrengung (0–10) × Minuten</span></header>
-    <div class="kpis"><div class="kpi"><b>${Math.round(cur)}</b><span>diese Woche</span></div><div class="kpi"><b>${withData?Math.round(avg):"–"}</b><span>Schnitt 4 Wochen</span></div><div class="kpi"><b>${thisW.length}</b><span>bewertete Trainings</span></div></div>
+    <div class="kpis"><div class="kpi"><b>${Math.round(cur)}</b><span>letzte 7 Tage</span></div><div class="kpi"><b>${withData?Math.round(avg):"–"}</b><span>Schnitt 4 Wochen</span></div><div class="kpi"><b>${thisW.length}</b><span>bewertete Trainings</span></div></div>
     <div class="ampel ${amp[0]}">${esc(amp[1])}</div>
     ${barsSVG(sum,weeks.map(w=>fmtD(w)),7,"")}
     ${todo.length?`<div><p class="hint">Noch nicht bewertet:</p><div class="btnrow">${todo.map(s=>`<button type="button" class="btn" data-rate="${esc(s.key)}" data-d="${esc(s.d)}">${esc(DAYN[CZW.parseDk(s.d).getDay()])}: ${esc(s.n)}</button>`).join("")}</div></div>`:""}

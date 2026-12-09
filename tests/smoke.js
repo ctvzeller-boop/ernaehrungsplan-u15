@@ -105,9 +105,14 @@ for(const lang of ['de','en']){
     if(!await p.evaluate(()=>document.querySelectorAll('#stats .card').length>=6&&!document.getElementById('gewicht')))errs.push(`[stats/${lang}] Coach-Ansicht unvollständig`);
     /* Planung (Coach): Team, Spieler, wiederkehrendes Training, Einheit planen, Präsentieren */
     await go(p,O+'planung/');await p.waitForTimeout(800);await snap(p,lang,'planung-leer');
-    await p.evaluate(()=>location.hash='#teams');await p.waitForTimeout(300);await p.click('#newTeam');await p.fill('#dlg [data-f=name]','RLZ Davos');await p.click('#dlg [data-ok]');await p.waitForTimeout(500);
-    await p.fill('#pSearch','Finn');await p.waitForTimeout(200);await p.click('#pHits [data-addp]');await p.waitForTimeout(400);
-    await p.click('#newSlot');await p.selectOption('#dlg [data-f=wd]',String(new Date().getDay()));await p.click('#dlg [data-ok]');await p.waitForTimeout(400);await snap(p,lang,'planung-team');
+    await p.evaluate(()=>location.hash='#teams');await p.waitForTimeout(300);await p.click('[data-act=new-team]');await p.fill('#dlg [data-f=name]','RLZ Davos');await p.click('#dlg [data-ok]');await p.waitForTimeout(500);
+    await p.fill('details.team [data-psearch]','Finn');await p.waitForTimeout(200);await p.click('details.team [data-act=addp]');await p.waitForTimeout(400);
+    await p.click('details.team [data-act=new-slot]');await p.selectOption('#dlg [data-f=wd]',String(new Date().getDay()));await p.click('#dlg [data-ok]');await p.waitForTimeout(400);await snap(p,lang,'planung-team');
+    /* Trainings: Spieler per Häkchen; Spieler-Übersicht */
+    await p.evaluate(()=>location.hash='#trainings');await p.waitForTimeout(300);await snap(p,lang,'planung-trainings');
+    if(!await p.evaluate(()=>document.querySelectorAll('.mx input[type=checkbox]:checked').length>=1))errs.push(`[planung/${lang}] Trainings-Übersicht ohne Spieler`);
+    await p.evaluate(()=>location.hash='#spieler');await p.waitForTimeout(300);await snap(p,lang,'planung-spieler');
+    if(!await p.evaluate(()=>/Finn/.test(document.querySelector('.pt').innerText)))errs.push(`[planung/${lang}] Spieler-Übersicht fehlt`);
     await p.evaluate(()=>location.hash='#woche');await p.waitForTimeout(400);await snap(p,lang,'planung-woche');
     if(!await tryClick(p,'.day.today .ses'))errs.push(`[planung/${lang}] Training heute fehlt in der Woche`);
     else{await p.click('#addFree');await p.fill('[data-bt="0"]','Einlaufen');await p.click('#addEx');await p.click('#dlg [data-pick] >> nth=0');await p.waitForTimeout(900);await snap(p,lang,'planung-training');
@@ -116,6 +121,10 @@ for(const lang of ['de','en']){
       const n=await p.evaluate(()=>(JSON.parse(localStorage.__mockdb).t.team_sessions||[]).map(x=>x.plan.length).join());if(n!=='2')errs.push(`[planung/${lang}] Ablauf nicht gespeichert (${n})`);
       await p.click('a[href^="#p/"]');await p.waitForTimeout(300);await snap(p,lang,'planung-praesentieren');
       if(await p.evaluate(()=>/Knie|Knee|Schlaf|Sleep/.test(document.getElementById('main').innerText)))errs.push(`[planung/${lang}] Präsentieren zeigt Gesundheitsdaten`)};
+    /* Simulation: erfundene Daten, Empfehlungen für alle Szenarien */
+    for(const sc of ['normal','spiel','muede','spike']){await go(p,O+'planung/?demo='+sc+'#woche');await p.waitForTimeout(700);
+      if(!await p.evaluate(()=>!!document.querySelector('.demo-ban')&&document.querySelectorAll('.ses').length>=5))errs.push(`[planung/${lang}] Simulation ${sc} leer`)}
+    await snap(p,lang,'planung-simulation');
     /* Spieler sieht das Teamtraining im Plan unter «Heute» */
     await p.evaluate(()=>{localStorage.setItem('cz-training-auth',JSON.stringify({user:{id:'finn',email:'f@x.ch'}}));localStorage.removeItem('cz-coach')});
     await go(p,O);await p.waitForTimeout(1500);await snap(p,lang,'plan-team');

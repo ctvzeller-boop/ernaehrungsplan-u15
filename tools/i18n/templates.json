@@ -1026,5 +1026,53 @@
  [
   "Einwilligung erteilt am {0} (mit Einverständnis von {1}).",
   "Consent given on {0} (with the agreement of {1})."
+ ],
+ [
+  "{0} Spieler · {1} Trainings/Woche",
+  "{0} players · {1} trainings/week"
+ ],
+ [
+  "{0} → {1}",
+  "{0} → {1}"
+ ],
+ [
+  "{0} aus «{1}» entfernen?",
+  "Remove {0} from «{1}»?"
+ ],
+ [
+  "Pausiert: {0}",
+  "Paused: {0}"
+ ],
+ [
+  "E {0} · MK {1} · {2}",
+  "E {0} · S {1} · {2}"
+ ],
+ [
+  "vor {0} Tagen",
+  "{0} days ago"
+ ],
+ [
+  "Ø Belastung 7 Tage {0} vom Schnitt",
+  "Avg load 7 days {0} of average"
+ ],
+ [
+  "Belastung der letzten 7 Tage: {0} % vom Schnitt",
+  "Load of the last 7 days: {0} % of average"
+ ],
+ [
+  "Letzte 7 Tage: {0} % vom Schnitt der 4 Wochen davor – starker Anstieg. Achtung, das Verletzungsrisiko steigt. Mit dem Coach anschauen.",
+  "Last 7 days: {0} % of the average of the 4 weeks before – sharp increase. Careful, the injury risk rises. Look at it with your coach."
+ ],
+ [
+  "Letzte 7 Tage: {0} % vom Schnitt der 4 Wochen davor – deutlich mehr als sonst.",
+  "Last 7 days: {0} % of the average of the 4 weeks before – clearly more than usual."
+ ],
+ [
+  "Letzte 7 Tage: {0} % vom Schnitt der 4 Wochen davor – im normalen Bereich.",
+  "Last 7 days: {0} % of the average of the 4 weeks before – in the normal range."
+ ],
+ [
+  "Letzte 7 Tage: {0} % vom Schnitt der 4 Wochen davor – weniger als sonst.",
+  "Last 7 days: {0} % of the average of the 4 weeks before – less than usual."
  ]
 ]

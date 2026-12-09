@@ -436,8 +436,10 @@ function bindCard(root,opts){Object.assign(opts0,opts||{});root.addEventListener
 
 /* ---------- Zusammenfassung für den Coach (Ampel) ---------- */
 function weekStart(d){const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return x}
-function loadRatio(st){const L=loads(st),w0=weekStart(new Date());const sumW=w=>L.filter(x=>{const d=parseDk(x.d);return d>=w&&d<addDays(w,7)}).reduce((a,x)=>a+x.load,0);
-  const cur=sumW(w0),prev=[1,2,3,4].map(i=>sumW(addDays(w0,-7*i))),n=prev.filter(v=>v>0).length,avg=prev.reduce((a,b)=>a+b,0)/4;
+/* Belastung: letzte 7 Tage (inkl. heute) im Vergleich zum Wochenschnitt der 4 Wochen davor (Akut:Chronisch).
+   So ist der Wert auch unter der Woche aussagekräftig (früher: Kalenderwoche bis heute → am Mittwoch immer tief). */
+function loadRatio(st){const L=loads(st),t0=addDays(parseDk(dk(new Date())),1);const sum=(a,b)=>L.filter(x=>{const d=parseDk(x.d);return d>=a&&d<b}).reduce((s,x)=>s+x.load,0);
+  const cur=sum(addDays(t0,-7),t0),prev=[1,2,3,4].map(i=>sum(addDays(t0,-7*(i+1)),addDays(t0,-7*i))),n=prev.filter(v=>v>0).length,avg=prev.reduce((a,b)=>a+b,0)/4;
   return {cur,avg,q:n>=2&&avg>0?cur/avg:null}}
 /* z: g/y/o/r/n (keine Daten), why: Gründe in Stichworten, last: letzter Morgen-Check */
 function status(st){st={days:(st&&st.days)||{},rpe:(st&&st.rpe)||{},comp:(st&&st.comp)||[]};const why={r:[],o:[],y:[]};const today=dk(new Date());
