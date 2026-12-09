@@ -50,3 +50,15 @@ Dann im Code (Start-Seite) die erwartete Version anheben, damit Coaches einen Hi
 - `data` in `app_state`/`planner_state`/`nutrition_state` ist jeweils der ganze App-Zustand als JSON. Für Auswertungen
   über viele Spieler (Belastung, Wellness) sind eigene Tabellen mit einer Zeile pro Eintrag besser – siehe `docs/ROADMAP.md`.
 - Gesundheitsdaten (Schlaf, Wellness, Gewicht) nur in Tabellen mit RLS «nur eigener Eintrag + berechtigter Coach».
+
+## Edge Function «swissunihockey» (Spiele für den Plan)
+
+Der Browser darf `api-v2.swissunihockey.ch` nicht direkt abfragen (CORS, «Failed to fetch»). Darum holt eine kleine
+Supabase-Funktion die Daten und gibt sie weiter: `supabase/functions/swissunihockey/index.ts` (nur lesen, nur `clubs`, `teams`, `games`).
+Die App (`suGet` in `shared/wellness.js`) versucht zuerst direkt, dann `…/functions/v1/swissunihockey?p=<pfad>`.
+
+Einrichten (einmal, im Dashboard):
+1. Supabase → Projekt → **Edge Functions** → **Deploy a new function** → **Via Editor**.
+2. Name: `swissunihockey` (genau so). Den Inhalt von `supabase/functions/swissunihockey/index.ts` einfügen → **Deploy function**.
+3. In der Funktion unter **Details/Settings** die JWT-Prüfung (**Enforce JWT verification**) ausschalten → speichern.
+   Die Daten sind öffentlich; die Funktion lässt nur die drei Pfade zu.

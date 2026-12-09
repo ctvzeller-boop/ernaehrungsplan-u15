@@ -30,7 +30,7 @@ Bestehende Adressen bleiben (Homescreen-Apps, alte Links). Neues in eigene Ordne
 | 11 | Ablauf aus Übungen (Unihockey, Gym, frei), Präsentieren (iPad), A4-Druck | ✅ |
 | 12 | Unihockey-Übungsbibliothek: Import coach.floorball (Instagram-Export JSON) | wartet auf Export |
 | 13 | Teamtrainings erscheinen im Plan der Spieler (`CZW.teamSync` → `cz-team-v1`, Karte «Team» unter «Heute», Bewertung mit Schlüssel `t:<id>` bzw. `t:<slot>:<datum>`) | ✅ |
-| 14 | Mannschaften wählen, Spiele von swissunihockey.ch (API v2: `/api/clubs`, `/api/teams?mode=by_club`, `/api/games?mode=team`; `CZW.openSuSetup`, `suSync`, `suParseGames`, gespeichert in `wellness_state.su`) | ✅ direkt aus dem Browser; mit echten Daten prüfen (Format/CORS). Vereinstrainings: weiterhin im Plan als Eintrag |
+| 14 | Mannschaften wählen, Spiele von swissunihockey.ch (API v2: `/api/clubs`, `/api/teams?mode=by_club`, `/api/games?mode=team`; `CZW.openSuSetup`, `suSync`, `suParseGames`, gespeichert in `wellness_state.su`) | ✅ Browser direkt blockiert (CORS) → über Edge Function `swissunihockey` (docs/supabase.md). Vereinstrainings: weiterhin im Plan als Eintrag |
 | 15 | Navigation nach Rolle (`cz-coach`, Link «Planung» nur für Coaches) | ✅ |
 | 16 | Einwilligung vor dem ersten Morgen-Check (unter 18: Name der Eltern + Bestätigung, `CZW.openConsent`, `consent` in wellness_state), ohne Einwilligung kein Sync; Stats: zurückziehen und alles löschen (`CZW.wipe`) | ✅ |
 | 17 | Team-Übersicht Belastung (Planung → «Belastung»: Spieler × Tag, Spiele markiert, Woche vs. 4-Wochen-Schnitt) | ✅ |
