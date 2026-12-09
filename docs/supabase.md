@@ -53,8 +53,10 @@ Dann im Code (Start-Seite) die erwartete Version anheben, damit Coaches einen Hi
 
 ## Edge Function «swissunihockey» (Spiele für den Plan)
 
-Der Browser darf `api-v2.swissunihockey.ch` nicht direkt abfragen (CORS, «Failed to fetch»). Darum holt eine kleine
-Supabase-Funktion die Daten und gibt sie weiter: `supabase/functions/swissunihockey/index.ts` (nur lesen, nur `clubs`, `teams`, `games`).
+Die alte API `api-v2.swissunihockey.ch` verlangt inzwischen eine Anmeldung («Authorization required»). Die App nutzt die
+freie API `wc.swissunihockey.ch` (Positivliste, nur lesen, gleiche Pfade und Antworten: `clubs`, `teams?mode=by_club`,
+`games?mode=team`, 10 Spiele pro Seite, weitere Seiten über `data.slider.prev/next.set_in_context`).
+Falls der Browser sie nicht direkt abfragen darf (CORS), holt eine kleine Supabase-Funktion die Daten und gibt sie weiter: `supabase/functions/swissunihockey/index.ts` (nur lesen, nur `clubs`, `teams`, `games`).
 Die App (`suGet` in `shared/wellness.js`) versucht zuerst direkt, dann `…/functions/v1/swissunihockey?p=<pfad>`.
 
 Einrichten (einmal, im Dashboard):

@@ -95,17 +95,18 @@ async function wipe(){try{localStorage.removeItem(KEY);localStorage.removeItem(T
    Der Spieler wählt Verein und Mannschaften; Spiele werden höchstens alle 6 h geholt und in st.su gespeichert
    (synchronisiert mit wellness_state, damit der Coach die Spieltage in der Planung kennt):
    su = {cfg:<Zeitstempel Auswahl>, t:<letzter Abruf>, err, teams:[{id,name,club,clubId}], games:[{id,d,s,place,home,away,opp,team,league}]} */
-const SU="https://api-v2.swissunihockey.ch/api/";
+/* api-v2.swissunihockey.ch verlangt seit 2026 eine Anmeldung; die freie API (Positivliste, nur lesen) liegt auf wc.swissunihockey.ch */
+const SU="https://wc.swissunihockey.ch/";
 const suSeason=()=>{const n=new Date();return n.getMonth()>=4?n.getFullYear():n.getFullYear()-1};
 /* Zuerst direkt; blockiert der Browser (CORS), über die Supabase-Funktion «swissunihockey» (supabase/functions/swissunihockey) */
 const SU_PROXY="https://momvxwtwrciwrkepkeig.supabase.co/functions/v1/swissunihockey?p=";
 async function suFetch(url,headers){const c=new AbortController();const to=setTimeout(()=>c.abort(),12000);try{const r=await fetch(url,{signal:c.signal,headers});if(!r.ok){const e=new Error("HTTP "+r.status);e.status=r.status;throw e}return await r.json()}finally{clearTimeout(to)}}
-async function suGet(path){let mode=null;try{mode=sessionStorage.getItem("cz-su-mode")}catch(e){}
-  if(mode!=="proxy"){try{const j=await suFetch(SU+path,{Accept:"application/json"});try{sessionStorage.setItem("cz-su-mode","direct")}catch(e){}return j}catch(e){if(e.status)throw e}}
+async function suGet(path){let mode=null;try{mode=sessionStorage.getItem("cz-su-mode2")}catch(e){}
+  if(mode!=="proxy"){try{const j=await suFetch(SU+path,{Accept:"application/json"});try{sessionStorage.setItem("cz-su-mode2","direct")}catch(e){}return j}catch(e){if(e.status)throw e}}
   /* Angemeldet: Login-Token mitschicken (falls die JWT-Prüfung der Funktion noch eingeschaltet ist) */
   const H={apikey:"sb_publishable_m4X4Gblz8gWM0XAngsjiiQ_K1WbhBVl"};try{const a=JSON.parse(localStorage.getItem("cz-training-auth")||"null");const tok=a&&(a.access_token||(a.currentSession&&a.currentSession.access_token));if(tok)H.Authorization="Bearer "+tok}catch(e){}
-  try{const j=await suFetch(SU_PROXY+encodeURIComponent(path),H);try{sessionStorage.setItem("cz-su-mode","proxy")}catch(e){}return j}
-  catch(e){if(e.status===404)throw new Error("Zwischenschritt in Supabase fehlt");if(e.status===401)throw new Error("Zwischenschritt: JWT-Prüfung ausschalten");throw e}}
+  try{const j=await suFetch(SU_PROXY+encodeURIComponent(path),H);try{sessionStorage.setItem("cz-su-mode2","proxy")}catch(e){}return j}
+  catch(e){if(e.status===404)throw new Error("Zwischenschritt in Supabase fehlt");throw e}}
 /* Dropdown-Antworten (Vereine, Teams): alle Einträge mit set_in_context, auch verschachtelt */
 function suEntries(j,key){const out=[];const walk=L=>(L||[]).forEach(e=>{const c=e.set_in_context||{};if(c[key]!=null)out.push({id:c[key],name:String(e.text||"").trim()});if(e.entries)walk(e.entries)});walk(j&&(j.entries||(j.data&&j.data.entries)));return out}
 const suTxt=c=>c==null?"":Array.isArray(c.text)?c.text.filter(x=>x!=null).join(" "):typeof c.text==="string"?c.text:typeof c==="string"?c:"";
@@ -115,9 +116,11 @@ function suParseGames(j,team){const data=(j&&j.data)||j||{};const H=(data.header
   const hi=re=>H.findIndex(h=>re.test(h));const iH=hi(/heim|home/),iA=hi(/gast|away|guest/),iP=hi(/ort|halle|location|venue|place/),iL=hi(/liga|league/);
   const out=[];rows.forEach(r=>{const cells=r.cells||[],T=cells.map(suTxt);let d=null,s="",di=-1;
     T.forEach((t,i)=>{const m=/(\d{1,2})\.(\d{1,2})\.(\d{2,4})/.exec(t);if(m&&!d){const y=m[3].length===2?"20"+m[3]:m[3];d=`${y}-${pad(m[2])}-${pad(m[1])}`;di=i;const tm=/\b(\d{1,2}):(\d{2})\b/.exec(t.slice(m.index+m[0].length));if(tm)s=pad(tm[1])+":"+tm[2]}});
+    if(!d&&T[0]){const l=T[0].toLowerCase();const base=/heute|today/.test(l)?new Date():/gestern|yesterday/.test(l)?addDays(new Date(),-1):/morgen|tomorrow/.test(l)?addDays(new Date(),1):null;
+      if(base){d=dk(base);di=0;const tm=/\b(\d{1,2}):(\d{2})\b/.exec(T[0]);if(tm)s=pad(tm[1])+":"+tm[2]}}
     if(!d)return;if(!s&&T[di+1]&&/^\s*\d{1,2}:\d{2}\s*$/.test(T[di+1]))s=T[di+1].trim().padStart(5,"0");
     let ip=iP>=0?iP:cells.findIndex(c=>c&&c.link&&/map/i.test(c.link.type||""));if(ip<0)ip=di+1;
-    let home=iH>=0?T[iH]:"",away=iA>=0?T[iA]:"";
+    let home=iH>=0?T[iH]:"",away=iA>=0?T[iA]:"";if((!home||!away)&&di===0&&T.length>=4&&iH<0){home=T[2];away=T[3]}
     if(!home||!away){const cand=T.map((t,i)=>({t:t.trim(),i})).filter(x=>x.i!==di&&x.i!==ip&&x.i!==iL&&x.t&&!/^\d+\s*:\s*\d+/.test(x.t)&&!/^\d{1,2}:\d{2}$/.test(x.t));
       if(cand.length>=2){home=cand[cand.length-2].t;away=cand[cand.length-1].t}}
     const words=suNorm(team.club+" "+team.name).split(" ").filter(w=>w.length>2);const score=x=>words.filter(w=>suNorm(x).includes(w)).length;
@@ -126,7 +129,10 @@ function suParseGames(j,team){const data=(j&&j.data)||j||{};const H=(data.header
     out.push({id,d,s,place:(T[ip]||"").trim(),home,away,opp,team:team.name,league:iL>=0?T[iL]:""})});return out}
 let suBusy=false;
 async function suSync(force){const st=load();const su=st.su;if(!su||!(su.teams||[]).length||suBusy)return;if(!force&&su.t&&Date.now()-su.t<6*36e5)return;suBusy=true;
-  try{const all=[];for(const tm of su.teams){const j=await suGet(`games?mode=team&team_id=${encodeURIComponent(tm.id)}&season=${suSeason()}`);all.push(...suParseGames(j,tm))}
+  try{const all=[];for(const tm of su.teams){const base=`games?mode=team&team_id=${encodeURIComponent(tm.id)}&season=${suSeason()}`;const j=await suGet(base);all.push(...suParseGames(j,tm));
+      for(const dir of ["prev","next"]){let cur=j,seen=new Set();for(let i=0;i<8;i++){const ctx=cur&&cur.data&&cur.data.slider&&cur.data.slider[dir]&&cur.data.slider[dir].set_in_context;if(!ctx)break;
+        const q=Object.entries(ctx).map(([k,v])=>encodeURIComponent(k)+"="+encodeURIComponent(v)).join("&");if(seen.has(q))break;seen.add(q);cur=await suGet(base+"&"+q);all.push(...suParseGames(cur,tm))}}}
+    const uniq=new Map();all.forEach(g=>uniq.set(g.team+"|"+g.id,g));all.length=0;all.push(...uniq.values());
     const from=dk(addDays(new Date(),-14));const st2=load();st2.su=Object.assign({},st2.su,{t:Date.now(),err:null,games:all.filter(g=>g.d>=from).sort((a,b)=>(a.d+a.s).localeCompare(b.d+b.s)).slice(0,60)});save(st2);
     document.dispatchEvent(new CustomEvent("czw-team"))}
   catch(e){const st2=load();if(st2.su){st2.su.err=String(e&&e.message||e);st2.su.t=Date.now()-5*36e5;save(st2,true)}}finally{suBusy=false}}
