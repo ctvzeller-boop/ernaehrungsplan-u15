@@ -13,7 +13,7 @@
 create table if not exists public.teams (
   id uuid primary key default gen_random_uuid(),
   name text not null,
-  kind text not null default 'team',          -- 'rlz' | 'verein' | 'team' | 'gruppe'
+  kind text not null default 'team',          -- 'rlz' | 'auswahl' | 'verein' | 'team' | 'gruppe'
   color text,
   created_by uuid references auth.users(id) on delete set null default auth.uid(),
   created_at timestamptz not null default now()

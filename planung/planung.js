@@ -7,7 +7,7 @@ const SB_URL="https://momvxwtwrciwrkepkeig.supabase.co",SB_KEY="sb_publishable_m
 const UI_KEY="cz-planung-ui";
 const DAYN=["So","Mo","Di","Mi","Do","Fr","Sa"],DAYL=["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"];
 const WDORDER=[1,2,3,4,5,6,0];
-const KINDS=[["rlz","Leistungszentrum"],["verein","Verein"],["team","Team"],["gruppe","Gruppe"]];
+const KINDS=[["rlz","Leistungszentrum"],["auswahl","Auswahl"],["verein","Verein"],["team","Team"],["gruppe","Gruppe"]];
 const KINDN=Object.fromEntries(KINDS);
 const PHASES=[["vorbereitung","Vorbereitung"],["saison","Saison (Spiele)"],["off","Off-Season / Übergang"]];
 /* Kategorien der Unihockey-Übungen (Filter wie bei den Gym-Übungen) */
