@@ -1,5 +1,5 @@
-// Supabase Edge Function «swissunihockey»: Zwischenschritt zur öffentlichen API von swissunihockey.ch.
-// Der Browser darf api-v2.swissunihockey.ch nicht direkt abfragen (CORS). Diese Funktion holt die Daten
+// Supabase Edge Function «swissunihockey»: Zwischenschritt zur freien API von swissunihockey.ch (wc.swissunihockey.ch).
+// Falls der Browser die API nicht direkt abfragen darf (CORS). Diese Funktion holt die Daten
 // und gibt sie mit CORS-Kopfzeilen zurück. Nur lesen, nur Vereine, Teams und Spiele.
 // Aufruf: GET https://<projekt>.supabase.co/functions/v1/swissunihockey?p=<pfad>
 //   z. B. p=clubs?season=2026  ·  p=teams?mode=by_club&club_id=411&season=2026  ·  p=games?mode=team&team_id=4321&season=2026
@@ -19,7 +19,7 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ error: "nicht erlaubt" }), { status: 400, headers: { ...CORS, "Content-Type": "application/json" } });
   }
   try {
-    const r = await fetch("https://api-v2.swissunihockey.ch/api/" + p, { headers: { Accept: "application/json" } });
+    const r = await fetch("https://wc.swissunihockey.ch/" + p, { headers: { Accept: "application/json" } });
     const body = await r.text();
     return new Response(body, {
       status: r.status,

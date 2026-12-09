@@ -33,12 +33,18 @@ async function ctx(b,lang,DB,vp){const c=await b.newContext({viewport:vp||{width
       if(fs.existsSync(f)&&fs.statSync(f).isFile())return r.fulfill({body:fs.readFileSync(f),contentType:TYPES[path.extname(f)]||'application/octet-stream'});
       return r.fulfill({status:404,body:''})}
     /* swissunihockey.ch-API: Beispielantworten (Format wie API v2: Dropdown für Vereine/Teams, Tabelle für Spiele) */
-    /* Direkt blockiert der Browser swissunihockey.ch (CORS) → die App nimmt die Supabase-Funktion als Zwischenschritt */
-    if(u.host==='api-v2.swissunihockey.ch')return r.abort('failed');
-    if(u.pathname.endsWith('/functions/v1/swissunihockey')){const pth=(u.searchParams.get('p')||'').split('?')[0];const tm=new Date(Date.now()+864e5),dd=`${String(tm.getDate()).padStart(2,'0')}.${String(tm.getMonth()+1).padStart(2,'0')}.${tm.getFullYear()}`;
+    /* swissunihockey.ch, freie API (wc.swissunihockey.ch): Vereine/Teams als Dropdown, Spiele als Tabelle mit 10 pro Seite («slider»).
+       Gleiche Antworten über die Supabase-Funktion (Zwischenschritt, falls der Browser direkt blockiert wird). */
+    const SUH=u.host==='wc.swissunihockey.ch',SUP=u.pathname.endsWith('/functions/v1/swissunihockey');
+    if(SUH||SUP){const q=SUP?new URL('https://x/'+(u.searchParams.get('p')||'')):u;const pth=q.pathname.split('/').pop();
+      const f=d=>`${String(d.getDate()).padStart(2,'0')}.${String(d.getMonth()+1).padStart(2,'0')}.${d.getFullYear()}`;
+      const row=(d,t,id,h,a)=>({cells:[{text:[d,t]},{text:['Sporthalle Davos'],link:{type:'map'}},{text:[h]},{text:[a]},{text:['']}],link:{type:'game',ids:[id]}});
+      const p2=q.searchParams.get('page')==='2';
       const J={clubs:{type:'dropdown',text:'Verein',entries:[{text:'UHC Davos',set_in_context:{club_id:411}},{text:'Chur Unihockey',set_in_context:{club_id:12}}]},
         teams:{type:'dropdown',text:'Team',entries:[{text:'Junioren U16 A',set_in_context:{team_id:4321}}]},
-        games:{type:'table',data:{headers:[{text:'Datum'},{text:'Ort'},{text:'Liga'},{text:'Heimteam'},{text:'Gastteam'},{text:'Resultat'}],regions:[{rows:[{cells:[{text:[dd,'14:00']},{text:['Sporthalle Davos'],link:{type:'map'}},{text:['U16 A']},{text:['UHC Davos']},{text:['Chur Unihockey']},{text:['']}],link:{type:'game',ids:[999]}}]}]}}}[pth];
+        games:{type:'table',data:{headers:[{text:'Datum'},{text:'Ort'},{text:''},{text:''},{text:''}],
+          regions:[{rows:p2?[row(f(new Date(Date.now()+864e5)),'14:00',999,'Chur Unihockey','UHC Davos U16 A')]:[row(f(new Date(Date.now()-3*864e5)),'18:00',998,'UHC Davos U16 A','Unihockey Prättigau')]}],
+          slider:p2?{prev:{set_in_context:{page:1}}}:{next:{set_in_context:{page:2}}}}}}[pth];
       return r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(J||{})})}
     if(/cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net/.test(u.host))return r.fulfill({contentType:'application/javascript',body:''});
     return r.fulfill({status:404,body:''})});
