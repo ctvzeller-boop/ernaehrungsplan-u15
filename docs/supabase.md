@@ -22,7 +22,7 @@ Die Apps benutzen nur den **publishable** Key; was jemand lesen/schreiben darf, 
 | `shared_exercises` | vom Coach freigegebene eigene Übungen | `id` | alle lesen, Coach schreibt |
 | `exercise_suggestions` | Übungsvorschläge von Spielern | `id` | Spieler schreibt, Coach liest |
 | `wellness_state` | Morgen-Check, Beschwerden, RPE (`data` jsonb, Format in `shared/wellness.js`) | `user_id` | Spieler selbst; Coach nur lesen, wenn der Spieler teilt (Teil 11) |
-| `teams` | `name`, `kind` (rlz/verein/team/gruppe), `color`, `phase` (vorbereitung/saison/off), `created_by` | `id` | alle Coaches lesen; Coaches des Teams schreiben; Spieler des Teams lesen (Teil 12) |
+| `teams` | `name`, `kind` (rlz/auswahl/verein/team/gruppe), `color`, `phase` (vorbereitung/saison/off), `created_by` | `id` | alle Coaches lesen; Coaches des Teams schreiben; Spieler des Teams lesen (Teil 12) |
 | `team_coaches` | `team_id`, `coach_id` (wer ein Team anlegt, wird per Trigger Coach) | beide | Coaches des Teams |
 | `team_players` | `team_id`, `player_id` | beide | Coaches des Teams; Spieler sieht eigene Zeilen |
 | `slots` | wiederkehrendes Training: `weekday` (0 = So), `start_time`, `end_time`, `place`, `players` uuid[] (Stammbesetzung), `active` | `id` | Coaches des Teams schreiben, Spieler lesen |
