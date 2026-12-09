@@ -33,7 +33,7 @@ Bestehende Adressen bleiben (Homescreen-Apps, alte Links). Neues in eigene Ordne
 | 14 | Mannschaften wählen, Spiele von swissunihockey.ch (freie API `wc.swissunihockey.ch`: `clubs`, `teams?mode=by_club`, `games?mode=team` mit allen Seiten; `CZW.openSuSetup`, `suSync`, `suParseGames`, gespeichert in `wellness_state.su`) | ✅ Browser direkt blockiert (CORS) → über Edge Function `swissunihockey` (docs/supabase.md). Vereinstrainings: weiterhin im Plan als Eintrag |
 | 15 | Navigation nach Rolle (`cz-coach`, Link «Planung» nur für Coaches) | ✅ |
 | 16 | Einwilligung vor dem ersten Morgen-Check (unter 18: Name der Eltern + Bestätigung, `CZW.openConsent`, `consent` in wellness_state), ohne Einwilligung kein Sync; Stats: zurückziehen und alles löschen (`CZW.wipe`) | ✅ |
-| 17 | Team-Übersicht Belastung (Planung → «Belastung»: Spieler × Tag, Spiele markiert, Woche vs. 4-Wochen-Schnitt) | ✅ |
+| 17 | Übersichten für Coaches: «Teams» (alle Teams auf- und zuklappbar, Spieler zuweisen, «Ohne Team»), «Trainings» (Spieler × wiederkehrende Trainings per Häkchen, nächste 14 Tage mit Empfehlung), «Spieler» (alle Spieler mit Ampel, Teams, Morgen-Check, Belastung, Beschwerden), «Belastung» (Spieler × Tag) | ✅ |
 | 18 | Belastungsempfehlung pro Training (Spieltag MD±, Bereitschaft, Wochenbelastung, Entlastungswoche), geplant vs. tatsächlich | erste Version ✅, weiter mit Spielen aus Schritt 14 |
 | 19 | Smartwatch (Phase 2) | später |
 
@@ -42,7 +42,7 @@ Bestehende Adressen bleiben (Homescreen-Apps, alte Links). Neues in eigene Ordne
 Stufen: Regeneration (RPE 2–3, 60 % Dauer) · leicht (3–4, 80 %) · normal (5–6) · streng möglich (7–8) · kurz und scharf (MD−1: 3–4, 65 %).
 Regeln: Spiel gestern → Regeneration · Spiel morgen → kurz und scharf · MD−2 höchstens normal · MD−3/−4 Hauptbelastung möglich ·
 ≥ 30 % der Teilnehmer orange/rot, Ø Energie oder Muskelkater ≤ 2.5, Ø Schlaf < 7 h oder die Hälfte gestern RPE ≥ 7 → höchstens leicht ·
-Wochenbelastung > 130 % → leicht, > 150 % → Regeneration · Gruppe frisch und < 80 % (nicht vor Spiel) → streng möglich ·
+Belastung (letzte 7 Tage vs. Wochenschnitt der 4 Wochen davor, `CZW.loadRatio`) > 130 % → leicht, > 150 % → Regeneration · Gruppe frisch und < 80 % (nicht vor Spiel) → streng möglich ·
 ausserhalb der Saison: 3 Wochen gesteigert → Entlastungswoche. Dazu Hinweise pro Spieler (rot, Beschwerde ≥ 3, > 150 %) und
 Warnung, wer mit der geplanten Intensität über 150 % käme.
 
@@ -102,3 +102,9 @@ Diese Woche im Vergleich zum Schnitt der letzten 4 Wochen (mind. 2 Wochen mit Da
 
 RLS: Spieler sieht/schreibt nur eigene Einträge; Coach liest nur Spieler seiner Gruppen, die teilen. Körpergewicht bleibt privat.
 Für Minderjährige vorher Einwilligung der Eltern einholen.
+
+### Simulation (`planung/?demo=normal|spiel|muede|spike`)
+
+Erfundene Teams (RLZ Davos, U16 A, Goalies), 16 Spieler, 5 Wochen Morgen-Checks und Bewertungen (`demoData()` in `planung/planung.js`,
+fester Zufallsstartwert). Nichts wird gespeichert (`demoClient()`). Szenarien: normale Woche · Spiel morgen · nach Turnier (müde) ·
+Off-Season mit 3 Wochen Steigerung. Trainings in 2+ Tagen bekommen eine Prognose (nur Spieltag und Belastung, ohne heutiges Befinden).

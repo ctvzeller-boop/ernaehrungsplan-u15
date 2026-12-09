@@ -242,3 +242,66 @@ p.over{margin:0;font-size:.88rem;font-weight:600;color:var(--warn)}
 .lt .td{outline:2px solid var(--ink);outline-offset:-2px}
 .lt td.tsum{background:transparent;font-weight:700}
 .qv{padding:2px 8px;border-radius:6px;font-weight:700}.qv.q-g{background:#e2f2e8;color:#17532f}.qv.q-o{background:#ffe9da;color:#6b2d00}.qv.q-r{background:#ffe1e1;color:#7a0d0d}.qv.q-n{background:var(--bg);color:var(--muted)}
+
+/* Teams: auf- und zuklappbar */
+.teams{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
+details.team{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--tc);border-radius:14px}
+details.team>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer}
+details.team>summary::-webkit-details-marker{display:none}
+.tsm{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.tsm b{font-family:var(--display);font-size:1.3rem;line-height:1.1}.tsm span{font-size:.84rem;color:var(--muted)}
+.chev{font-size:1.4rem;color:var(--muted);transition:transform .15s}details.team[open]>summary .chev{transform:rotate(90deg)}
+.tsw{width:12px;height:12px;border-radius:4px;background:var(--tc);flex:none;display:inline-block}
+.tbody{padding:0 16px 16px;display:flex;flex-direction:column;gap:14px;border-top:1px solid var(--line)}
+.tsec{display:flex;flex-direction:column;gap:8px;padding-top:12px}.tsec h3{margin:0}
+.pchips2{display:flex;flex-wrap:wrap;gap:6px}
+.pc{display:inline-flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px 4px 3px 10px;font-size:.9rem;font-weight:600}
+.pc button{border:0;background:transparent;color:var(--muted);cursor:pointer;width:26px;height:26px;border-radius:50%}.pc button:hover{background:var(--line)}
+.slotl{display:flex;flex-wrap:wrap;gap:8px}
+.slotb{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:8px 12px;font:inherit;font-size:.9rem;cursor:pointer}
+.slotb span{font-size:.78rem;color:var(--muted)}.slotb.add{border-style:dashed;justify-content:center;color:var(--accent);font-weight:600}
+.linkb{border:0;background:none;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-align:left}
+details.tset>summary{cursor:pointer;font-weight:600;color:var(--muted);padding:4px 0}details.tset .form{padding-top:8px}
+.lbl{font-size:.85rem;color:var(--muted);margin-right:6px}
+.freel{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.freel li{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)}.freel li:first-child{border-top:0}.freel .pn{flex:1;font-weight:600}
+.freel select{width:auto;min-width:160px;min-height:36px;padding:4px 8px}
+
+/* Trainings: Spieler × Trainings */
+.tmx h2{display:flex;align-items:center;gap:8px}
+.mxwrap{overflow-x:auto}
+.mx{border-collapse:separate;border-spacing:0;font-size:.9rem;min-width:100%}
+.mx th,.mx td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+.mx thead th{vertical-align:bottom;font-weight:600}.mx thead .linkb{display:flex;flex-direction:column;align-items:center}.mx thead .linkb span{font-size:.75rem;color:var(--muted);font-weight:500}
+.mx .mxp{text-align:left;position:sticky;left:0;background:var(--surface);z-index:1;min-width:150px}
+.mx .ln{display:flex;align-items:center;gap:6px}.mx .ln .hint{font-size:.72rem}
+.mx td input{width:24px;height:24px}
+.mx tfoot td,.mx tfoot th{font-weight:700;border-bottom:0}
+.mxall th{padding-top:0}.mini{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;width:28px;height:24px;margin:0 2px;cursor:pointer;font-size:.8rem}
+.upl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.upl a{display:grid;grid-template-columns:80px minmax(0,1fr) auto;gap:10px;align-items:center;text-decoration:none;color:var(--ink);background:var(--bg);border-left:4px solid var(--tc);border-radius:10px;padding:8px 10px}
+.upl .ud{font-size:.85rem;font-variant-numeric:tabular-nums}.upl .un{display:flex;flex-direction:column;min-width:0}.upl .un small{color:var(--muted)}
+.upl .um{display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:flex-end;font-size:.8rem;font-weight:600}
+@media (max-width:600px){.upl a{grid-template-columns:62px minmax(0,1fr)}.upl .um{grid-column:1/-1;justify-content:flex-start}}
+
+/* Empfehlung als Chip (Woche, Trainings) */
+.rc{font-size:.72rem;font-weight:700;border-radius:6px;padding:2px 6px;border:1.5px solid}
+.rc.lv0{color:#a32121;border-color:#d93b3b}.rc.lv1{color:#7a5a00;border-color:#d9a514}.rc.lv2{color:#17532f;border-color:#2f9e5b}.rc.lv3{color:var(--accent);border-color:var(--accent)}.rc.lv4{color:#5b3aa0;border-color:#7A4FC2}
+
+/* Spieler-Übersicht */
+.pq{min-width:220px;flex:1;max-width:360px}
+.pt{width:100%;border-collapse:collapse;font-size:.9rem}
+.pt th,.pt td{padding:8px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.pt thead th{font-size:.78rem;color:var(--muted);font-weight:600;white-space:nowrap}
+.pt tbody th{font-weight:600;min-width:150px}.pt .ln{display:flex;align-items:center;gap:6px}.pt .why{display:block;color:var(--muted);font-weight:400;font-size:.78rem;margin-top:2px}
+.pt td .czw-chip{margin:0 4px 4px 0}
+.tchip{display:inline-block;font-size:.75rem;font-weight:700;border-left:3px solid var(--tc);background:var(--bg);border-radius:4px;padding:2px 6px;margin:0 4px 4px 0;white-space:nowrap}
+.pt select{width:auto;min-height:30px;padding:2px 6px;font-size:.8rem;border-style:dashed}
+.mc{font-size:.85rem;white-space:nowrap}
+
+/* Simulation */
+.demo-ban{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:#fff4d6;color:#4a3700;border:1px solid #e9c46a;border-radius:12px;padding:10px 14px;margin:0 0 12px}
+.demo-ban .chips{flex:1}.demo-ban .chip{text-decoration:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .demo-ban{background:#3a3016;color:#f3dfa3;border-color:#6b5a26}}
+:root[data-theme="dark"] .demo-ban{background:#3a3016;color:#f3dfa3;border-color:#6b5a26}
+.simlink{margin-top:12px}
+.demo-ban>div:first-child{flex:1 1 100%}.demo-ban .chips{flex:1 1 auto}
