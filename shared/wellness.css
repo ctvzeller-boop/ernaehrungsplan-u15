@@ -94,3 +94,5 @@
 .czw-su li .czw-link{padding:6px 0;text-align:left}
 .czw-team .czw-cardfoot{margin-top:10px}
 .czw-tmn .czw-tag{align-self:flex-start}.czw-note input[type=search]{width:100%}
+.czw-list{margin:8px 0 4px;padding-left:20px;display:flex;flex-direction:column;gap:4px;font-size:.92rem}
+.czw-box input[type=text]{font:inherit;font-size:1rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:42px;box-sizing:border-box;width:100%}

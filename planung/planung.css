@@ -230,3 +230,15 @@ p.over{margin:0;font-size:.88rem;font-weight:600;color:var(--warn)}
 .pick button>span span{display:inline}
 @media (max-width:430px){.appnav div{gap:2px}.appnav a{font-size:.8rem;padding-left:1px;padding-right:1px}}
 .actual{display:flex;flex-direction:column;gap:2px;background:var(--accent-soft);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:.9rem}.actual .over{color:var(--warn);font-weight:600}
+
+/* Team-Übersicht Belastung */
+.ltwrap{overflow-x:auto;margin:0 -4px}
+.lt{border-collapse:separate;border-spacing:3px;width:100%;font-variant-numeric:tabular-nums;font-size:.88rem}
+.lt th,.lt td{padding:6px 6px;text-align:center;border-radius:6px;white-space:nowrap}
+.lt thead th{font-size:.78rem;color:var(--muted);font-weight:600}.lt thead th small{font-weight:400}
+.lt tbody th{text-align:left;font-weight:600;min-width:130px}.lt .ln{display:flex;align-items:center;gap:6px}
+.lt td{background:var(--bg);min-width:44px;position:relative}
+.lt td.g{box-shadow:inset 0 0 0 2px #d93b3b}.lt .gm{position:absolute;top:1px;right:3px;font-size:.6rem;color:#d93b3b}
+.lt .td{outline:2px solid var(--ink);outline-offset:-2px}
+.lt td.tsum{background:transparent;font-weight:700}
+.qv{padding:2px 8px;border-radius:6px;font-weight:700}.qv.q-g{background:#e2f2e8;color:#17532f}.qv.q-o{background:#ffe9da;color:#6b2d00}.qv.q-r{background:#ffe1e1;color:#7a0d0d}.qv.q-n{background:var(--bg);color:var(--muted)}

@@ -29,12 +29,13 @@ function save(s,quiet){s.upd=Date.now();try{localStorage.setItem(KEY,JSON.string
    Die App ruft CZW.attach(supabaseClient, user) auf, sobald jemand angemeldet ist. */
 let SB=null,UID=null,pushT=null,syncOff=false;
 function schedulePush(){if(!SB||!UID||syncOff)return;clearTimeout(pushT);pushT=setTimeout(push,1500)}
-async function push(){if(!SB||!UID||syncOff)return;const st=load();
+async function push(){if(!SB||!UID||syncOff)return;const st=load();if(!hasConsent(st))return;
   try{const r=await SB.from("wellness_state").upsert({user_id:UID,data:st,updated_at:new Date().toISOString()});if(r.error)handleErr(r.error)}catch(e){}}
 function handleErr(e){const m=String((e&&(e.code+" "+e.message))||"");if(/42P01|PGRST205|does not exist|schema cache/i.test(m))syncOff=true}
 /* zwei Stände zusammenführen: pro Tag/Bewertung/Beschwerde gewinnt der neuere */
 function merge(a,b){const o={v:1,days:Object.assign({},a.days),rpe:Object.assign({},a.rpe),comp:(a.comp||[]).slice()};
   const su=[a.su,b.su].filter(Boolean).sort((x,y)=>(y.cfg||0)-(x.cfg||0))[0];if(su)o.su=su;
+  const cs=[a.consent,b.consent].filter(Boolean).sort((x,y)=>(y.t||0)-(x.t||0))[0];if(cs)o.consent=cs;
   Object.entries(b.days||{}).forEach(([k,v])=>{const x=o.days[k];if(!x||(v&&(v.t||0)>(x.t||0)))o.days[k]=v});
   Object.entries(b.rpe||{}).forEach(([k,v])=>{const x=o.rpe[k];if(!x||(v&&(v.t||0)>(x.t||0)))o.rpe[k]=v});
   const stamp=c=>{const h=c.hist||[];return [(h.length?h[h.length-1].d:""),h.length,c.closed||""].join("|")};
@@ -43,7 +44,7 @@ function merge(a,b){const o={v:1,days:Object.assign({},a.days),rpe:Object.assign
 async function pull(){if(!SB||!UID||syncOff)return;
   try{const r=await SB.from("wellness_state").select("data,updated_at").eq("user_id",UID).maybeSingle();if(r.error){handleErr(r.error);return}
     const loc=load();if(!r.data||!r.data.data){if(Object.keys(loc.days).length||loc.comp.length||Object.keys(loc.rpe).length)push();return}
-    const m=merge(loc,r.data.data);const changed=JSON.stringify([m.days,m.rpe,m.comp,m.su])!==JSON.stringify([loc.days,loc.rpe,loc.comp,loc.su]);
+    const m=merge(loc,r.data.data);const changed=JSON.stringify([m.days,m.rpe,m.comp,m.su,m.consent])!==JSON.stringify([loc.days,loc.rpe,loc.comp,loc.su,loc.consent]);
     if(changed)save(Object.assign(loc,m),true);
     if(JSON.stringify([m.days,m.rpe,m.comp,m.su])!==JSON.stringify([r.data.data.days||{},r.data.data.rpe||{},r.data.data.comp||[],r.data.data.su]))push();suSync()}catch(e){}}
 /* ---------- Teamtrainings und Spiele aus der Planung (SQL-Teil 12) ----------
@@ -64,6 +65,32 @@ async function teamSync(){if(!SB||!UID)return;try{
   (sl.data||[]).filter(x=>x.active!==false).forEach(slot=>{for(let d=parseDk(from);d<=parseDk(to);d=addDays(d,1)){if(d.getDay()!==slot.weekday)continue;const k=dk(d);
     if(saved.some(x=>x.slot_id===slot.id&&x.date===k))continue;add(Object.assign({},slot,{date:k}),"t:"+slot.id+":"+k,false)}});
   localStorage.setItem(TEAM_KEY,JSON.stringify({t:Date.now(),list}));document.dispatchEvent(new CustomEvent("czw-team"))}catch(e){}}
+/* ---------- Einwilligung (Datenschutz) ----------
+   Gesundheitsdaten (Schlaf, Befinden, Beschwerden) werden erst nach Einwilligung erfasst und synchronisiert.
+   Unter 18: Die Eltern müssen einverstanden sein (Name der einwilligenden Person wird gespeichert).
+   consent = {v, t, minor:boolean, parent:string} */
+const CONSENT_V=1;
+function hasConsent(st){const c=(st||load()).consent;return !!(c&&c.v>=CONSENT_V&&c.ok&&(!c.minor||c.parent))}
+function openConsent(onDone){const st=load(),c=st.consent||{};
+  open(`<h2 id="czwTitle">Bevor es losgeht</h2>
+    <p>Im Morgen-Check erfasst du <b>Schlaf, Befinden, Stimmung, Schmerzen und Beschwerden</b> sowie wie streng deine Trainings waren. Das sind Gesundheitsdaten.</p>
+    <ul class="czw-list"><li>Gespeichert auf deinem Gerät und – wenn du angemeldet bist – in deinem Konto.</li><li>Sehen dürfen es nur du und deine Coaches, und nur wenn du «Resultate mit Coach teilen» eingeschaltet hast (im Workout unter Konto).</li>
+      <li>Dein Körpergewicht sieht der Coach nie.</li><li>Du kannst die Einwilligung jederzeit in Stats zurückziehen und alle Daten löschen.</li></ul>
+    ${choiceHTML("minor",[["nein","18 oder älter"],["ja","unter 18"]],c.minor==null?null:c.minor?"ja":"nein","Wie alt bist du?")}
+    <div data-par ${c.minor?"":"hidden"}><p class="czw-hint">Unter 18 braucht es das Einverständnis deiner Eltern. Zeig ihnen diesen Text.</p>
+      <label class="czw-note">Name von Mutter, Vater oder erziehungsberechtigter Person<input type="text" data-f="parent" value="${esc(c.parent||"")}" autocomplete="off"></label>
+      <label class="czw-chk"><input type="checkbox" data-f="pok" ${c.parent?"checked":""}> Meine Eltern sind einverstanden.</label></div>
+    <p class="czw-err" role="alert" hidden></p>
+    <div class="czw-acts"><button type="button" class="czw-primary" data-ok>Einverstanden</button><button type="button" class="czw-sec" data-czw-close>Nicht jetzt</button></div>`,m=>{
+    m.addEventListener("czw-pick",e=>{const ch=e.detail.el.closest("[data-choice]");if(ch&&ch.dataset.choice==="minor")m.querySelector("[data-par]").hidden=e.detail.el.dataset.v!=="ja"});
+    m.querySelector("[data-ok]").addEventListener("click",()=>{const err=m.querySelector(".czw-err");const mi=pick(m,"[data-choice=minor]");const par=m.querySelector("[data-f=parent]").value.trim();
+      if(!mi){err.textContent="Bitte dein Alter angeben.";err.hidden=false;return}
+      if(mi==="ja"&&(!par||!m.querySelector("[data-f=pok]").checked)){err.textContent="Bitte den Namen eintragen und das Einverständnis deiner Eltern bestätigen.";err.hidden=false;return}
+      const st2=load();st2.consent={v:CONSENT_V,ok:true,t:Date.now(),minor:mi==="ja",parent:mi==="ja"?par:""};save(st2);close();flash(null,"Danke ✓");onDone&&onDone()})})}
+/* Einwilligung zurückziehen: alles löschen (Gerät und Konto) */
+async function wipe(){try{localStorage.removeItem(KEY);localStorage.removeItem(TEAM_KEY)}catch(e){}
+  if(SB&&UID){try{await SB.from("wellness_state").delete().eq("user_id",UID)}catch(e){}}document.dispatchEvent(new CustomEvent("czw-change"))}
+
 /* ---------- Spiele von swissunihockey.ch (öffentliche API v2) ----------
    Der Spieler wählt Verein und Mannschaften; Spiele werden höchstens alle 6 h geholt und in st.su gespeichert
    (synchronisiert mit wellness_state, damit der Coach die Spieltage in der Planung kennt):
@@ -351,10 +378,13 @@ function histHTML(c){const h=c.hist||[];if(!h.length)return "";const W=300,H=70,
   return `<svg class="czw-hist" viewBox="0 0 ${W} ${H}" role="img" aria-label="Verlauf: ${h.map(x=>x.s).join(", ")}"><polyline points="${h.map((x,i)=>X(i)+","+Y(x.s)).join(" ")}"/>${h.map((x,i)=>`<circle class="czw-${painZone(x.s)}" cx="${X(i)}" cy="${Y(x.s)}" r="4"><title>${esc(parseDk(x.d).toLocaleDateString("de-CH"))}: ${x.s}/10</title></circle>`).join("")}</svg>`}
 
 /* ---------- Trainingsbewertung einzeln (z. B. nach dem Workout oder heute im Plan) ---------- */
-function rpeBlockHTML(s){const st=load();const r=st.rpe[s.key]||{};const id="czwrb"+Math.random().toString(36).slice(2,7);
+function rpeBlockHTML(s){if(!hasConsent())return `<div class="czw-rpeblock czw-needc" data-rpekey="${esc(s.key)}" data-n="${esc(s.n)}" data-d="${esc(s.d)}" data-src="${esc(s.src||"")}" data-min="${esc(s.min||60)}"><h3 class="czw-h3">Wie streng war das Training?</h3><p class="czw-hint">Für die Bewertung braucht es zuerst deine Einwilligung (Gesundheitsdaten).</p><button type="button" class="czw-link" data-cons>Einwilligung lesen</button></div>`;
+  const st=load();const r=st.rpe[s.key]||{};const id="czwrb"+Math.random().toString(36).slice(2,7);
   return `<div class="czw-rpeblock" data-rpekey="${esc(s.key)}" data-n="${esc(s.n)}" data-d="${esc(s.d)}" data-src="${esc(s.src||"")}"><h3 class="czw-h3">Wie streng war das Training?</h3>
    ${rangeHTML("rpe",id,r.rpe,"Anstrengung 0–10")}<div class="czw-rpemeta"><label>Dauer<input type="number" min="5" max="400" step="5" inputmode="numeric" data-min value="${esc(r.min||s.min)}"> Min.</label><span class="czw-saved" aria-live="polite">${r.rpe!=null?"gespeichert ✓":""}</span></div>${s.src==="gym"?"":tagsHTML(r.tags)}</div>`}
-function bindRpeBlock(root){root.querySelectorAll(".czw-rpeblock").forEach(b=>{if(b._w)return;b._w=1;wire(b);
+function bindRpeBlock(root){root.querySelectorAll(".czw-rpeblock.czw-needc").forEach(b=>{if(b._w)return;b._w=1;b.querySelector("[data-cons]").addEventListener("click",()=>openConsent(()=>{
+    const t=document.createElement("div");t.innerHTML=rpeBlockHTML({key:b.dataset.rpekey,n:b.dataset.n,d:b.dataset.d,src:b.dataset.src,min:+b.dataset.min});const nb=t.firstElementChild;b.replaceWith(nb);bindRpeBlock(nb.parentElement)}))});
+  root.querySelectorAll(".czw-rpeblock:not(.czw-needc)").forEach(b=>{if(b._w)return;b._w=1;wire(b);
   const sv=()=>{const r=rangeVal(b,b.querySelector(".czw-range").id);if(r==null)return;const st=load();const tg=tagsOf(b);st.rpe[b.dataset.rpekey]={d:b.dataset.d,n:b.dataset.n,src:b.dataset.src,min:+b.querySelector("[data-min]").value||60,rpe:r,tags:tg.length?tg:undefined,t:Date.now()};save(st);b.querySelector(".czw-saved").textContent="gespeichert ✓"};
   b.addEventListener("change",sv);b.addEventListener("czw-tag",sv);b.addEventListener("czw-range",()=>{clearTimeout(b._t);b._t=setTimeout(sv,400)})})}
 function openRpe(s,onDone){open(`<h2 id="czwTitle">${esc(s.n)}</h2>${rpeBlockHTML(s)}<button type="button" class="czw-primary" data-czw-close>Fertig</button>`,m=>{bindRpeBlock(m);m.querySelector("[data-czw-close].czw-primary").addEventListener("click",()=>onDone&&onDone())})}
@@ -373,7 +403,8 @@ function teamHTML(day){const su=load().su||{};const G=(su.games||[]).map(g=>({ke
     ${nx.length?`<div class="czw-eyebrow czw-next">Als Nächstes</div><ul>${nx.map(x=>row(x,true)).join("")}</ul>`:""}${foot}</section>`}
 
 /* ---------- Karte für «Heute» ---------- */
-function cardHTML(){const st=load();const today=dk(new Date());const d=st.days[today];const comps=openComps(st);
+function cardHTML(){const st=load();
+  if(!hasConsent(st))return `<section class="czw-card" aria-label="Morgen-Check"><div class="czw-cardhead"><div><div class="czw-eyebrow">Morgen-Check</div><p class="czw-cardq">Schlaf, Befinden und Beschwerden festhalten. <span>Zuerst kurz die Einwilligung lesen.</span></p></div><button type="button" class="czw-primary czw-small" data-czw="consent">Starten</button></div></section>`;const today=dk(new Date());const d=st.days[today];const comps=openComps(st);
   const now=Date.now();const todo=unrated(new Date(),st).filter(s=>s.end<=now);
   const chip=(l,v,z)=>`<span class="czw-chip czw-${z}">${esc(l)} <b>${esc(v)}</b></span>`;const zl=v=>v>=4?"g":v===3?"y":"r";
   return `<section class="czw-card" aria-label="Morgen-Check">
@@ -385,7 +416,8 @@ function cardHTML(){const st=load();const today=dk(new Date());const d=st.days[t
    <div class="czw-cardfoot"><button type="button" class="czw-link" data-czw="comp-new">+ Beschwerde melden</button>${opts0.statsHref===""?"":`<a class="czw-link" href="${opts0.statsHref||"stats/"}">Alle Stats →</a>`}</div></section>`}
 const opts0={};
 function bindCard(root,opts){Object.assign(opts0,opts||{});root.addEventListener("click",e=>{const b=e.target.closest("[data-czw]");if(!b)return;const re=opts0.onChange||(()=>{});
-  const a=b.dataset.czw;if(a==="check")openCheck({sleep:opts0.sleep?opts0.sleep():null,onDone:re});else if(a==="comp")openComplaint(b.dataset.id,re);else if(a==="comp-new")openComplaint(null,re);else if(a==="su")openSuSetup(re);
+  const a=b.dataset.czw;if(a==="consent"){openConsent(re);return}if((a==="check"||a==="comp-new"||a==="comp"||a==="rpe")&&!hasConsent()){openConsent(re);return}
+  if(a==="check")openCheck({sleep:opts0.sleep?opts0.sleep():null,onDone:re});else if(a==="comp")openComplaint(b.dataset.id,re);else if(a==="comp-new")openComplaint(null,re);else if(a==="su")openSuSetup(re);
   else if(a==="rpe"){const s=sessionsFor(new Date()).find(x=>x.key===b.dataset.key);if(s)openRpe(s,re)}})}
 
 /* ---------- Zusammenfassung für den Coach (Ampel) ---------- */
@@ -409,5 +441,5 @@ function status(st){st={days:(st&&st.days)||{},rpe:(st&&st.rpe)||{},comp:(st&&st
   if(ago!=null&&ago>=3)why.y.push(ago+" Tage kein Check");
   const z=why.r.length?"r":why.o.length?"o":why.y.length?"y":"g";return {z,why:[...why.r,...why.o,...why.y],last,lastK,ago,lr,open}}
 window.CZW={KEY,load,save,attach,merge,pull,status,loadRatio,dk,parseDk,addDays,fmtDur,LIK,LIKSHORT,MENT,AGREE,mentalDue,PAIN,RPE,TAGS,TAGN,REG,REGN,painZone,rpeZone,compLabel,lastScore,openComps,daysSince,advice,
-  sessionsFor,unrated,loads,teamList,teamOn,teamSync,teamHTML,suSync,suGames,suParseGames,openSuSetup,gymMin,openCheck,openComplaint,openRpe,rpeBlockHTML,bindRpeBlock,cardHTML,bindCard,histHTML,setStatsHref:h=>{opts0.statsHref=h}};
+  hasConsent,openConsent,wipe,sessionsFor,unrated,loads,teamList,teamOn,teamSync,teamHTML,suSync,suGames,suParseGames,openSuSetup,gymMin,openCheck,openComplaint,openRpe,rpeBlockHTML,bindRpeBlock,cardHTML,bindCard,histHTML,setStatsHref:h=>{opts0.statsHref=h}};
 })();

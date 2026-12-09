@@ -54,6 +54,9 @@ for(const lang of ['de','en']){
   await tryClick(p,'[data-nav="woche"]');if(await tryClick(p,'#foodBtn'))await snap(p,lang,'plan-ohne-essen');
   /* Morgen-Check und Beschwerde (shared/wellness.js) */
   await tryClick(p,'[data-nav="heute"]');
+  /* Einwilligung vor dem ersten Morgen-Check (unter 18: Eltern) */
+  if(!await tryClick(p,'[data-czw=consent]'))errs.push(`[plan/${lang}] Einwilligung fehlt`);
+  else{await p.click('.czw-modal [data-choice=minor] [data-v=ja]');await p.fill('.czw-modal [data-f=parent]','Anna Kessler');await p.check('.czw-modal [data-f=pok]');await snap(p,lang,'einwilligung');await p.click('.czw-modal [data-ok]');await p.waitForTimeout(400)}
   if(!await tryClick(p,'[data-czw=check]'))errs.push(`[plan/${lang}] Morgen-Check-Karte fehlt`);
   else{for(const k of ['sq','en','so','mo'])await p.click(`.czw-modal [data-lik=${k}] [data-v="4"]`);
     for(const k of ['m_conf','m_flow','m_school','m_team','m_role'])if(await p.$(`.czw-modal [data-lik=${k}]`))await p.click(`.czw-modal [data-lik=${k}] [data-v="4"]`);else errs.push(`[plan/${lang}] Mental-Fragen fehlen im ersten Morgen-Check`);

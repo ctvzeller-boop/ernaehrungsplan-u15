@@ -109,3 +109,5 @@ Alles in `training/exercises.js`:
 Viele Spieler sind minderjährig. Gesundheitsdaten (Schlaf, Wellness, Körpergewicht) nur mit Einwilligung (bei Minderjährigen der Eltern),
 sparsam erheben und so, dass nur der Spieler und berechtigte Coaches sie sehen. Körpergewicht sieht der Coach heute nie.
 Planung: «Präsentieren» (iPad in der Halle) und «Drucken» zeigen **keine** Gesundheitsdaten, nur Namen und Ablauf.
+Einwilligung: Morgen-Check, Beschwerden und Bewertungen erst nach `CZW.openConsent` (unter 18 mit Name der Eltern); ohne Einwilligung kein Upload.
+In Stats kann der Spieler die Einwilligung zurückziehen und alles löschen.
