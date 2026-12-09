@@ -2193,5 +2193,7 @@
  "Alle Morgen-Checks, Beschwerden und Bewertungen auf diesem Gerät und in deinem Konto löschen? Das kann nicht rückgängig gemacht werden.": "Delete all morning checks, complaints and ratings on this device and in your account? This cannot be undone.",
  "Im Morgen-Check erfasst du": "In the morning check you record",
  "Schlaf, Befinden, Stimmung, Schmerzen und Beschwerden": "sleep, well-being, mood, pain and complaints",
- "sowie wie streng deine Trainings waren. Das sind Gesundheitsdaten.": "as well as how hard your trainings were. This is health data."
+ "sowie wie streng deine Trainings waren. Das sind Gesundheitsdaten.": "as well as how hard your trainings were. This is health data.",
+ "Zwischenschritt in Supabase fehlt": "Supabase relay missing",
+ "Zwischenschritt: JWT-Prüfung ausschalten": "Relay: switch off JWT verification"
 }
