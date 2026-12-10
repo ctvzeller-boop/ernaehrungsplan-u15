@@ -1074,5 +1074,25 @@
  [
   "Letzte 7 Tage: {0} % vom Schnitt der 4 Wochen davor – weniger als sonst.",
   "Last 7 days: {0} % of the average of the 4 weeks before – less than usual."
+ ],
+ [
+  "Spieler auswählen ({0} registriert)",
+  "Select players ({0} registered)"
+ ],
+ [
+  "Spieler für {0}",
+  "Players for {0}"
+ ],
+ [
+  "{0} ausgewählt",
+  "{0} selected"
+ ],
+ [
+  "{0} Spieler aus «{1}» entfernen?",
+  "Remove {0} players from «{1}»?"
+ ],
+ [
+  "Konnte die Spieler nicht hinzufügen: {0}",
+  "Couldn't add the players: {0}"
  ]
 ]

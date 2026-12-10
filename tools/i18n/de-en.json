@@ -2237,5 +2237,11 @@
  "Ø Belastung 7 Tage": "Avg load 7 days",
  "Belastung 7 Tage": "load 7 days",
  "vom Schnitt": "of average",
- "Auswahl": "Selection team"
+ "Auswahl": "Selection team",
+ "Alle registrierten": "All registered",
+ "Alle Spieler, die sich in der App registriert haben. Ankreuzen = im Team.": "All players who have registered in the app. Ticked = in the team.",
+ "alle": "all",
+ "keine": "none",
+ "Noch keine Spieler registriert. Spieler registrieren sich unter «Start».": "No players registered yet. Players sign up under «Start».",
+ "Keine Änderung": "No change"
 }
