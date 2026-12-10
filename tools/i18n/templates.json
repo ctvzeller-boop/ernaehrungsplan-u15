@@ -1074,5 +1074,37 @@
  [
   "Letzte 7 Tage: {0} % vom Schnitt der 4 Wochen davor – weniger als sonst.",
   "Last 7 days: {0} % of the average of the 4 weeks before – less than usual."
+ ],
+ [
+  "{0} Wdh",
+  "{0} reps"
+ ],
+ [
+  "{0} Wdh total",
+  "{0} reps total"
+ ],
+ [
+  "≈ {0} Wdh",
+  "≈ {0} reps"
+ ],
+ [
+  "{0} Wdh pro Seite",
+  "{0} reps per side"
+ ],
+ [
+  "≈ {0} Wdh pro Seite",
+  "≈ {0} reps per side"
+ ],
+ [
+  "{0} kg Volumen",
+  "{0} kg volume"
+ ],
+ [
+  "{0} Sätze · {1} Wdh",
+  "{0} sets · {1} reps"
+ ],
+ [
+  "1 Satz · {0} Wdh",
+  "1 set · {0} reps"
  ]
 ]

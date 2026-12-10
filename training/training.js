@@ -211,6 +211,16 @@ function histFor(id){const out=[];hist().forEach(h=>h.items.forEach(x=>{if(x.id=
 function lastFor(id){return histFor(id)[0]||null}
 function fmtDate(ms){return new Date(ms).toLocaleDateString("de-CH",{day:"2-digit",month:"2-digit"})}
 function fmtDateY(ms){return new Date(ms).toLocaleDateString("de-CH",{day:"2-digit",month:"2-digit",year:"2-digit"})}
+/* Total einer Übung: Wiederholungen (oder Sekunden/Minuten) aller Sätze. Leerer Satz = Plan (z. B. «10»);
+   bei Plan-Spanne «8–10» zählt die untere Zahl und das Total wird mit «≈» markiert. Volumen = Σ kg × Wdh. */
+function repTotal(y){if(isSimpleId(y.id)||isCardioId(y.id))return null;let sum=0,n=0,approx=false,vol=0;
+  (y.log||[]).forEach(z=>{if(z.c)return;let v=String(z.v||"").trim(),est=false;if(!v){v=planShort(y);est=true}
+    const m=/^(\d+(?:[.,]\d+)?)\s*(?:[-–]\s*(\d+))?/.exec(v);if(!m)return;const x=parseFloat(m[1].replace(",","."));if(m[2]&&est)approx=true;
+    sum+=x;n++;const kg=parseFloat(String(z.kg||"").replace(",","."));if(kg>0&&!unitOf(y))vol+=kg*x});
+  if(!n)return null;const u=unitOf(y),side=/(\/\s*(Seite|Bein)|pro (Seite|Bein))/i.test(y.w||"");
+  return {sum:Math.round(sum*10)/10,approx,vol:Math.round(vol),u:/^s|sek/i.test(u)?"s":/^min/i.test(u)?"min":"",side}}
+function totTxt(t){if(!t)return "";const v=t.u==="s"?(t.sum>=90?`${Math.floor(t.sum/60)}:${String(Math.round(t.sum%60)).padStart(2,"0")} Min.`:`${t.sum} s`):t.u==="min"?`${t.sum} Min.`:`${t.sum} Wdh`;
+  return (t.approx?"≈ ":"")+v+(t.side?" pro Seite":"")}
 function setTxt(e,w){if(e.c)return cardioTxt(e.c)||"erledigt";const v=(e.v||"").trim()||String(w||"").replace(/\(.*?\)/g,"").replace(/\s*(\/\s*(Seite|Bein)|pro (Seite|Bein)).*$/i,"").trim();return v+(e.kg?" @ "+kgTxt(e.kg)+(e.lbs?` (${e.lbs} lbs)`:""):"")}
 function lastHTML(it){if(isSimple(it))return "";const l=lastFor(it.id);if(!l)return "";
   return `<div class="lasttime"><span class="eyebrow">Letztes Mal · ${fmtDate(l.d)}</span><span>${l.log.map(e=>`<b class="lt-${e.st}">${esc(setTxt(e,l.w))}</b>`).join(" ")}</span></div>`}
@@ -521,15 +531,16 @@ function renderStats(){const el=document.getElementById("statsView");if(!el)retu
     ${bestRows.length?`<div class="card"><h2>Bestwerte</h2><table class="htab best"><tbody>${bestRows.map(([id,b])=>{const e=EXBY[id];return `<tr><th scope="row">${esc(e?e.n.split(" (")[0]:id)}</th><td>${esc(kgTxt(String(b.k)))}</td><td class="bd">${fmtDate(b.d)}</td></tr>`}).join("")}</tbody></table></div>`:""}
     <div class="card"><h2>Absolvierte Trainings</h2>
       <div class="hlist" role="list">${H.map(({x,i})=>{let c=0;x.items.forEach(y=>c+=y.log.length);const dl=new Date(x.d).toLocaleDateString("de-CH",{weekday:"short",day:"2-digit",month:"2-digit",year:"2-digit"});
-      return `<div role="listitem" class="hrow${i===statSel?" sel":""}"><button type="button" class="hsel" data-hsel="${i}" aria-pressed="${i===statSel}"><span class="hdate">${dl}</span><span class="htitle">${esc(x.t||"Training")}</span><span class="hcount">${c} ${c===1?"Satz":"Sätze"}</span></button><span class="hacts">${hIcons(i,dl)}</span></div>`}).join("")}</div></div>
+      return `<div role="listitem" class="hrow${i===statSel?" sel":""}"><button type="button" class="hsel" data-hsel="${i}" aria-pressed="${i===statSel}"><span class="hdate">${dl}</span><span class="htitle">${esc(x.t||"Training")}</span><span class="hcount">${c} ${c===1?"Satz":"Sätze"}${(()=>{const r=Math.round(x.items.map(repTotal).filter(t=>t&&!t.u).reduce((a,t)=>a+t.sum,0));return r?` · ${r} Wdh`:""})()}</span></button><span class="hacts">${hIcons(i,dl)}</span></div>`}).join("")}</div></div>
     <div class="card" id="statDetail">
       <div class="dhead"><div class="eyebrow">${new Date(x.d).toLocaleDateString("de-CH",{weekday:"long",day:"2-digit",month:"long",year:"numeric"})} · ${new Date(x.d).toLocaleTimeString("de-CH",{hour:"2-digit",minute:"2-digit"})}</div><span class="hacts">${hIcons(statSel,fmtDateY(x.d))}</span></div>
       <div class="htitlerow"><h2 class="stitle" id="hTitle">${esc(x.t||"Training")}</h2>${statsView?"":`<button type="button" class="hbtn" data-hren="${statSel}" aria-label="Training umbenennen" title="Umbenennen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>`}</div>
-      <div class="summary"><span><b>${x.items.length}</b> Übungen</span><span><b>${n}</b> Sätze</span></div>
+      <div class="summary"><span><b>${x.items.length}</b> Übungen</span><span><b>${n}</b> Sätze</span>${(()=>{const T=x.items.map(repTotal).filter(t=>t&&!t.u);const r=T.reduce((a,t)=>a+t.sum,0),v=T.reduce((a,t)=>a+t.vol,0);
+        return (r?`<span><b>${(T.some(t=>t.approx)?"≈ ":"")+Math.round(r)}</b> Wdh total</span>`:"")+(v?`<span><b>${v.toLocaleString("de-CH")} kg</b> Volumen</span>`:"")})()}</div>
       ${(()=>{const h=heatHTML(x);return h?`<details class="heatdet" open><summary>Muskel-Heatmap</summary>${h}</details>`:""})()}
       <div class="items">${x.items.map(y=>{const e=EXBY[y.id]||{n:y.n,k:"eigen"};const fake={w:y.w};
         return `<div class="item c-${esc(e.k||"eigen")}"><div class="ihead">${thumbHTML(y.id,e.n,e.v)}<div class="iname">${nameHTML(e.n||y.n)}${y.w?`<span class="idose">Ziel: ${esc(y.w)}</span>`:""}</div>${miniSpark(y.id)}</div>
-          <div class="sets">${isSimpleId(y.id)?`<span class="donetag">✓ Erledigt</span>`:y.log.map((z,j)=>`<span class="setbox ${z.st}" aria-label="Satz ${j+1}: ${esc(setTxt(z,y.w))}"><span class="sv">${z.st==="more"?`<span class="fire" aria-hidden="true">🔥</span>`:""}${esc(setVal(fake,z))}</span>${z.kg?`<small>${esc(kgTxt(z.kg))}</small>`:""}</span>`).join("")}</div><div class="bigchart" data-big="${esc(y.id)}" hidden></div></div>`}).join("")}</div>
+          <div class="sets">${isSimpleId(y.id)?`<span class="donetag">✓ Erledigt</span>`:y.log.map((z,j)=>`<span class="setbox ${z.st}" aria-label="Satz ${j+1}: ${esc(setTxt(z,y.w))}"><span class="sv">${z.st==="more"?`<span class="fire" aria-hidden="true">🔥</span>`:""}${esc(setVal(fake,z))}</span>${z.kg?`<small>${esc(kgTxt(z.kg))}</small>`:""}</span>`).join("")}</div>${(()=>{const t=repTotal(y);return t?`<div class="stot"><span>Total <b>${esc(totTxt(t))}</b></span>${t.vol?`<span>Volumen <b>${esc(t.vol.toLocaleString("de-CH"))} kg</b></span>`:""}</div>`:""})()}<div class="bigchart" data-big="${esc(y.id)}" hidden></div></div>`}).join("")}</div>
       <div class="toolbar">${statsView?"":`<button type="button" class="primary" data-hsend="${statSel}">An Coach senden</button>`}<button type="button" data-hsess="${statSel}">Als Einheit speichern</button>${statsView?"":`<button type="button" data-hdel="${statSel}" data-label="Training löschen">Training löschen</button>`}</div>
     </div>${own}`;
 }
