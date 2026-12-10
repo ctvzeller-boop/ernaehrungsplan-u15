@@ -188,6 +188,7 @@ function teamHTML(t){const ps=teamPlayers(t.id).sort((a,b)=>ZORD[stOf(a).z]-ZORD
    <div class="tbody">
     <div class="tsec"><h3>Spieler <span class="cnt">${ps.length}</span></h3>
      <div class="pchips2">${ps.map(p=>`<span class="pc">${dot(stOf(p).z)}<span>${esc(pname(p))}</span><button type="button" data-act="rmp" data-tid="${esc(t.id)}" data-pid="${esc(p)}" aria-label="${esc(pname(p))} entfernen">✕</button></span>`).join("")||`<span class="hint">Noch keine Spieler.</span>`}</div>
+     <p><button type="button" class="btn sm primary" data-act="pick" data-tid="${esc(t.id)}">Spieler auswählen (${D.players.length} registriert)</button></p>
      <label class="search"><span class="sr">Spieler hinzufügen</span><input type="search" data-psearch="${esc(t.id)}" placeholder="+ Spieler hinzufügen: Name suchen …" autocomplete="off"></label><div class="hits" data-hits="${esc(t.id)}"></div></div>
     <div class="tsec"><h3>Trainings</h3>
      <div class="slotl">${sl.map(x=>`<button type="button" class="slotb" data-act="slot" data-tid="${esc(t.id)}" data-sid="${esc(x.id)}"><b>${esc(slotLabel(x))}</b> ${esc(x.title)}<span>${(x.players||[]).length} Spieler${x.place?" · "+esc(x.place):""}</span></button>`).join("")}
@@ -202,6 +203,25 @@ function teamHTML(t){const ps=teamPlayers(t.id).sort((a,b)=>ZORD[stOf(a).z]-ZORD
      ${D.coaches.filter(c=>!cs.includes(c.coach_id)).length?`<label>Coach hinzufügen<select data-addcoach="${esc(t.id)}"><option value="">– wählen –</option>${D.coaches.filter(c=>!cs.includes(c.coach_id)).map(c=>`<option value="${esc(c.coach_id)}">${esc(c.name)}</option>`).join("")}</select></label>`:""}
      <p><button type="button" class="btn ghost sm" data-act="del-team" data-tid="${esc(t.id)}">Team löschen</button></p></div></details>
    </div></details>`}
+/* Alle registrierten Spieler als Liste mit Häkchen: wer angekreuzt ist, ist im Team */
+function pickPlayersDlg(tid){const t=teamById(tid),cur=new Set(teamPlayers(tid));const L=D.players.slice().sort((a,b)=>(a.name||a.email||"").localeCompare(b.name||b.email||"","de"));
+  dlg(`<h2>Spieler für ${esc(t.name)}</h2><p class="hint">Alle Spieler, die sich in der App registriert haben. Ankreuzen = im Team.</p>
+    <label class="search"><span class="sr">Suchen</span><input type="search" data-q placeholder="Spieler suchen …" autocomplete="off"></label>
+    <div class="btnrow"><button type="button" class="btn sm" data-all>alle</button><button type="button" class="btn sm" data-none>keine</button><span class="hint" data-cnt></span></div>
+    ${L.length?`<div class="checks pick2">${L.map(p=>`<label class="chk" data-n="${esc(((p.name||"")+" "+(p.email||"")).toLowerCase())}"><input type="checkbox" data-p="${esc(p.player_id)}" ${cur.has(p.player_id)?"checked":""}> ${dot(stOf(p.player_id).z)} <span>${esc(p.name||p.email)}</span>${teamsOfPlayer(p.player_id).filter(x=>x.id!==tid).map(x=>`<small class="hint">${esc(x.name)}</small>`).join("")}</label>`).join("")}</div>`
+      :`<p class="empty">Noch keine Spieler registriert. Spieler registrieren sich unter «Start».</p>`}
+    <div class="acts"><button type="button" class="btn primary" data-ok>Speichern</button></div>`,d=>{
+    const boxes=[...d.querySelectorAll("[data-p]")],cnt=()=>{const el=d.querySelector("[data-cnt]");if(el)el.textContent=boxes.filter(b=>b.checked).length+" ausgewählt"};cnt();
+    d.querySelector(".dlg-in").addEventListener("change",cnt);
+    d.querySelector("[data-q]").addEventListener("input",e=>{const q=e.target.value.trim().toLowerCase();d.querySelectorAll("label[data-n]").forEach(l=>l.hidden=!!q&&!l.dataset.n.includes(q))});
+    d.querySelector("[data-all]").addEventListener("click",()=>{boxes.forEach(b=>{if(!b.closest("label").hidden)b.checked=true});cnt()});
+    d.querySelector("[data-none]").addEventListener("click",()=>{boxes.forEach(b=>{if(!b.closest("label").hidden)b.checked=false});cnt()});
+    d.querySelector("[data-ok]").addEventListener("click",async()=>{const want=new Set(boxes.filter(b=>b.checked).map(b=>b.dataset.p));
+      const add=[...want].filter(id=>!cur.has(id)),rm=[...cur].filter(id=>!want.has(id));
+      if(rm.length&&!confirm(rm.length+" Spieler aus «"+t.name+"» entfernen?"))return;
+      if(add.length){const r=await sb.from("team_players").insert(add.map(id=>({team_id:tid,player_id:id})));if(r.error){alert("Konnte die Spieler nicht hinzufügen: "+r.error.message);return}add.forEach(id=>D.tp.push({team_id:tid,player_id:id}))}
+      for(const id of rm){const r=await sb.from("team_players").delete().eq("team_id",tid).eq("player_id",id);if(r.error){alert(r.error.message);return}D.tp=D.tp.filter(x=>!(x.team_id===tid&&x.player_id===id))}
+      d.close();OPEN.add(tid);saveOpen();toast((add.length||rm.length)?`${t.name}: +${add.length} / −${rm.length}`:"Keine Änderung");render()})})}
 function viewTeams(openId){if(openId){OPEN.add(openId);saveOpen()}const teams=myTeams(),mine=myTeamIds();const other=D.teams.filter(t=>!mine.has(t.id));
   const assigned=new Set(D.tp.filter(x=>mine.has(x.team_id)).map(x=>x.player_id));const free=D.players.filter(p=>!assigned.has(p.player_id)).sort((a,b)=>(a.name||"").localeCompare(b.name||"","de"));
   main().innerHTML=tabs("teams")+`<div class="bar"><div class="btnrow"><button type="button" class="btn primary sm" data-act="new-team">+ Team</button>${teams.length?`<button type="button" class="btn sm" data-act="open-all">Alle aufklappen</button><button type="button" class="btn sm" data-act="close-all">Alle zuklappen</button>`:""}</div></div>
@@ -222,6 +242,7 @@ function viewTeams(openId){if(openId){OPEN.add(openId);saveOpen()}const teams=my
   m.onclick=async e=>{const b=e.target.closest("[data-act]");if(!b||!m.contains(b))return;const a=b.dataset.act,tid=b.dataset.tid;
     if(a==="new-team")newTeamDlg();
     else if(a==="open-all"){teams.forEach(t=>OPEN.add(t.id));saveOpen();viewTeams()}else if(a==="close-all"){OPEN.clear();saveOpen();viewTeams()}
+    else if(a==="pick")pickPlayersDlg(tid);
     else if(a==="addp"){if(await addPlayer(tid,b.dataset.pid)){viewTeams();const i=main().querySelector(`[data-psearch="${tid}"]`);i&&i.focus()}}
     else if(a==="rmp"){if(await removePlayer(tid,b.dataset.pid))viewTeams()}
     else if(a==="slot")slotDlg(tid,D.slots.find(x=>x.id===b.dataset.sid));else if(a==="new-slot")slotDlg(tid,null);
@@ -261,12 +282,12 @@ function teamChips(){const teams=myTeams();if(UI.team!=="all"&&!teams.some(t=>t.
 function bindTeamChips(fn){main().querySelectorAll("[data-team]").forEach(b=>b.addEventListener("click",()=>{UI.team=b.dataset.team;saveUI();fn()}))}
 
 /* ---------- Spieler: alle Spieler auf einen Blick ---------- */
-function viewPlayers(){const F=viewPlayers.F=viewPlayers.F||{q:"",f:"mine"};const mine=myTeamIds();const inMine=new Set(D.tp.filter(x=>mine.has(x.team_id)).map(x=>x.player_id));
+function viewPlayers(){const F=viewPlayers.F=viewPlayers.F||{q:"",f:"all"};const mine=myTeamIds();const inMine=new Set(D.tp.filter(x=>mine.has(x.team_id)).map(x=>x.player_id));
   let L=D.players.slice();if(F.f==="mine")L=L.filter(p=>inMine.has(p.player_id));else if(F.f==="free")L=L.filter(p=>!inMine.has(p.player_id));else if(F.f==="warn")L=L.filter(p=>["r","o","y"].includes(stOf(p.player_id).z));
   if(F.q)L=L.filter(p=>((p.name||"")+" "+(p.email||"")).toLowerCase().includes(F.q));
   L.sort((a,b)=>ZORD[stOf(a.player_id).z]-ZORD[stOf(b.player_id).z]||(a.name||"").localeCompare(b.name||"","de"));
   const teams=myTeams();
-  main().innerHTML=tabs("spieler")+`<div class="bar"><div class="chips" role="group" aria-label="Filter">${[["mine","In meinen Teams"],["warn","Mit Warnung"],["free","Ohne Team"],["all","Alle"]].map(([k,n])=>`<button type="button" class="chip" data-f="${k}" aria-pressed="${F.f===k}">${esc(n)}</button>`).join("")}</div>
+  main().innerHTML=tabs("spieler")+`<div class="bar"><div class="chips" role="group" aria-label="Filter">${[["all","Alle registrierten"],["mine","In meinen Teams"],["free","Ohne Team"],["warn","Mit Warnung"]].map(([k,n])=>`<button type="button" class="chip" data-f="${k}" aria-pressed="${F.f===k}">${esc(n)}</button>`).join("")}</div>
      <label class="search pq"><span class="sr">Spieler suchen</span><input type="search" id="pq" value="${esc(F.q)}" placeholder="Spieler suchen …" autocomplete="off"></label></div>
    <section class="card"><header><h2>Spieler <span class="cnt">${L.length}</span></h2><span class="hint">Kritische zuerst · Belastung = letzte 7 Tage im Vergleich zum 4-Wochen-Schnitt</span></header>
    ${L.length?`<div class="ltwrap"><table class="pt"><thead><tr><th>Spieler</th><th>Teams</th><th>Morgen-Check</th><th>Belastung</th><th>Beschwerden</th><th></th></tr></thead><tbody>

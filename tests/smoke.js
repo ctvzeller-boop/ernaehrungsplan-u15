@@ -106,7 +106,7 @@ for(const lang of ['de','en']){
     /* Planung (Coach): Team, Spieler, wiederkehrendes Training, Einheit planen, Präsentieren */
     await go(p,O+'planung/');await p.waitForTimeout(800);await snap(p,lang,'planung-leer');
     await p.evaluate(()=>location.hash='#teams');await p.waitForTimeout(300);await p.click('[data-act=new-team]');await p.fill('#dlg [data-f=name]','RLZ Davos');await p.click('#dlg [data-ok]');await p.waitForTimeout(500);
-    await p.fill('details.team [data-psearch]','Finn');await p.waitForTimeout(200);await p.click('details.team [data-act=addp]');await p.waitForTimeout(400);
+    await p.click('details.team [data-act=pick]');await p.check('#dlg [data-p=finn]');await snap(p,lang,'planung-spieler-auswahl');await p.click('#dlg [data-ok]');await p.waitForTimeout(300);await p.waitForTimeout(400);
     await p.click('details.team [data-act=new-slot]');await p.selectOption('#dlg [data-f=wd]',String(new Date().getDay()));await p.click('#dlg [data-ok]');await p.waitForTimeout(400);await snap(p,lang,'planung-team');
     /* Trainings: Spieler per Häkchen; Spieler-Übersicht */
     await p.evaluate(()=>location.hash='#trainings');await p.waitForTimeout(300);await snap(p,lang,'planung-trainings');
