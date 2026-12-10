@@ -552,3 +552,6 @@ textarea#planText{min-height:140px;font-size:.85rem;background:var(--bg)}
 .iimg:not(:has(.thumb)){display:none}
 @media (max-width:600px){.dose .d-w{width:7.2em}.dose .d-kg{width:6.4em}.dose .d-p{width:5.4em}.ecard .imove .iconbtn{width:32px;height:32px}}
 @media (max-width:430px){.appnav div{gap:2px}.appnav a{font-size:.8rem;padding-left:1px;padding-right:1px}}
+
+/* Total pro Übung (Stats) */
+.stot{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.85rem;color:var(--muted);margin-top:6px}.stot b{color:var(--ink);font-variant-numeric:tabular-nums}
