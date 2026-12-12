@@ -115,12 +115,19 @@ for(const lang of ['de','en']){
     if(!await p.evaluate(()=>/Finn/.test(document.querySelector('.pt').innerText)))errs.push(`[planung/${lang}] Spieler-Übersicht fehlt`);
     await p.evaluate(()=>location.hash='#woche');await p.waitForTimeout(400);await snap(p,lang,'planung-woche');
     if(!await tryClick(p,'.day.today .ses'))errs.push(`[planung/${lang}] Training heute fehlt in der Woche`);
-    else{await p.click('#addFree');await p.fill('[data-bt="0"]','Einlaufen');await p.click('#addEx');await p.click('#dlg [data-pick] >> nth=0');await p.waitForTimeout(900);await snap(p,lang,'planung-training');
+    else{/* Generator und Teams einteilen */
+      await p.click('#gen');await p.waitForTimeout(200);await snap(p,lang,'planung-generator');await p.click('#dlg [data-ok]');await p.waitForTimeout(500);
+      if(!await p.evaluate(()=>document.querySelectorAll('#blocks .blk').length>=4))errs.push(`[planung/${lang}] Generator ohne Ablauf`);
+      await p.evaluate(()=>{const s=getSession(decodeURIComponent(location.hash.slice(3)));s.plan=[];saveSession(s);viewSession(skey(s))});await p.waitForTimeout(300);
+      await p.click('#addFree');await p.fill('[data-bt="0"]','Einlaufen');await p.click('#addEx');await p.click('#dlg [data-pick] >> nth=0');await p.waitForTimeout(900);await snap(p,lang,'planung-training');
       if(!await p.evaluate(()=>!!document.querySelector('.pr .zd.z-o,.pr .zd.z-r')))errs.push(`[planung/${lang}] Bereitschaft des Spielers fehlt`);
       if(!await p.evaluate(()=>!!document.querySelector('#rec .rec')))errs.push(`[planung/${lang}] Belastungsempfehlung fehlt`);
       const n=await p.evaluate(()=>(JSON.parse(localStorage.__mockdb).t.team_sessions||[]).map(x=>x.plan.length).join());if(n!=='2')errs.push(`[planung/${lang}] Ablauf nicht gespeichert (${n})`);
       await p.click('a[href^="#p/"]');await p.waitForTimeout(300);await snap(p,lang,'planung-praesentieren');
       if(await p.evaluate(()=>/Knie|Knee|Schlaf|Sleep/.test(document.getElementById('main').innerText)))errs.push(`[planung/${lang}] Präsentieren zeigt Gesundheitsdaten`)};
+    await go(p,O+'planung/?demo=normal#woche');await p.waitForTimeout(700);await p.evaluate(()=>{const x=D.slots.find(y=>y.players.length>=8);location.hash='#s/v:'+x.id+':'+CZW.dk(CZW.addDays(wstart(new Date()),(x.weekday+6)%7))});await p.waitForTimeout(400);
+    await p.click('#teamsBtn');await p.waitForTimeout(200);await p.click('#dlg [data-ok]');await p.waitForTimeout(300);await snap(p,lang,'planung-teams-einteilen');
+    if(!await p.evaluate(()=>document.querySelectorAll('#main .tsplit .tgrp').length===2))errs.push(`[planung/${lang}] Teams einteilen fehlt`);
     /* Simulation: erfundene Daten, Empfehlungen für alle Szenarien */
     for(const sc of ['normal','spiel','muede','spike']){await go(p,O+'planung/?demo='+sc+'#woche');await p.waitForTimeout(700);
       if(!await p.evaluate(()=>!!document.querySelector('.demo-ban')&&document.querySelectorAll('.ses').length>=5))errs.push(`[planung/${lang}] Simulation ${sc} leer`)}

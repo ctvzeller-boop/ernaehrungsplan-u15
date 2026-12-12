@@ -3,7 +3,7 @@
 function db(){return JSON.parse(localStorage.getItem("__mockdb")||'{"users":[],"t":{}}')}
 function put(d){localStorage.setItem("__mockdb",JSON.stringify(d))}
 function T(d,n){return d.t[n]=d.t[n]||[]}
-const PK={planner_state:["user_id"],nutrition_state:["user_id"],app_state:["user_id"],wellness_state:["user_id"],private_state:["user_id"],profiles:["id"],assignments:["coach_id","player_id","sid"],group_members:["group_id","player_id"],team_coaches:["team_id","coach_id"],team_players:["team_id","player_id"]};
+const PK={planner_state:["user_id"],nutrition_state:["user_id"],app_state:["user_id"],wellness_state:["user_id"],private_state:["user_id"],profiles:["id"],assignments:["coach_id","player_id","sid"],group_members:["group_id","player_id"],team_coaches:["team_id","coach_id"],team_players:["team_id","player_id"],team_player_info:["team_id","player_id"]};
 class Q{constructor(c,t){this.c=c;this.t=t;this.f=[];this.op="select";this.one=false}
  select(){return this} eq(k,v){this.f.push(r=>r[k]===v);return this} neq(k,v){this.f.push(r=>r[k]!==v);return this}
  in(k,a){this.f.push(r=>a.includes(r[k]));return this} gte(k,v){this.f.push(r=>r[k]==null||r[k]>=v);return this} lte(k,v){this.f.push(r=>r[k]==null||r[k]<=v);return this} order(){return this} limit(){return this}
@@ -25,7 +25,7 @@ function createClient(u,k,o){const key=(o&&o.auth&&o.auth.storageKey)||"sb";cons
  from(t){return new Q(c,t)},
  async rpc(n){const d=db(),me=c._uid(),u=d.users.find(x=>x.id===me);
   if(n==="is_coach")return {data:!!(u&&u.coach),error:null};
-  if(n==="cz_sql_version")return {data:12,error:null};
+  if(n==="cz_sql_version")return {data:13,error:null};
   if(n==="coach_list")return {data:u&&u.coach?d.users.filter(x=>x.coach).map(x=>({coach_id:x.id,name:x.name})):[],error:null};
   if(n==="coach_players"||n==="my_players")return {data:u&&u.coach?d.users.filter(x=>!x.coach).map(x=>({player_id:x.id,name:x.name,email:x.email,shares:!x.optout,confirmed:true})):[],error:null};
   return {data:[],error:null}},
