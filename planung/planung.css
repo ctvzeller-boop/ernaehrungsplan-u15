@@ -307,3 +307,18 @@ details.tset>summary{cursor:pointer;font-weight:600;color:var(--muted);padding:4
 .demo-ban>div:first-child{flex:1 1 100%}.demo-ban .chips{flex:1 1 auto}
 
 .pick2{max-height:min(55vh,460px)}.pick2 .chk{gap:6px;flex-wrap:wrap}.pick2 .chk small{font-size:.72rem;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+
+/* Teams einteilen */
+.tsplit{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.tgrp{border-radius:10px;padding:8px 10px;border:1px solid var(--line);background:var(--bg)}
+.tgrp b{display:block;font-family:var(--display);font-size:1.05rem;margin-bottom:2px}
+.tgrp ul{margin:0;padding-left:18px;font-size:.9rem}
+.tgrp.b0{border-top:5px solid #d9d9d9}.tgrp.b1{border-top:5px solid #222}.tgrp.b2{border-top:5px solid #d93b3b}.tgrp.b3{border-top:5px solid #1D63C9}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--surface);color:var(--ink);width:30px;height:28px;font:inherit;font-size:.82rem;font-weight:600;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--surface)}
+.pinfo li{gap:8px}.pinfo .pn{min-width:0}
+[data-rot] .b{font-weight:700;color:var(--ink)}
+.gprev .blk{grid-template-columns:48px minmax(0,1fr) 40px}
+.pres .tsplit{margin:0 0 14px}.pres .tgrp ul{font-size:1.1rem}
+@media print{#printArea .tsplit{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#printArea .tgrp{border:1px solid #999;padding:4px 6px}#printArea .tgrp ul{font-size:10pt}}

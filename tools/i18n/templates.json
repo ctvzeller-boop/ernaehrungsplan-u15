@@ -1126,5 +1126,29 @@
  [
   "Konnte die Spieler nicht hinzufügen: {0}",
   "Couldn't add the players: {0}"
+ ],
+ [
+  "Der Vorschlag berücksichtigt die Belastungsempfehlung, den Spieltag, was die Gruppe diese Woche schon trainiert hat ({0} Teilnehmer) und welche Übungen das Team in den letzten 14 Tagen gemacht hat.",
+  "The suggestion takes into account the load recommendation, the game day, what the group has already trained this week ({0} participants) and which drills the team did in the last 14 days."
+ ],
+ [
+  "{0} (Empfehlung)",
+  "{0} (recommendation)"
+ ],
+ [
+  "Nächste im Tor (Saison): {0}",
+  "Next in goal (season): {0}"
+ ],
+ [
+  "{0}×",
+  "{0}×"
+ ],
+ [
+  "Team {0}",
+  "Team {0}"
+ ],
+ [
+  "{0}′",
+  "{0}′"
  ]
 ]

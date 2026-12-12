@@ -11,8 +11,12 @@ const KINDS=[["rlz","Leistungszentrum"],["auswahl","Auswahl"],["verein","Verein"
 const KINDN=Object.fromEntries(KINDS);
 const PHASES=[["vorbereitung","Vorbereitung"],["saison","Saison (Spiele)"],["off","Off-Season / Übergang"]];
 /* Kategorien der Unihockey-Übungen (Filter wie bei den Gym-Übungen) */
-const DCATS=[["warm","Warm-up"],["akt","Aktivierung"],["technik","Technik"],["pass","Pass"],["abschluss","Abschluss"],["spielform","Spielform"],["taktik","Taktik"],["goalie","Goalie"],["kondi","Kondition"],["speed","Schnelligkeit"]];
+const DCATS=[["warm","Warm-up"],["akt","Aktivierung"],["technik","Technik"],["pass","Pass"],["abschluss","Abschluss"],["spielform","Spielform"],["taktik","Taktik"],["goalie","Goalie"],["kondi","Kondition"],["speed","Schnelligkeit"],["regen","Regeneration"]];
 const DCATN=Object.fromEntries(DCATS);
+/* Bibliothek = eigene/importierte Übungen (Supabase) + Basis-Übungen (basis-uebungen.js, nur lesen) */
+const allDrills=()=>[...D.drills,...(typeof BASEDRILLS!=="undefined"?BASEDRILLS:[])];
+const drillById=id=>allDrills().find(x=>x.id===id)||null;
+const isBase=dr=>!!dr&&String(dr.id).startsWith("b:");
 /* Gym-Kategorie → Inhalt (für «diese Woche schon trainiert») */
 const EXTAG={warm:"regen",plyo:"plyo",beine:"kraft",ober:"kraft",rumpf:"kraft",cardio:"kondi"};
 const ZORD={r:0,o:1,y:2,g:3,n:4,x:5};
@@ -33,7 +37,8 @@ const first=n=>String(n||"").split(" ")[0];
 let sb=null,me=null;
 /* Simulation (?demo): erfundene Teams, Spieler und 5 Wochen Daten, nichts wird gespeichert */
 const DEMO=/[?&]demo\b/.test(location.search);
-const D={teams:[],tc:[],tp:[],coaches:[],players:[],slots:[],ses:[],drills:[],wel:{},st:{}};
+let SQLV=12;
+const D={tpi:[],teams:[],tc:[],tp:[],coaches:[],players:[],slots:[],ses:[],drills:[],wel:{},st:{}};
 const UI=(()=>{let u={};try{u=JSON.parse(localStorage.getItem(UI_KEY)||"{}")||{}}catch(e){}return {team:u.team||"all",week:wstart(new Date())}})();
 const saveUI=()=>{try{localStorage.setItem(UI_KEY,JSON.stringify({team:UI.team}))}catch(e){}};
 const $=s=>document.querySelector(s);
@@ -59,7 +64,8 @@ async function loadAll(){
   D.teams=t.data||[];D.tc=tc.data||[];D.tp=tp.data||[];D.coaches=cl.data||[];D.players=pls.data||[];D.slots=sl.data||[];D.drills=dr.data||[];
   const mine=[...myTeamIds()];
   const ts=mine.length?await q(sb.from("team_sessions").select("*").in("team_id",mine).gte("date",CZW.dk(CZW.addDays(new Date(),-70)))):{data:[]};
-  D.ses=(ts.data||[]).map(s=>Object.assign(s,{players:s.players||[],guests:s.guests||[],plan:s.plan||[]}));
+  D.ses=(ts.data||[]).map(s=>Object.assign(s,{players:s.players||[],guests:s.guests||[],plan:s.plan||[],extra:s.extra||{}}));
+  if(SQLV>=13){const ti=await q(sb.from("team_player_info").select("*"));D.tpi=ti.data||[]}
   await loadWellness();return "ok"}
 async function loadWellness(){if(DEMO)return;const ids=D.players.filter(p=>p.shares!==false).map(p=>p.player_id);
   D.wel={};D.st={};if(!ids.length)return;
@@ -69,7 +75,7 @@ async function loadWellness(){if(DEMO)return;const ids=D.players.filter(p=>p.sha
 /* Trainings eines Tages: wiederkehrende (Slots) + gespeicherte Einheiten */
 function sessionsOn(day,teamFilter){const key=CZW.dk(day),wd=day.getDay(),mine=myTeamIds();const out=[];
   D.slots.filter(s=>s.active!==false&&s.weekday===wd&&mine.has(s.team_id)).forEach(s=>{const saved=D.ses.find(x=>x.slot_id===s.id&&x.date===key);
-    out.push(saved||{key:"v:"+s.id+":"+key,virtual:true,team_id:s.team_id,slot_id:s.id,date:key,start_time:s.start_time,end_time:s.end_time,title:s.title,place:s.place,players:(s.players||[]).slice(),guests:[],plan:[],notes:"",planned_rpe:null,cancelled:false})});
+    out.push(saved||{key:"v:"+s.id+":"+key,virtual:true,team_id:s.team_id,slot_id:s.id,date:key,start_time:s.start_time,end_time:s.end_time,title:s.title,place:s.place,players:(s.players||[]).slice(),guests:[],plan:[],notes:"",planned_rpe:null,cancelled:false,extra:{}})});
   D.ses.filter(x=>x.date===key&&!x.slot_id&&mine.has(x.team_id)).forEach(x=>out.push(x));
   return out.filter(s=>!teamFilter||teamFilter==="all"||s.team_id===teamFilter).sort((a,b)=>(a.start_time||"").localeCompare(b.start_time||""))}
 const skey=s=>s.virtual?s.key:s.id;
@@ -86,7 +92,7 @@ function saveSession(s){if(s.virtual){delete s.virtual;delete s.key;s.id=uid();D
   saveS=s;clearTimeout(saveT);setSaved("speichert …");saveT=setTimeout(flushSave,600)}
 async function flushSave(){clearTimeout(saveT);const s=saveS;saveS=null;if(!s)return;
   const row={id:s.id,team_id:s.team_id,slot_id:s.slot_id||null,date:s.date,start_time:s.start_time||null,end_time:s.end_time||null,title:s.title||null,place:s.place||null,
-    players:s.players,guests:s.guests,plan:s.plan,notes:s.notes||null,planned_rpe:s.planned_rpe==null?null:s.planned_rpe,cancelled:!!s.cancelled,kind:s.kind||"training",updated_at:new Date().toISOString(),updated_by:me.id};
+    players:s.players,guests:s.guests,plan:s.plan,notes:s.notes||null,planned_rpe:s.planned_rpe==null?null:s.planned_rpe,cancelled:!!s.cancelled,kind:s.kind||"training",updated_at:new Date().toISOString(),updated_by:me.id};if(SQLV>=13)row.extra=s.extra||{};
   const r=await sb.from("team_sessions").upsert(row).then(r=>r,e=>({error:e}));
   if(r.error){setSaved(r.error.code==="23505"?"Ein anderer Coach hat dieses Training gleichzeitig angelegt – Seite neu laden.":"Nicht gespeichert: "+(r.error.message||"Fehler"),true);return}
   s.updated_at=row.updated_at;setSaved("gespeichert ✓")}
@@ -120,10 +126,12 @@ function viewWeek(){const teams=myTeams();if(UI.team!=="all"&&!teams.some(t=>t.i
         return `<a class="ses${s.cancelled?" off":""}${s.kind==="spiel"?" game":""}" href="#s/${esc(skey(s))}" style="--tc:${esc((t&&t.color)||"var(--accent)")}"><span class="tm">${esc(s.start_time||"")}${s.end_time?"–"+esc(s.end_time):""}</span>
           <b class="tt">${esc(s.title||"Training")}</b><span class="tn">${esc(t?t.name:"")}${s.place?" · "+esc(s.place):""}</span>
           <span class="meta"><span class="np">${n} Spieler</span>${zBar(s.players)}${s.kind==="spiel"?`<span class="tag game">Spiel</span>`:""}${(()=>{if(s.cancelled||s.kind==="spiel"||s.date<CZW.dk(new Date()))return "";const R=recommend(s);return R.level!=null?`<span class="rc lv${R.level}" title="Empfehlung">${esc(R.name)}</span>`:""})()}${s.cancelled?`<span class="tag off">fällt aus</span>`:s.kind==="spiel"?"":pm?`<span class="tag">Ablauf ${pm} Min.</span>`:`<span class="tag empty">kein Ablauf</span>`}</span></a>`}).join(""):`<p class="none">–</p>`}</section>`});
-  main().innerHTML=h+`</div>${DEMO?"":`<p class="hint simlink"><a href="?demo">Simulation ansehen</a> – Belastungsempfehlung mit erfundenen Spielern ausprobieren</p>`}`;
+  main().innerHTML=h+`</div>${!DEMO&&SQLV===12?`<section class="card sql13"><h2>Datenbank ergänzen (Teil 13)</h2><p class="hint">Für «Teams einteilen» (Position, Stärke, Goalie-Rotation) braucht es den SQL-Teil 13: kopieren, in Supabase im SQL Editor einfügen, «Run», Seite neu laden. Alles andere funktioniert auch ohne.</p>
+      <p><button type="button" class="btn primary sm" id="cp13">SQL kopieren</button> <a class="btn sm" href="https://supabase.com/dashboard/project/momvxwtwrciwrkepkeig/sql/new" target="_blank" rel="noopener">Supabase öffnen ↗</a></p></section>`:""}${DEMO?"":`<p class="hint simlink"><a href="?demo">Simulation ansehen</a> – Belastungsempfehlung mit erfundenen Spielern ausprobieren</p>`}`;
   main().querySelectorAll("[data-team]").forEach(b=>b.addEventListener("click",()=>{UI.team=b.dataset.team;saveUI();viewWeek()}));
   main().querySelectorAll("[data-w]").forEach(b=>b.addEventListener("click",()=>{const v=+b.dataset.w;UI.week=v?CZW.addDays(UI.week,7*v):wstart(new Date());viewWeek()}));
-  main().querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click",()=>newSessionDlg(b.dataset.add)))}
+  main().querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click",()=>newSessionDlg(b.dataset.add)));
+  const c13=$("#cp13");if(c13)c13.addEventListener("click",()=>fetch("../supabase/teil-13-teams-einteilen.sql").then(r=>r.text()).then(t=>navigator.clipboard.writeText(t)).then(()=>toast("Kopiert ✓")).catch(()=>toast("Kopieren nicht möglich")))}
 
 function newSessionDlg(date){const teams=myTeams();const t0=UI.team!=="all"?UI.team:teams[0].id;
   dlg(`<h2>Training oder Spiel</h2><p class="hint">Für ein Zusatztraining, ein Spiel oder einen Termin ausserhalb der wiederkehrenden Trainings.</p>
@@ -353,7 +361,8 @@ function viewSession(k){const s=getSession(k);if(!s){main().innerHTML=`<p><a cla
     <div class="acts"><a class="btn primary" href="#p/${esc(skey(s))}">Präsentieren (iPad)</a><button type="button" class="btn" id="print">Drucken (A4)</button>
       <label class="chk"><input type="checkbox" data-s="cancelled" ${s.cancelled?"checked":""}> fällt aus</label>${s.slot_id?"":`<button type="button" class="btn ghost" id="delSes">Löschen</button>`}</div></section>
   <div class="cols"><div class="col">
-  <section class="card"><header><h2>Teilnehmer <span class="cnt">${s.players.length+s.guests.length}</span></h2>${zBar(s.players)}</header>
+  <section class="card"><header><h2>Teilnehmer <span class="cnt">${s.players.length+s.guests.length}</span></h2>${zBar(s.players)}<button type="button" class="btn sm" id="teamsBtn">Teams einteilen</button></header>
+    ${teamsHTML(s)}
     ${s.players.length?`<div class="sum">${c.r?`<span class="sumi z-r">${c.r} kritisch</span>`:""}${c.o?`<span class="sumi z-o">${c.o} Achtung</span>`:""}${c.y?`<span class="sumi z-y">${c.y} beobachten</span>`:""}${c.g?`<span class="sumi z-g">${c.g} gut</span>`:""}${c.n+c.x?`<span class="sumi z-n">${c.n+c.x} ohne Daten</span>`:""}</div>
       <p class="hint">${["en","so","mo"].map(k=>{const v=avgK(k);return v==null?"":`<span>Ø ${esc(CZW.LIKSHORT[k])} <b>${v}/5</b></span>`}).filter(Boolean).join("<span> · </span>")}${lrs.length?`<span> · </span><span>Ø Belastung 7 Tage <b>${Math.round(avg(lrs)*100)} %</b> vom Schnitt</span>`:""}</p>`:""}
     <ul class="plist big">${on.map(id=>pRowHTML(id,true)).join("")}</ul>
@@ -369,7 +378,7 @@ function viewSession(k){const s=getSession(k);if(!s){main().innerHTML=`<p><a cla
   </div><div class="col">
   <section class="card"><header><h2>Ablauf</h2><span class="hint" id="pmin">${pm} ${dur?`von ${dur} Min.`:"Min."}</span></header>
     <ol class="blocks" id="blocks">${blocksHTML(s)}</ol>
-    <div class="btnrow"><button type="button" class="btn" id="addDrill">+ Unihockey-Übung</button><button type="button" class="btn" id="addEx">+ Gym / Athletik</button><button type="button" class="btn" id="addFree">+ Freier Block</button></div></section>
+    <div class="btnrow"><button type="button" class="btn primary" id="gen">🎲 Training generieren</button><button type="button" class="btn" id="addDrill">+ Unihockey-Übung</button><button type="button" class="btn" id="addEx">+ Gym / Athletik</button><button type="button" class="btn" id="addFree">+ Freier Block</button></div></section>
   <section class="card"><header><h2>Geplante Intensität</h2></header><div id="rec">${recHTML(s)}</div>
     <div class="rpe"><input type="range" min="0" max="10" step="1" data-s="planned_rpe" value="${s.planned_rpe==null?5:s.planned_rpe}" aria-label="Geplante Anstrengung 0–10"><output id="rpeOut">${s.planned_rpe==null?"–":s.planned_rpe+" · "+esc(CZW.RPE[s.planned_rpe])}</output></div>
     <label>Notizen<textarea data-s="notes" rows="3" placeholder="Ziele, Material, Hinweise …">${esc(s.notes||"")}</textarea></label></section>
@@ -388,7 +397,7 @@ function viewSession(k){const s=getSession(k);if(!s){main().innerHTML=`<p><a cla
   $("#gAdd").addEventListener("click",gAdd);$("#gName").addEventListener("keydown",e=>{if(e.key==="Enter")gAdd()});
   m.querySelectorAll("[data-rmg]").forEach(b=>b.addEventListener("click",()=>{s.guests=s.guests.filter((_,i)=>i!==+b.dataset.rmg);saveSession(s);viewSession(skey(s))}));
   bindBlocks(s);updRec(s);
-  $("#addDrill").addEventListener("click",()=>drillPicker(s));$("#addEx").addEventListener("click",()=>exPicker(s));
+  $("#addDrill").addEventListener("click",()=>drillPicker(s));$("#gen").addEventListener("click",()=>genDlg(s));$("#teamsBtn").addEventListener("click",()=>splitDlg(s));$("#addEx").addEventListener("click",()=>exPicker(s));
   $("#addFree").addEventListener("click",()=>{s.plan.push({k:"frei",t:"",min:10});saveSession(s);refreshBlocks(s);const ins=m.querySelectorAll("[data-bt]");ins.length&&ins[ins.length-1].focus()});
   $("#print").addEventListener("click",()=>{if(saveS)flushSave();window.print()});
   const del=$("#delSes");if(del)del.addEventListener("click",async()=>{if(!confirm("Dieses Einzeltraining löschen?"))return;if(!s.virtual&&s.id){clearTimeout(saveT);saveS=null;const r=await sb.from("team_sessions").delete().eq("id",s.id);if(r.error){alert(r.error.message);return}}
@@ -462,22 +471,122 @@ function updRec(s){const el=$("#rec");if(!el)return;el.innerHTML=recHTML(s);cons
 function blockCats(s){const c={};(s.plan||[]).forEach(b=>(b.cat||[]).forEach(x=>{const n=b.k==="ex"?(CZW.TAGN[EXTAG[x]]||"Athletik"):(DCATN[x]||x);c[n]=1}));return Object.keys(c)}
 function blockTimes(s){let t=toMin(s.start_time);return (s.plan||[]).map(b=>{const a=t;if(t!=null)t+=+b.min||0;return a})}
 function blocksHTML(s){const T=blockTimes(s);if(!s.plan.length)return `<li class="empty">Noch leer. Füge Übungen aus der Bibliothek, Gym-Übungen oder freie Blöcke hinzu.</li>`;
-  return s.plan.map((b,i)=>{const dr=b.k==="drill"?D.drills.find(x=>x.id===b.id):null;
+  return s.plan.map((b,i)=>{const dr=b.k==="drill"?drillById(b.id):null;
     return `<li class="blk k-${b.k}"><span class="bt">${T[i]!=null?hm(T[i]):""}</span>
     <div class="bm">${b.k==="frei"?`<input data-bt="${i}" value="${esc(b.t)}" placeholder="z. B. Einlaufen, Besprechung, Match 5 gegen 5" aria-label="Titel">`:`<b>${esc(b.t)}</b>`}
       ${b.cat&&b.cat.length?`<span class="bc">${b.cat.map(x=>esc(b.k==="ex"?"Gym":DCATN[x]||x)).filter((v,j,a)=>a.indexOf(v)===j).join(" · ")}</span>`:""}
       ${dr&&dr.data&&dr.data.desc?`<details><summary>Beschreibung</summary><p>${esc(dr.data.desc)}</p></details>`:""}
       <input class="bn" data-bn="${i}" value="${esc(b.note||"")}" placeholder="Notiz (optional)" aria-label="Notiz"></div>
     <label class="bmin"><input type="number" min="1" max="180" inputmode="numeric" data-bmin="${i}" value="${esc(b.min)}"><span>Min.</span></label>
-    <span class="bctl"><button type="button" data-up="${i}" aria-label="nach oben" ${i?"":"disabled"}>↑</button><button type="button" data-dn="${i}" aria-label="nach unten" ${i<s.plan.length-1?"":"disabled"}>↓</button><button type="button" data-rm="${i}" aria-label="entfernen">✕</button></span></li>`}).join("")}
+    <span class="bctl">${b.k==="drill"&&b.slot?`<button type="button" data-swap="${i}" aria-label="andere Übung" title="Andere Übung">🎲</button>`:""}<button type="button" data-up="${i}" aria-label="nach oben" ${i?"":"disabled"}>↑</button><button type="button" data-dn="${i}" aria-label="nach unten" ${i<s.plan.length-1?"":"disabled"}>↓</button><button type="button" data-rm="${i}" aria-label="entfernen">✕</button></span></li>`}).join("")}
 function refreshBlocks(s){$("#blocks").innerHTML=blocksHTML(s);const dur=durOf(s);$("#pmin").textContent=planMin(s)+" "+(dur?`von ${dur} Min.`:"Min.");$("#pmin").classList.toggle("over",!!dur&&planMin(s)>dur);bindBlocks(s);$("#printArea").innerHTML=printHTML(s)}
 function bindBlocks(s){const B=$("#blocks");if(B._b)return;B._b=1;
   B.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const P=s.plan;
-    if(b.dataset.up){const i=+b.dataset.up;[P[i-1],P[i]]=[P[i],P[i-1]]}else if(b.dataset.dn){const i=+b.dataset.dn;[P[i+1],P[i]]=[P[i],P[i+1]]}else if(b.dataset.rm)P.splice(+b.dataset.rm,1);else return;
+    if(b.dataset.swap){const i=+b.dataset.swap;const nb=swapDrill(s,i);if(!nb){toast("Keine andere passende Übung");return}P[i]=nb}
+    else if(b.dataset.up){const i=+b.dataset.up;[P[i-1],P[i]]=[P[i],P[i-1]]}else if(b.dataset.dn){const i=+b.dataset.dn;[P[i+1],P[i]]=[P[i],P[i+1]]}else if(b.dataset.rm)P.splice(+b.dataset.rm,1);else return;
     saveSession(s);refreshBlocks(s)});
   B.addEventListener("input",e=>{const el=e.target;if(el.dataset.bt!=null)s.plan[+el.dataset.bt].t=el.value;else if(el.dataset.bn!=null)s.plan[+el.dataset.bn].note=el.value;
     else if(el.dataset.bmin!=null){s.plan[+el.dataset.bmin].min=Math.max(0,+el.value||0);const T=blockTimes(s);B.querySelectorAll(".bt").forEach((x,i)=>x.textContent=T[i]!=null?hm(T[i]):"");const dur=durOf(s);$("#pmin").textContent=planMin(s)+" "+(dur?`von ${dur} Min.`:"Min.");$("#pmin").classList.toggle("over",!!dur&&planMin(s)>dur)}
     else return;saveSession(s);$("#printArea").innerHTML=printHTML(s)})}
+
+/* ---------- Teams einteilen und Goalie-Rotation ----------
+   Position (S/V/G) und Stärke 1–3 pro Spieler und Team (team_player_info, nur Coaches). Ausgeglichen: Goalies je ein Team,
+   dann Verteidiger und Stürmer nach Stärke abwechselnd verteilt (immer ans schwächste Team). Rotation (Junioren):
+   wer in dieser Saison am wenigsten im Tor stand, ist als Nächster dran. Gespeichert in team_sessions.extra.teams. */
+const BIBS=["Weiss","Schwarz","Rot","Blau"];
+const infoOf=(tid,pid)=>D.tpi.find(x=>x.team_id===tid&&x.player_id===pid)||{};
+const pkey=x=>typeof x==="string"?x:"g:"+x;   /* Spieler-ID oder Gast «g:<Index>» */
+const nameOfKey=(s,k)=>k.startsWith("g:")?((s.guests[+k.slice(2)]||{}).name||"Gast"):pname(k);
+const seasonStart=d=>{const x=CZW.parseDk(d);return CZW.dk(new Date(x.getMonth()>=7?x.getFullYear():x.getFullYear()-1,7,1))};
+function goalieCount(s){const from=seasonStart(s.date),c={},last={};D.ses.filter(x=>x!==s&&x.team_id===s.team_id&&x.date>=from&&x.date<s.date&&x.extra&&x.extra.teams).forEach(x=>(x.extra.teams.gk||[]).forEach(id=>{c[id]=(c[id]||0)+1;if(!last[id]||x.date>last[id])last[id]=x.date}));return {c,last}}
+function balance(s,nT,gks){let seed=Date.now()%2147483646+1;const rand=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646};
+  const keys=[...s.players,...s.guests.map((_,i)=>"g:"+i)].filter(k=>!gks.includes(k));const G=[...Array(nT)].map(()=>({p:[],sum:0}));
+  gks.slice(0,nT).forEach((k,i)=>G[i].p.push(k));
+  const lv=k=>k.startsWith("g:")?2:(infoOf(s.team_id,k).lvl||2),pos=k=>k.startsWith("g:")?"S":(infoOf(s.team_id,k).pos||"S");
+  ["V","S","G"].forEach(ps=>keys.filter(k=>pos(k)===ps).map(k=>({k,v:lv(k)+rand()*.5})).sort((a,b)=>b.v-a.v).forEach(({k})=>{
+    const t=G.slice().sort((a,b)=>a.p.length-b.p.length||a.sum-b.sum)[0];t.p.push(k);t.sum+=lv(k)}));
+  return G.map(g=>g.p)}
+function teamsHTML(s){const T=s.extra&&s.extra.teams;if(!T||!T.groups)return "";
+  return `<div class="tsplit">${T.groups.map((g,i)=>`<div class="tgrp b${i}"><b>${esc(BIBS[i]||"Team "+(i+1))}</b><ul>${g.map(k=>`<li>${(T.gk||[]).includes(k)?"🥅 ":""}${esc(nameOfKey(s,k))}</li>`).join("")}</ul></div>`).join("")}</div>`}
+function splitDlg(s){const keys=[...s.players,...s.guests.map((_,i)=>"g:"+i)];if(keys.length<4){toast("Zu wenige Teilnehmer");return}
+  const cur=(s.extra&&s.extra.teams)||{};const st={n:cur.n||2,mode:cur.mode||(D.tpi.some(x=>x.team_id===s.team_id&&x.pos==="G"&&s.players.includes(x.player_id))?"fix":"rot")};
+  const GC=goalieCount(s);const rotOrder=s.players.slice().sort((a,b)=>(GC.c[a]||0)-(GC.c[b]||0)||String(GC.last[a]||"").localeCompare(String(GC.last[b]||""))||byName(a,b));
+  let res=cur.groups?{groups:cur.groups,gk:cur.gk||[]}:null;
+  const gksFor=()=>st.mode==="fix"?s.players.filter(id=>infoOf(s.team_id,id).pos==="G").slice(0,st.n):st.mode==="rot"?rotOrder.slice(0,st.n):[];
+  dlg(`<h2>Teams einteilen</h2>
+    <div class="row2"><label>Anzahl Teams<select data-n>${[2,3,4].map(n=>`<option ${n===st.n?"selected":""}>${n}</option>`).join("")}</select></label>
+      <label>Goalies<select data-mode><option value="fix" ${st.mode==="fix"?"selected":""}>feste Goalies (Position G)</option><option value="rot" ${st.mode==="rot"?"selected":""}>Rotation (Junioren)</option><option value="none" ${st.mode==="none"?"selected":""}>ohne Goalie</option></select></label></div>
+    <p class="hint" data-rot></p>
+    <details class="tset"><summary>Position und Stärke der Spieler</summary><p class="hint">Nur für dich sichtbar, nicht für die Spieler. S = Sturm, V = Verteidigung, G = Goalie · Stärke 1–3.</p>
+      <ul class="plist pinfo">${s.players.slice().sort(byName).map(id=>{const x=infoOf(s.team_id,id);return `<li>${dot(stOf(id).z)}<span class="pn">${esc(pname(id))}</span>
+        <span class="seg" data-pos="${esc(id)}">${["S","V","G"].map(p=>`<button type="button" data-v="${p}" aria-pressed="${(x.pos||"S")===p}">${p}</button>`).join("")}</span>
+        <span class="seg" data-lvl="${esc(id)}">${[1,2,3].map(l=>`<button type="button" data-v="${l}" aria-pressed="${(x.lvl||2)===l}">${l}</button>`).join("")}</span></li>`}).join("")}</ul>
+      ${SQLV<13&&!DEMO?`<p class="hint">Damit Position, Stärke und Einteilung gespeichert werden, braucht es den SQL-Teil 13 (Planung → Woche, ganz unten).</p>`:""}</details>
+    <div data-res></div>
+    <div class="acts"><button type="button" class="btn primary" data-ok>Übernehmen</button><button type="button" class="btn" data-mix>🎲 Neu mischen</button>${cur.groups?`<button type="button" class="btn ghost" data-clear>Einteilung löschen</button>`:""}</div>`,d=>{
+    const drawRot=()=>{d.querySelector("[data-rot]").innerHTML=st.mode==="rot"?`Nächste im Tor (Saison): ${rotOrder.slice(0,Math.max(st.n,4)).map((id,i)=>`<span class="${i<st.n?"b":""}">${esc(first(pname(id)))} ${GC.c[id]||0}×</span>`).join(", ")}`:""};
+    const mix=()=>{const gks=gksFor();res={groups:balance(s,st.n,gks),gk:gks};draw()};
+    const draw=()=>{drawRot();d.querySelector("[data-res]").innerHTML=teamsHTML({players:s.players,guests:s.guests,team_id:s.team_id,extra:{teams:{groups:res.groups,gk:res.gk}}})};
+    if(!res)mix();else draw();
+    d.querySelector("[data-n]").addEventListener("change",e=>{st.n=+e.target.value;mix()});
+    d.querySelector("[data-mode]").addEventListener("change",e=>{st.mode=e.target.value;mix()});
+    d.querySelector("[data-mix]").addEventListener("click",mix);
+    d.querySelectorAll(".seg button").forEach(b=>b.addEventListener("click",async()=>{const seg=b.parentElement,pid=seg.dataset.pos||seg.dataset.lvl,f=seg.dataset.pos?"pos":"lvl";
+      seg.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));let x=D.tpi.find(y=>y.team_id===s.team_id&&y.player_id===pid);
+      if(!x){x={team_id:s.team_id,player_id:pid,pos:"S",lvl:2};D.tpi.push(x)}x[f]=f==="lvl"?+b.dataset.v:b.dataset.v;
+      if(SQLV>=13&&teamPlayers(s.team_id).includes(pid)){const r=await sb.from("team_player_info").upsert(x);if(r.error)toast("Nicht gespeichert: "+r.error.message)}}));
+    d.querySelector("[data-ok]").addEventListener("click",()=>{s.extra=Object.assign({},s.extra,{teams:{n:st.n,mode:st.mode,groups:res.groups,gk:res.gk}});saveSession(s);d.close();viewSession(skey(s))});
+    const cl=d.querySelector("[data-clear]");if(cl)cl.addEventListener("click",()=>{s.extra=Object.assign({},s.extra);delete s.extra.teams;saveSession(s);d.close();viewSession(skey(s))})})}
+
+/* ---------- Trainings-Generator ----------
+   Baut einen Ablauf aus der Bibliothek: Aufbau nach Stufe der Belastungsempfehlung (Regeneration … kurz und scharf),
+   Schwerpunkt = was die Gruppe diese Woche am wenigsten trainiert hat, passend zu Teilnehmerzahl und Goalies,
+   ohne Übungen, die das Team in den letzten 14 Tagen schon gemacht hat. Jede Übung lässt sich mit 🎲 tauschen. */
+const GEN_FOCUS=["technik","pass","abschluss","spielform","taktik","speed","kondi"];
+function genSuggest(s,lv){const wt=weekTrained(s,s.players);const t=wt.tags||{};
+  const pool=lv===0||lv===1?["technik","pass","abschluss","taktik"]:lv===4?["abschluss","taktik","speed"]:lv===3?["spielform","kondi","speed","abschluss","pass"]:GEN_FOCUS;
+  return pool.slice().sort((a,b)=>(t[a]||0)-(t[b]||0)).slice(0,2)}
+function genTemplate(lv,focus,D0){const f1=focus[0]||"technik",f2=focus[1]||f1;
+  const T={0:[["warm",[1,1],.15,"Einlaufen"],[f1,[1,1],.5],["spielform",[1,2],.2],["regen",[1,1],.15,"Auslaufen und Dehnen"]],
+    1:[["warm",[1,1],.15,"Einlaufen"],["akt",[1,2],.1],[f1,[1,2],.3],["spielform",[1,2],.3],["regen",[1,1],.15,"Auslaufen und Dehnen"]],
+    2:[["warm",[1,2],.12,"Einlaufen"],["akt",[1,3],.1],[f1,[1,2],.23],[f2,[1,3],.2],["spielform",[2,3],.25],["regen",[1,1],.1,"Auslaufen und Dehnen"]],
+    3:[["warm",[1,2],.12,"Einlaufen"],["speed",[2,3],.1],[f1,[2,3],.2],["spielform",[3,3],.3],["kondi",[2,3],.18],["regen",[1,1],.1,"Auslaufen und Dehnen"]],
+    4:[["warm",[1,2],.2,"Einlaufen"],["speed",[2,3],.2],["abschluss",[1,2],.25],["taktik",[1,2],.25,"Standards"],["regen",[1,1],.1,"Auslaufen und Dehnen"]]}[lv];
+  let left=D0;return T.map(([cat,int,fr,name],i)=>{let m=i===T.length-1?left:Math.max(5,Math.round(D0*fr/5)*5);if(i<T.length-1)left-=m;return {cat,int,min:Math.max(5,m),name}})}
+function recentDrillIds(s){const from=CZW.dk(CZW.addDays(CZW.parseDk(s.date),-14));return new Set(D.ses.filter(x=>x!==s&&x.team_id===s.team_id&&x.date>=from&&x.date<=s.date).flatMap(x=>(x.plan||[]).filter(b=>b.k==="drill").map(b=>b.id)))}
+function pickDrill(slot,n,gk,avoid,rand){const L=allDrills().filter(dr=>{const x=dr.data||{};const int=x.int||2;
+    return (x.cat||[]).includes(slot.cat)&&(!x.pmin||n>=x.pmin)&&(!x.pmax||n<=x.pmax+4)&&(x.gk==null||+x.gk<=gk)&&int>=slot.int[0]&&int<=slot.int[1]});
+  if(!L.length)return null;const sc=dr=>(avoid.has(dr.id)?-5:0)+((dr.data.cat||[])[0]===slot.cat?1.5:0)+(+(dr.data.gk||0)===Math.min(gk,2)&&slot.cat!=="warm"?.5:0)+rand()*2;
+  return L.map(dr=>({dr,v:sc(dr)})).sort((a,b)=>b.v-a.v)[0].dr}
+function blockFor(dr,slot){return {k:"drill",id:dr.id,t:dr.title,min:slot.min,cat:dr.data.cat||[],slot:{cat:slot.cat,int:slot.int}}}
+function swapDrill(s,i){const b=s.plan[i];const n=s.players.length+s.guests.length,gk=genGk(s);const used=new Set(s.plan.map(x=>x.id));
+  const L=allDrills().filter(dr=>!used.has(dr.id)&&(dr.data.cat||[]).includes(b.slot.cat)&&(dr.data.int||2)>=b.slot.int[0]&&(dr.data.int||2)<=b.slot.int[1]&&(!dr.data.pmin||n>=dr.data.pmin)&&(dr.data.gk==null||+dr.data.gk<=gk));
+  if(!L.length)return null;const dr=L[Math.floor(Math.random()*L.length)];return Object.assign(blockFor(dr,{cat:b.slot.cat,int:b.slot.int,min:b.min}),{note:b.note||""})}
+function genGk(s){const tp=D.tp.filter(x=>x.team_id===s.team_id&&s.players.includes(x.player_id)&&x.pos==="G").length;return tp||(s.players.length+s.guests.length>=10?2:1)}
+function generate(s,opt){let seed=opt.seed||Date.now();const rand=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646};
+  const n=s.players.length+s.guests.length,avoid=recentDrillIds(s),used=new Set();
+  return genTemplate(opt.lv,opt.focus,opt.min).map(slot=>{if(slot.cat==="frei")return {k:"frei",t:slot.name,min:slot.min};
+    const dr=pickDrill(slot,n,opt.gk,new Set([...avoid,...used]),rand);if(!dr)return {k:"frei",t:slot.name||DCATN[slot.cat]||slot.cat,min:slot.min,note:"Keine passende Übung in der Bibliothek"};
+    used.add(dr.id);return blockFor(dr,slot)})}
+function genDlg(s){const R=recommend(s);const lv0=R.level==null?2:R.level;const n=s.players.length+s.guests.length;
+  const st={lv:lv0,focus:genSuggest(s,lv0),min:(R.min&&R.level!=null?R.min:durOf(s))||90,gk:genGk(s)};let prev=null;
+  dlg(`<h2>Training generieren</h2><p class="hint">Der Vorschlag berücksichtigt die Belastungsempfehlung, den Spieltag, was die Gruppe diese Woche schon trainiert hat (${n} Teilnehmer) und welche Übungen das Team in den letzten 14 Tagen gemacht hat.</p>
+    <div class="form"><label>Stufe<select data-g="lv">${RECL.map((x,i)=>`<option value="${i}" ${i===lv0?"selected":""}>${esc(x[0])}${i===R.level?" (Empfehlung)":""}</option>`).join("")}</select></label>
+    <fieldset><legend>Schwerpunkt</legend><div class="chips" data-gf>${GEN_FOCUS.map(k=>`<button type="button" class="chip" data-f="${k}" aria-pressed="${st.focus.includes(k)}">${esc(DCATN[k])}</button>`).join("")}</div></fieldset>
+    <div class="row2"><label>Dauer (Min.)<input type="number" min="20" max="180" step="5" inputmode="numeric" data-g="min" value="${st.min}"></label>
+      <label>Goalies<select data-g="gk">${[0,1,2].map(g=>`<option value="${g}" ${g===Math.min(2,st.gk)?"selected":""}>${g?g+" Goalie"+(g>1?"s":""):"ohne Goalie"}</option>`).join("")}</select></label></div></div>
+    <ol class="blocks gprev" data-prev></ol>
+    <div class="acts"><button type="button" class="btn primary" data-ok>Übernehmen</button><button type="button" class="btn" data-again>🎲 Neu würfeln</button></div>`,d=>{
+    const draw=()=>{prev=generate(s,Object.assign({},st,{seed:st.seed}));let t=toMin(s.start_time);
+      d.querySelector("[data-prev]").innerHTML=prev.map(b=>{const a=t;if(t!=null)t+=b.min;return `<li class="blk k-${b.k}"><span class="bt">${a!=null?hm(a):""}</span><div class="bm"><b>${esc(b.t)}</b>${b.cat?`<span class="bc">${b.cat.map(c=>esc(DCATN[c]||c)).join(" · ")}</span>`:""}${b.note?`<span class="bc">${esc(b.note)}</span>`:""}</div><span class="bt">${b.min}′</span></li>`}).join("")};
+    st.seed=Date.now()%2147483646+1;draw();
+    d.querySelector("[data-g=lv]").addEventListener("change",e=>{st.lv=+e.target.value;st.focus=genSuggest(s,st.lv);d.querySelectorAll("[data-f]").forEach(b=>b.setAttribute("aria-pressed",st.focus.includes(b.dataset.f)));draw()});
+    d.querySelector("[data-g=min]").addEventListener("change",e=>{st.min=Math.max(20,+e.target.value||90);draw()});
+    d.querySelector("[data-g=gk]").addEventListener("change",e=>{st.gk=+e.target.value;draw()});
+    d.querySelectorAll("[data-f]").forEach(b=>b.addEventListener("click",()=>{const k=b.dataset.f;st.focus=st.focus.includes(k)?st.focus.filter(x=>x!==k):[...st.focus,k].slice(-2);d.querySelectorAll("[data-f]").forEach(x=>x.setAttribute("aria-pressed",st.focus.includes(x.dataset.f)));draw()}));
+    d.querySelector("[data-again]").addEventListener("click",()=>{st.seed=(st.seed*48271)%2147483647||1;draw()});
+    d.querySelector("[data-ok]").addEventListener("click",()=>{if(s.plan.length&&!confirm("Bestehenden Ablauf ersetzen?"))return;s.plan=prev;
+      if(s.planned_rpe==null||st.lv!==lv0)s.planned_rpe=Math.round((RECL[st.lv][1][0]+RECL[st.lv][1][1])/2);saveSession(s);d.close();viewSession(skey(s))})})}
 
 /* Unihockey-Übung auswählen */
 function drillMeta(x){return [...(x.cat||[]).map(c=>DCATN[c]||c),x.pmin||x.pmax?`${x.pmin||"?"}–${x.pmax||"?"} Spieler`:"",x.gk!=null&&x.gk!==""?(+x.gk?x.gk+" Goalie":"ohne Goalie"):"",x.min?`${x.min} Min.`:""].filter(Boolean).map(t=>`<span>${esc(t)}</span>`).join("<span> · </span>")}
@@ -489,11 +598,11 @@ function drillPicker(s){const F={cat:new Set(),gk:"",q:"",fit:false};const n=s.p
     <label class="chk"><input type="checkbox" data-fit> passt für ${n} Spieler</label>
     <ul class="pick" data-list></ul><div class="acts"><button type="button" class="btn" data-new>+ Neue Übung erfassen</button></div>`,d=>{
     const L=d.querySelector("[data-list]");
-    const draw=()=>{const hits=D.drills.filter(dr=>{const x=dr.data||{};return (!F.cat.size||(x.cat||[]).some(c=>F.cat.has(c)))&&(F.gk===""||String(x.gk||0)===F.gk)&&(!F.fit||drillFits(dr,n))&&(!F.q||(dr.title+" "+(x.desc||"")).toLowerCase().includes(F.q))})
+    const draw=()=>{const hits=allDrills().filter(dr=>{const x=dr.data||{};return (!F.cat.size||(x.cat||[]).some(c=>F.cat.has(c)))&&(F.gk===""||String(x.gk||0)===F.gk)&&(!F.fit||drillFits(dr,n))&&(!F.q||(dr.title+" "+(x.desc||"")).toLowerCase().includes(F.q))})
         .sort((a,b)=>a.title.localeCompare(b.title,"de"));
       L.innerHTML=hits.length?hits.map(dr=>{const x=dr.data||{};return `<li><button type="button" data-pick="${esc(dr.id)}"><b>${esc(dr.title)}</b><span>${drillMeta(x)}</span></button></li>`}).join("")
-        :`<li class="empty">${D.drills.length?"Keine Übung passt zu diesen Filtern.":"Die Übungs-Bibliothek ist noch leer. Erfasse eigene Übungen – die Übungen von coach.floorball folgen per Import."}</li>`;
-      L.querySelectorAll("[data-pick]").forEach(b=>b.addEventListener("click",()=>{const dr=D.drills.find(x=>x.id===b.dataset.pick);const x=dr.data||{};
+        :`<li class="empty">${allDrills().length?"Keine Übung passt zu diesen Filtern.":"Die Übungs-Bibliothek ist noch leer. Erfasse eigene Übungen – die Übungen von coach.floorball folgen per Import."}</li>`;
+      L.querySelectorAll("[data-pick]").forEach(b=>b.addEventListener("click",()=>{const dr=drillById(b.dataset.pick);const x=dr.data||{};
         s.plan.push({k:"drill",id:dr.id,t:dr.title,min:+x.min||10,cat:x.cat||[]});saveSession(s);refreshBlocks(s);d.close()}))};
     d.querySelectorAll("[data-c]").forEach(b=>b.addEventListener("click",()=>{const k=b.dataset.c;F.cat.has(k)?F.cat.delete(k):F.cat.add(k);b.setAttribute("aria-pressed",F.cat.has(k));draw()}));
     d.querySelector("[data-gk]").addEventListener("change",e=>{F.gk=e.target.value;draw()});d.querySelector("[data-q]").addEventListener("input",e=>{F.q=e.target.value.trim().toLowerCase();draw()});
@@ -512,8 +621,8 @@ function exPicker(s){let cat="",q="";
     d.querySelector("[data-q]").addEventListener("input",e=>{q=e.target.value.trim().toLowerCase();draw()});draw()})}
 
 /* ---------- Übungs-Bibliothek ---------- */
-function drillDlg(dr,onSaved){const x=dr?dr.data||{}:{};const sel=new Set(x.cat||[]);
-  dlg(`<h2>${dr?"Übung bearbeiten":"Neue Unihockey-Übung"}</h2><div class="form"><label>Name<input data-f="title" value="${esc(dr?dr.title:"")}" placeholder="z. B. 2 gegen 1 Konter"></label>
+function drillDlg(dr,onSaved){if(isBase(dr)){const c=dr;dr=null;drillDlg._base=c}else drillDlg._base=null;const base=drillDlg._base;const x=base?Object.assign({},base.data,{src:"eigene"}):dr?dr.data||{}:{};const sel=new Set(x.cat||[]);
+  dlg(`<h2>${base?"Basis-Übung als eigene Übung speichern":dr?"Übung bearbeiten":"Neue Unihockey-Übung"}</h2>${base?`<p class="hint">Basis-Übungen kannst du nicht ändern. Mit «Speichern» entsteht eine eigene Kopie, die du anpassen kannst.</p>`:""}<div class="form"><label>Name<input data-f="title" value="${esc(base?base.title:dr?dr.title:"")}" placeholder="z. B. 2 gegen 1 Konter"></label>
     <fieldset><legend>Kategorien</legend><div class="chips">${DCATS.map(([k,v])=>`<button type="button" class="chip" data-c="${k}" aria-pressed="${sel.has(k)}">${esc(v)}</button>`).join("")}</div></fieldset>
     <div class="row3"><label>Spieler ab<input type="number" min="1" max="40" inputmode="numeric" data-f="pmin" value="${esc(x.pmin||"")}"></label><label>bis<input type="number" min="1" max="40" inputmode="numeric" data-f="pmax" value="${esc(x.pmax||"")}"></label>
       <label>Goalies<select data-f="gk">${[["","–"],["0","ohne"],["1","1 Goalie"],["2","2 Goalies"]].map(([k,v])=>`<option value="${k}" ${String(x.gk??"")===k?"selected":""}>${esc(v)}</option>`).join("")}</select></label></div>
@@ -524,23 +633,23 @@ function drillDlg(dr,onSaved){const x=dr?dr.data||{}:{};const sel=new Set(x.cat|
     d.querySelectorAll("[data-c]").forEach(b=>b.addEventListener("click",()=>{const k=b.dataset.c;sel.has(k)?sel.delete(k):sel.add(k);b.setAttribute("aria-pressed",sel.has(k))}));
     const v=k=>d.querySelector(`[data-f=${k}]`).value.trim();
     d.querySelector("[data-ok]").addEventListener("click",async()=>{const title=v("title");if(!title){d.querySelector("[data-f=title]").focus();return}
-      const data={cat:DCATS.map(c=>c[0]).filter(k=>sel.has(k)),pmin:+v("pmin")||null,pmax:+v("pmax")||null,gk:v("gk")===""?null:+v("gk"),min:+v("min")||10,desc:v("desc"),video:v("video"),src:x.src||"eigene"};
+      const data={cat:DCATS.map(c=>c[0]).filter(k=>sel.has(k)),pmin:+v("pmin")||null,pmax:+v("pmax")||null,gk:v("gk")===""?null:+v("gk"),min:+v("min")||10,int:x.int||2,desc:v("desc"),video:v("video"),src:x.src||"eigene"};
       const row={id:dr?dr.id:uid(),title,data,created_by:dr?dr.created_by:me.id};
       const r=dr?await sb.from("drills").update({title,data}).eq("id",dr.id):await sb.from("drills").insert(row);if(r.error){alert("Nicht gespeichert: "+r.error.message);return}
       if(dr)Object.assign(dr,{title,data});else D.drills.push(row);d.close();onSaved&&onSaved(dr||row)});
     const del=d.querySelector("[data-del]");if(del)del.addEventListener("click",async()=>{if(!confirm("Übung löschen?"))return;const r=await sb.from("drills").delete().eq("id",dr.id);if(r.error){alert(r.error.message);return}
       D.drills=D.drills.filter(y=>y.id!==dr.id);d.close();onSaved&&onSaved(null)})})}
 function viewDrills(){const F=viewDrills.F=viewDrills.F||{cat:"",q:""};
-  const hits=D.drills.filter(dr=>(!F.cat||((dr.data||{}).cat||[]).includes(F.cat))&&(!F.q||(dr.title+" "+((dr.data||{}).desc||"")).toLowerCase().includes(F.q))).sort((a,b)=>a.title.localeCompare(b.title,"de"));
-  main().innerHTML=tabs("uebungen")+`<section class="card"><header><h2>Unihockey-Übungen <span class="cnt">${D.drills.length}</span></h2><button type="button" class="btn primary sm" id="newDrill">+ Übung</button></header>
-    <p class="hint">Gemeinsame Bibliothek aller Coaches. Die Übungen von coach.floorball werden importiert, sobald der Export da ist.</p>
+  const hits=allDrills().filter(dr=>(!F.cat||((dr.data||{}).cat||[]).includes(F.cat))&&(!F.q||(dr.title+" "+((dr.data||{}).desc||"")).toLowerCase().includes(F.q))).sort((a,b)=>a.title.localeCompare(b.title,"de"));
+  main().innerHTML=tabs("uebungen")+`<section class="card"><header><h2>Unihockey-Übungen <span class="cnt">${allDrills().length}</span></h2><button type="button" class="btn primary sm" id="newDrill">+ Übung</button></header>
+    <p class="hint">Gemeinsame Bibliothek aller Coaches plus Basis-Übungen. Die Übungen von coach.floorball werden importiert, sobald der Export da ist.</p>
     <div class="chips">${[["","Alle"],...DCATS].map(([k,v])=>`<button type="button" class="chip" data-c="${k}" aria-pressed="${F.cat===k}">${esc(v)}</button>`).join("")}</div>
     <label class="search"><span class="sr">Suchen</span><input type="search" id="dq" value="${esc(F.q)}" placeholder="Suchen …"></label>
-    <ul class="pick">${hits.map(dr=>{const x=dr.data||{};return `<li><button type="button" data-ed="${esc(dr.id)}"><b>${esc(dr.title)}</b><span>${drillMeta(x)}</span></button>${x.video?`<a class="vid" href="${esc(x.video)}" target="_blank" rel="noopener">Video ↗</a>`:""}</li>`}).join("")||`<li class="empty">Keine Übungen.</li>`}</ul></section>`;
+    <ul class="pick">${hits.map(dr=>{const x=dr.data||{};return `<li><button type="button" data-ed="${esc(dr.id)}"><b>${esc(dr.title)}${isBase(dr)?` <span class="tag">Basis</span>`:""}</b><span>${drillMeta(x)}</span></button>${x.video?`<a class="vid" href="${esc(x.video)}" target="_blank" rel="noopener">Video ↗</a>`:""}</li>`}).join("")||`<li class="empty">Keine Übungen.</li>`}</ul></section>`;
   $("#newDrill").addEventListener("click",()=>drillDlg(null,()=>viewDrills()));
   main().querySelectorAll("[data-c]").forEach(b=>b.addEventListener("click",()=>{F.cat=b.dataset.c;viewDrills()}));
   $("#dq").addEventListener("input",e=>{F.q=e.target.value.trim().toLowerCase();clearTimeout(viewDrills._t);viewDrills._t=setTimeout(()=>{viewDrills();const q=$("#dq");q.focus();q.setSelectionRange(q.value.length,q.value.length)},250)});
-  main().querySelectorAll("[data-ed]").forEach(b=>b.addEventListener("click",()=>drillDlg(D.drills.find(x=>x.id===b.dataset.ed),()=>viewDrills())))}
+  main().querySelectorAll("[data-ed]").forEach(b=>b.addEventListener("click",()=>drillDlg(drillById(b.dataset.ed),()=>viewDrills())))}
 
 /* ---------- Präsentieren (iPad) und Drucken: ohne Gesundheitsdaten ---------- */
 function viewPresent(k){const s=getSession(k);if(!s){location.hash="#woche";return}const t=teamById(s.team_id),d=CZW.parseDk(s.date),T=blockTimes(s);
@@ -548,18 +657,19 @@ function viewPresent(k){const s=getSession(k);if(!s){location.hash="#woche";retu
   main().innerHTML=`<div class="pres"><header><div><div class="eyebrow">${esc(t?t.name:"")} · <span>${esc(DAYL[d.getDay()])}</span> ${fmtD(d)} · ${esc(s.start_time||"")}${s.end_time?"–"+esc(s.end_time):""}${s.place?" · "+esc(s.place):""}</div><h1>${esc(s.title||"Training")}</h1></div>
     <div class="pact"><button type="button" class="btn" id="pPrint">Drucken</button><a class="btn primary" href="#s/${esc(skey(s))}">Fertig</a></div></header>
     <p class="pplayers"><b>${s.players.length+s.guests.length} Spieler:</b> ${[...s.players.slice().sort(byName).map(pname),...s.guests.map(g=>g.name)].map(n=>esc(n)).join(", ")}</p>
-    ${s.notes?`<p class="pnotes">${esc(s.notes)}</p>`:""}
-    <ol class="pblocks">${s.plan.map((b,i)=>{const dr=b.k==="drill"?D.drills.find(x=>x.id===b.id):null;const x=dr&&dr.data||{};
+    ${s.notes?`<p class="pnotes">${esc(s.notes)}</p>`:""}${teamsHTML(s)}
+    <ol class="pblocks">${s.plan.map((b,i)=>{const dr=b.k==="drill"?drillById(b.id):null;const x=dr&&dr.data||{};
       return `<li tabindex="0" data-i="${i}"><span class="pt">${T[i]!=null?hm(T[i]):""}</span><div><b>${esc(b.t||"Block")}</b><span class="pmn">${esc(b.min)} Min.</span>${b.note?`<p>${esc(b.note)}</p>`:""}${x.desc?`<p class="pd">${esc(x.desc)}</p>`:""}${x.video?`<a href="${esc(x.video)}" target="_blank" rel="noopener">Video ↗</a>`:""}</div></li>`}).join("")||`<li class="empty">Noch kein Ablauf geplant.</li>`}</ol></div>`;
   $("#printArea").innerHTML=printHTML(s);
   main().querySelectorAll(".pblocks li[data-i]").forEach(li=>li.addEventListener("click",e=>{if(e.target.closest("a"))return;main().querySelectorAll(".pblocks li").forEach(x=>x.classList.toggle("cur",x===li&&!li.classList.contains("cur")))}));
   $("#pPrint").addEventListener("click",()=>window.print())}
 function printHTML(s){const t=teamById(s.team_id),d=CZW.parseDk(s.date),T=blockTimes(s);const names=[...s.players.slice().sort(byName).map(pname),...s.guests.map(g=>g.name+" (Gast)")];
   return `<header><div><div class="eyebrow">${esc(t?t.name:"")}</div><h1>${esc(s.title||"Training")}</h1></div><div class="pr-meta"><span>${esc(DAYL[d.getDay()])}</span> ${fmtD(d)}${d.getFullYear()}<br>${esc(s.start_time||"")}${s.end_time?"–"+esc(s.end_time):""}${s.place?"<br>"+esc(s.place):""}</div></header>
-   <table><thead><tr><th>Zeit</th><th>Min.</th><th>Übung</th><th>Notizen</th></tr></thead><tbody>${s.plan.map((b,i)=>{const dr=b.k==="drill"?D.drills.find(x=>x.id===b.id):null;const x=dr&&dr.data||{};
+   <table><thead><tr><th>Zeit</th><th>Min.</th><th>Übung</th><th>Notizen</th></tr></thead><tbody>${s.plan.map((b,i)=>{const dr=b.k==="drill"?drillById(b.id):null;const x=dr&&dr.data||{};
      return `<tr><td>${T[i]!=null?hm(T[i]):""}</td><td>${esc(b.min)}</td><td><b>${esc(b.t||"Block")}</b>${x.desc?`<div class="pd">${esc(x.desc)}</div>`:""}</td><td>${esc(b.note||"")}</td></tr>`}).join("")||`<tr><td colspan="4">Noch kein Ablauf.</td></tr>`}</tbody></table>
    <p class="pr-sum">Total ${planMin(s)} Min.${s.planned_rpe!=null?` · geplante Intensität ${s.planned_rpe}/10`:""}</p>
    ${s.notes?`<h2>Notizen</h2><p>${esc(s.notes)}</p>`:""}
+   ${s.extra&&s.extra.teams?`<h2>Teams</h2>${teamsHTML(s)}`:""}
    <h2>Teilnehmer (${names.length})</h2><ol class="pr-names">${names.map(n=>`<li>${esc(n)}</li>`).join("")}</ol>`}
 
 /* ---------- Router ---------- */
@@ -607,10 +717,10 @@ function demoData(sc){let seed=7;const R=()=>{seed=(seed*16807)%2147483647;retur
     if(pi===1)w.comp.push({id:"k1",t:1,d:dkx(CZW.addDays(today,-4)),reg:"knie",side:"r",kind:"schmerz",effect:"eingeschraenkt",flags:{},hist:[{d:dkx(today),s:6,tr:"gleich"}],closed:null});
     if(pi===7&&w.days[dkx(today)])Object.assign(w.days[dkx(today)],{ill:"ja",en:1,mo:2});
     W[p.player_id]=w});
-  const DR=[["Passdreieck mit Abschluss",["pass","abschluss"],6,18,1,15],["2 gegen 1 Konter",["spielform","abschluss"],6,16,1,15],["3 gegen 3 auf kleine Tore",["spielform","kondi"],6,12,0,20],["Reaktionsstarts",["speed","akt"],4,20,0,10],["Einlaufen mit Ball",["warm"],4,24,0,10]]
-    .map((x,i)=>({id:"d"+i,title:x[0],data:{cat:x[1],pmin:x[2],pmax:x[3],gk:x[4],min:x[5],desc:"Beispiel-Übung der Simulation.",src:"demo"},created_by:"demo-coach"}));
-  return {teams:T,tc:[...T.map(t=>({team_id:t.id,coach_id:"demo-coach"})),{team_id:"t2",coach_id:"demo-c2"}],tp:TP,coaches:[{coach_id:"demo-coach",name:"Du (Coach)"},{coach_id:"demo-c2",name:"Marco (Coach)"}],players:P,slots:SL,ses:SES,drills:DR,wel:W}}
-function startDemo(){const sc=(/[?&]demo=(\w+)/.exec(location.search)||[,"normal"])[1];sb=demoClient();me={id:"demo-coach"};
+  const DR=[];/* Bibliothek: Basis-Übungen (basis-uebungen.js) */
+  const TPI=TP.map(x=>{const i=+x.player_id.slice(1);return {team_id:x.team_id,player_id:x.player_id,pos:[2,9,14].includes(i)?"G":i%3===0?"V":"S",lvl:1+(i*7)%3}});
+  return {tpi:TPI,teams:T,tc:[...T.map(t=>({team_id:t.id,coach_id:"demo-coach"})),{team_id:"t2",coach_id:"demo-c2"}],tp:TP,coaches:[{coach_id:"demo-coach",name:"Du (Coach)"},{coach_id:"demo-c2",name:"Marco (Coach)"}],players:P,slots:SL,ses:SES,drills:DR,wel:W}}
+function startDemo(){SQLV=13;const sc=(/[?&]demo=(\w+)/.exec(location.search)||[,"normal"])[1];sb=demoClient();me={id:"demo-coach"};
   Object.assign(D,demoData(sc));D.st={};Object.entries(D.wel).forEach(([id,w])=>D.st[id]=CZW.status(w));
   const ban=document.createElement("div");ban.className="demo-ban";ban.innerHTML=`<div><b>Simulation</b> – erfundene Spieler und Daten, nichts wird gespeichert. Szenario:</div>
     <div class="chips">${SCEN.map(([k,n])=>`<a class="chip" href="?demo=${k}${location.hash}" aria-pressed="${sc===k}">${esc(n)}</a>`).join("")}</div><a class="btn sm" href="./">Simulation beenden</a>`;
@@ -622,7 +732,7 @@ async function sbStart(){try{sb=window.supabase.createClient(SB_URL,SB_KEY,{auth
   if(ic.error||ic.data!==true){msg(`<h2>Nur für Coaches</h2><p class="hint">Dein Konto ist ein Spieler-Konto. Deine Trainings siehst du im Plan.</p><p><a class="btn primary" href="../">Zum Plan</a></p>`);return}
   try{localStorage.setItem("cz-coach","1")}catch(e){}
   const v=await sb.rpc("cz_sql_version").then(r=>r,e=>({error:e}));
-  const res=(v.data||0)<12?"sql":await loadAll();
+  SQLV=v.data||0;const res=SQLV<12?"sql":await loadAll();
   if(res==="sql"){msg(`<h2>Datenbank ergänzen</h2><p class="hint">Für Teams und Trainingsplanung braucht es den SQL-Teil 12. Kopiere ihn und führe ihn in Supabase aus (Dashboard → SQL Editor → einfügen → Run). Danach diese Seite neu laden.</p>
     <p><button type="button" class="btn primary" id="cpSql">SQL kopieren</button> <a class="btn" href="https://supabase.com/dashboard/project/momvxwtwrciwrkepkeig/sql/new" target="_blank" rel="noopener">Supabase öffnen ↗</a></p><pre id="sqlTxt" class="sql">wird geladen …</pre>`);
     fetch("../supabase/teil-12-teams-planung.sql").then(r=>r.text()).then(t=>{$("#sqlTxt").textContent=t}).catch(()=>{});
