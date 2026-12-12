@@ -322,3 +322,34 @@ details.tset>summary{cursor:pointer;font-weight:600;color:var(--muted);padding:4
 .gprev .blk{grid-template-columns:48px minmax(0,1fr) 40px}
 .pres .tsplit{margin:0 0 14px}.pres .tgrp ul{font-size:1.1rem}
 @media print{#printArea .tsplit{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#printArea .tgrp{border:1px solid #999;padding:4px 6px}#printArea .tgrp ul{font-size:10pt}}
+
+/* Linien: Unihockeyfeld */
+.rink{width:100%;height:auto;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+.rk-bg{fill:#2f6fb5;stroke:#fff;stroke-width:2}
+.rk-ln,.rk-mid{fill:none;stroke:rgba(255,255,255,.85);stroke-width:1.2}.rk-mid{stroke-dasharray:4 3}
+.rk-goal{fill:none;stroke:#fff;stroke-width:1.6}.rk-dot{fill:#fff}
+.rk-shape{fill:none;stroke:rgba(255,255,255,.35);stroke-width:2;stroke-dasharray:3 3}
+.slot circle{fill:rgba(255,255,255,.12);stroke:#fff;stroke-width:1.5;stroke-dasharray:3 2}
+.slot.on circle{fill:#fff;stroke-dasharray:none;stroke-width:3}
+.slot.fit-g circle{stroke:#2f9e5b}.slot.fit-y circle{stroke:#d9a514}.slot.fit-r circle{stroke:#d93b3b}.slot.fit-n circle{stroke:#9aa5ad}
+.slot .sl{font:700 9px var(--body);fill:#fff;text-anchor:middle;pointer-events:none}.slot.on .sl{fill:#1d3b5c}
+.slot .pn{font:700 10px var(--body);fill:#fff;text-anchor:middle;paint-order:stroke;stroke:#1d3b5c;stroke-width:3px;pointer-events:none}
+.slot.absent circle{fill:#ffd9d9;stroke:#d93b3b}.slot.absent .pn{text-decoration:line-through;fill:#ffd9d9}
+.slot[role=button]{cursor:pointer}.slot:focus{outline:none}.slot:focus circle{stroke:#ffd34d;stroke-width:3}
+.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-bottom:14px}
+.lcard{margin:0}.lcard h3{margin:0}
+.gkslots{display:flex;flex-direction:column;gap:8px}
+.gks{border:2px dashed var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:12px;font:inherit;font-weight:600;cursor:pointer;text-align:left}.gks.on{border-style:solid;border-color:#2f6fb5}
+.lleg{font-size:.78rem}.lg{display:inline-block;width:10px;height:10px;border-radius:50%;border:3px solid;margin:0 3px 0 8px;vertical-align:-1px}.lg.fit-g{border-color:#2f9e5b}.lg.fit-y{border-color:#d9a514}.lg.fit-r{border-color:#d93b3b}
+.bench{position:sticky;bottom:0;z-index:5;box-shadow:0 -6px 20px rgba(0,0,0,.08)}
+.benchl{display:flex;flex-wrap:wrap;gap:6px;max-height:34vh;overflow:auto}
+.bp{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:4px 4px 4px 10px;font-size:.88rem;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.bp small{color:var(--muted);font-weight:600}.bp.sel{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink)}
+.bpl{font-size:.7rem;font-weight:700;background:#2f6fb5;color:#fff;border-radius:6px;padding:1px 5px}
+.bpe{border:0;background:transparent;color:var(--muted);width:28px;height:28px;border-radius:50%;cursor:pointer}
+.dragghost{position:fixed;z-index:999;transform:translate(-50%,-120%);background:var(--ink);color:var(--surface);padding:6px 10px;border-radius:999px;font-weight:700;font-size:.9rem;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+.slines{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}.slines b{display:block;font-size:.85rem;margin-bottom:2px}
+details.ldet>summary{cursor:pointer;font-weight:700;padding:4px 0}details.ldet>summary a{font-weight:500;margin-left:8px}
+.pres .slines{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));margin:0 0 14px}
+@media print{#printArea .slines{grid-template-columns:repeat(4,1fr)}#printArea .rink{max-height:60mm}#printArea .rk-bg{fill:#fff;stroke:#000}#printArea .rk-ln,#printArea .rk-mid,#printArea .rk-goal{stroke:#000}#printArea .rk-dot{fill:#000}#printArea .rk-shape{stroke:#999}#printArea .slot .sl{fill:#000}#printArea .slot .pn{fill:#000;stroke:#fff}#printArea .slot circle{stroke:#000}}
+@media (max-width:600px){.lgrid{grid-template-columns:1fr 1fr;gap:8px}.lcard{padding:10px}.benchl{max-height:26vh}.bp{font-size:.82rem}}
