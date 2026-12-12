@@ -25,7 +25,7 @@ function createClient(u,k,o){const key=(o&&o.auth&&o.auth.storageKey)||"sb";cons
  from(t){return new Q(c,t)},
  async rpc(n){const d=db(),me=c._uid(),u=d.users.find(x=>x.id===me);
   if(n==="is_coach")return {data:!!(u&&u.coach),error:null};
-  if(n==="cz_sql_version")return {data:13,error:null};
+  if(n==="cz_sql_version")return {data:14,error:null};
   if(n==="coach_list")return {data:u&&u.coach?d.users.filter(x=>x.coach).map(x=>({coach_id:x.id,name:x.name})):[],error:null};
   if(n==="coach_players"||n==="my_players")return {data:u&&u.coach?d.users.filter(x=>!x.coach).map(x=>({player_id:x.id,name:x.name,email:x.email,shares:!x.optout,confirmed:true})):[],error:null};
   return {data:[],error:null}},
