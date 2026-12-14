@@ -123,16 +123,16 @@ function numOf(v){const m=/^\s*(\d+(?:[.,]\d+)?)\s*$/.exec(String(v||""));return
 function lbsToKgTxt(v){const m=/^\s*(\d+(?:[.,]\d+)?)\s*(lbs?|pfund)\s*$/i.exec(String(v||""));return m?String(r1(parseFloat(m[1].replace(",","."))*LB)):v}
 function kgTxt(k){k=String(k||"").trim();return !k?"":/^\d+([.,]\d+)?$/.test(k)?k+" kg":k}
 function rirTxt(r){r=String(r||"").trim();return !r?"":/^0$/.test(r)?"bis zum Muskelversagen":`noch ${r} Wdh im Tank`}
-function doseT(e){if(e.k==="cardio")return [e.w,e.p&&("Pause "+e.p)].filter(Boolean).join(" · ");return [e.s&&e.w?`${e.s} × ${e.w}`:(e.w||e.s),kgTxt(e.kg),e.p&&("Pause "+e.p),rirTxt(e.r)].filter(Boolean).join(" · ")}
+function doseT(e){if(isChallId(e.id))return challDose(e.id);if(e.k==="cardio")return [e.w,e.p&&("Pause "+e.p)].filter(Boolean).join(" · ");return [e.s&&e.w?`${e.s} × ${e.w}`:(e.w||e.s),kgTxt(e.kg),e.p&&("Pause "+e.p),rirTxt(e.r)].filter(Boolean).join(" · ")}
 function dose(e){return [e.s&&e.w?`${e.s} × ${e.w}`:(e.w||e.s),kgTxt(e.kg),e.p&&("Pause "+e.p),e.r&&("RIR "+e.r)].filter(Boolean).join(" · ")}
 
 /* Sätze */
 function baseSets(it){const m=String(it.s||"").match(/\d+/g);return m?+m[m.length-1]:0}
 function plannedSets(it){return baseSets(it)+(it.xs||0)}
-function isTime(it){return /\d\s*(s|Sek|Min)\b/i.test(it.w||"")}
+function isTime(it){if(it&&isChallId(it.id))return CHAL[it.id].m==="hold";return /\d\s*(s|Sek|Min)\b/i.test(it.w||"")}
 function unitOf(it){const m=/\d\s*(s|Sek\.?|Min\.?)(?=\s|$|\/)/i.exec(it.w||"");return m?m[1]:""}
 function planShort(it){return String(it.w||"").replace(/\(.*?\)/g,"").replace(/\s*(\/\s*(Seite|Bein)|pro (Seite|Bein)).*$/i,"").replace(/\s*Sprünge?$/,"").trim()||"✓"}
-function setVal(it,e){if(e.c)return cardioTxt(e.c,true)||"✓";const v=(e.v||"").trim();if(!v)return planShort(it);const u=unitOf(it);return u&&/^\d+([.,]\d+)?$/.test(v)?`${v} ${u}`:v}
+function setVal(it,e){if(e.ch)return chTxt(e.ch);if(e.c)return cardioTxt(e.c,true)||"✓";const v=(e.v||"").trim();if(!v)return planShort(it);const u=unitOf(it);return u&&/^\d+([.,]\d+)?$/.test(v)?`${v} ${u}`:v}
 function totals(c){let done=0,plan=0;c.items.forEach(it=>{const p=plannedSets(it),d=(it.log||[]).length;if(it.skip&&!d)return;if(it.opt&&!d)return;plan+=p;done+=Math.min(d,p||d)});return {done,plan}}
 
 /* Bilder: eigenes Bild > Bilder aus dem PDF > Vorschaubild des Videos */
@@ -213,7 +213,7 @@ function fmtDate(ms){return new Date(ms).toLocaleDateString("de-CH",{day:"2-digi
 function fmtDateY(ms){return new Date(ms).toLocaleDateString("de-CH",{day:"2-digit",month:"2-digit",year:"2-digit"})}
 /* Total einer Übung: Wiederholungen (oder Sekunden/Minuten) aller Sätze. Leerer Satz = Plan (z. B. «10»);
    bei Plan-Spanne «8–10» zählt die untere Zahl und das Total wird mit «≈» markiert. Volumen = Σ kg × Wdh. */
-function repTotal(y){if(isSimpleId(y.id)||isCardioId(y.id))return null;let sum=0,n=0,approx=false,vol=0;
+function repTotal(y){if(isSimpleId(y.id)||isCardioId(y.id)||isChallId(y.id))return null;let sum=0,n=0,approx=false,vol=0;
   (y.log||[]).forEach(z=>{if(z.c)return;let v=String(z.v||"").trim(),est=false;if(!v){v=planShort(y);est=true}
     const m=/^(\d+(?:[.,]\d+)?)\s*(?:[-–]\s*(\d+))?/.exec(v);if(!m)return;const x=parseFloat(m[1].replace(",","."));if(m[2]&&est)approx=true;
     sum+=x;n++;const kg=parseFloat(String(z.kg||"").replace(",","."));if(kg>0&&!unitOf(y))vol+=kg*x});
@@ -221,7 +221,7 @@ function repTotal(y){if(isSimpleId(y.id)||isCardioId(y.id))return null;let sum=0
   return {sum:Math.round(sum*10)/10,approx,vol:Math.round(vol),u:/^s|sek/i.test(u)?"s":/^min/i.test(u)?"min":"",side}}
 function totTxt(t){if(!t)return "";const v=t.u==="s"?(t.sum>=90?`${Math.floor(t.sum/60)}:${String(Math.round(t.sum%60)).padStart(2,"0")} Min.`:`${t.sum} s`):t.u==="min"?`${t.sum} Min.`:`${t.sum} Wdh`;
   return (t.approx?"≈ ":"")+v+(t.side?" pro Seite":"")}
-function setTxt(e,w){if(e.c)return cardioTxt(e.c)||"erledigt";const v=(e.v||"").trim()||String(w||"").replace(/\(.*?\)/g,"").replace(/\s*(\/\s*(Seite|Bein)|pro (Seite|Bein)).*$/i,"").trim();return v+(e.kg?" @ "+kgTxt(e.kg)+(e.lbs?` (${e.lbs} lbs)`:""):"")}
+function setTxt(e,w){if(e.ch)return chTxt(e.ch);if(e.c)return cardioTxt(e.c)||"erledigt";const v=(e.v||"").trim()||String(w||"").replace(/\(.*?\)/g,"").replace(/\s*(\/\s*(Seite|Bein)|pro (Seite|Bein)).*$/i,"").trim();return v+(e.kg?" @ "+kgTxt(e.kg)+(e.lbs?` (${e.lbs} lbs)`:""):"")}
 function lastHTML(it){if(isSimple(it))return "";const l=lastFor(it.id);if(!l)return "";
   return `<div class="lasttime"><span class="eyebrow">Letztes Mal · ${fmtDate(l.d)}</span><span>${l.log.map(e=>`<b class="lt-${e.st}">${esc(setTxt(e,l.w))}</b>`).join(" ")}</span></div>`}
 /* kleine Verlaufskurve rechts neben der Übung; Tipp darauf zeigt den grossen Verlauf */
@@ -261,6 +261,7 @@ function totalHTML(it,log){if(isCardio(it)){const t={};let wn=0,ws=0;(log||[]).f
     const txt=cardioTxt(Object.fromEntries(Object.entries(t).map(([k,v])=>[k,r1(v)])));return (log||[]).length>1&&txt?`<p class="totreps">Total: <b>${esc(txt)}</b></p>`:""}const t=totalOf(it,log);if(t===null)return "";const time=isTime(it);const u=time?(unitOf(it)||"s").replace(/\.$/,""):"Wdh";const side=perSide(it.w);
   return `<p class="totreps">Total: <b>${t} ${esc(u)}</b>${side?` <span>${esc(side)}</span>`:""}</p>`}
 function setsHTML(it){
+  if(isChallId(it.id))return challSetsHTML(it);
   if(isSimple(it))return simpleSetsHTML(it);
   const log=it.log||[],p=plannedSets(it);
   const boxes=log.map((e,j)=>`<button type="button" class="setbox ${e.st}" data-edit="${j}" aria-label="Satz ${j+1}: ${esc(setVal(it,e))}${e.kg?", "+esc(kgTxt(e.kg)):""}, ${ST[e.st]}. Ändern"><span class="sv">${e.pr?`<span class="fire" aria-label="Bestwert">🏆</span>`:e.st==="more"?`<span class="fire" aria-hidden="true">🔥</span>`:""}${esc(setVal(it,e))}</span>${e.kg?`<small>${esc(kgTxt(e.kg))}</small>`:""}</button>`).join("");
@@ -629,6 +630,8 @@ document.addEventListener("click",e=>{
   if(t.closest("[data-sendlast]")){copyOrShare(resultText(),"Ergebnis kopiert – jetzt dem Coach schicken.","Trainingsergebnis");return}
   const as=t.closest("[data-addset]");if(as){const u=as.closest("[data-u]").dataset.u;const it=cur().items.find(x=>x.u===u);it.xs=(it.xs||0)+1;save();renderItems(`[data-u="${u}"] [data-addset]`);renderBar();flash(`Satz hinzugefügt – jetzt ${plannedSets(it)} Sätze`);return}
   const rs=t.closest("[data-rmset]");if(rs){const u=rs.closest("[data-u]").dataset.u;const it=cur().items.find(x=>x.u===u);it.xs=Math.max(0,(it.xs||0)-1);save();renderItems(`[data-u="${u}"] [data-addset]`);renderBar();return}
+  const chs=t.closest("[data-chal]");if(chs){openChal(chs.closest("[data-u]").dataset.u);return}
+  const chr=t.closest("[data-chres]");if(chr){openChal(chr.closest("[data-u]").dataset.u,+chr.dataset.chres);return}
   const lgS=t.closest("[data-log]");if(lgS){const it=cur().items.find(x=>x.u===lgS.closest("[data-u]").dataset.u);if(it&&isSimple(it)){(it.log=it.log||[]).push({st:"ok"});save();renderItems(`[data-u="${it.u}"] [data-edit]`);renderBar();flash("Erledigt ✓");return}}
   const edS=t.closest("[data-edit]");if(edS){const it=cur().items.find(x=>x.u===edS.closest("[data-u]").dataset.u);if(it&&isSimple(it)){it.log.splice(+edS.dataset.edit,1);save();renderItems(`[data-u="${it.u}"] [data-log]`);renderBar();flash("Rückgängig gemacht");return}}
   const lg=t.closest("[data-log]");if(lg){openLog(lg.closest("[data-u]").dataset.u,null,lg);return}
@@ -733,6 +736,75 @@ function prCheck(it,entry){if(isSimple(it)||isCardio(it)||!histFor(it.id).length
   if(kg!==null){const ks=prev.map(e=>numOf(e.kg)).filter(x=>x!==null);if(ks.length&&kg>Math.max(...ks))return `${kgTxt(String(kg))} – so schwer wie noch nie!`;return null}
   if(prev.some(e=>numOf(e.kg)!==null))return null;
   const v=numV(entry.v);const vs=prev.map(e=>numV(e.v)).filter(x=>x!==null);if(v!==null&&vs.length&&v>Math.max(...vs))return `${setVal(it,entry)} – so viel wie noch nie!`;return null}
+/* ---------- Challenges (Kategorie «chall»; Ablauf in CHAL, exercises.js) ----------
+   Laufende Challenge im Item: it.run = {t0, laps:[Zeitpunkt jeder fertigen Runde], stop, fin} (übersteht Neuladen).
+   Ergebnis als Satz: {st:"ok", v:"<Runden|Sekunden>", ch:{m:"amrap", r, x, sp:[Sekunden pro Runde], t} | {m:"hold", t}}.
+   Nur Funktionsdeklarationen (werden beim Laden schon gebraucht). */
+function isChallId(id){return typeof CHAL!=="undefined"&&!!CHAL[id]}
+function mmss(s){s=Math.max(0,Math.round(s||0));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}
+function minTxt(s){return s%60?mmss(s):String(s/60)}
+function challDose(id){const C=CHAL[id];return C.m==="amrap"?`${minTxt(C.dur)} Min. · so viele Runden wie möglich`:`bis ${minTxt(C.max)} Min. durchhalten`}
+function chTxt(ch){if(!ch)return "";if(ch.m==="amrap")return ch.x?`${ch.r} Runden + ${ch.x} Wdh`:`${ch.r} Runden`;return `${mmss(ch.t)} Min.`}
+function chAvg(ch){const sp=(ch&&ch.sp)||[];return sp.length?sp.reduce((a,b)=>a+b,0)/sp.length:null}
+function challSetsHTML(it){const log=it.log||[],run=it.run;
+  const res=log.map((e,j)=>{const a=chAvg(e.ch);return `<button type="button" class="setbox ok chres" data-chres="${j}" aria-label="Ergebnis ${j+1}: ${esc(chTxt(e.ch))}. Details"><span class="sv">${e.pr?`<span class="fire" aria-label="Bestwert">🏆</span>`:""}${esc(chTxt(e.ch))}</span>${a?`<small>Ø ${mmss(a)} pro Runde</small>`:""}</button>`}).join("");
+  return `<div class="sets">${res}<button type="button" class="setbtn chstart${run?" running":""}" data-chal="1">${run?(run.fin?"⏱ Fertig – Ergebnis speichern":"⏱ Läuft – öffnen"):log.length?"▶ Nochmals":"▶ Challenge starten"}</button></div>`}
+var chal={u:null,view:null,tick:null,lock:null};
+function chalIt(){return chal.u?cur().items.find(x=>x.u===chal.u):null}
+function chalEl(){let m=document.getElementById("chalModal");if(m)return m;m=document.createElement("div");m.id="chalModal";m.className="chal";m.hidden=true;
+  m.setAttribute("role","dialog");m.setAttribute("aria-modal","true");m.setAttribute("aria-labelledby","chTitle");document.body.appendChild(m);m.addEventListener("click",chalClick);
+  m.addEventListener("keydown",e=>{if(e.key==="Escape")closeChal()});return m}
+async function chalWake(on){try{if(on&&navigator.wakeLock&&!chal.lock){chal.lock=await navigator.wakeLock.request("screen");chal.lock.addEventListener("release",()=>{chal.lock=null})}else if(!on&&chal.lock){await chal.lock.release();chal.lock=null}}catch(e){}}
+function openChal(u,view){const it=cur().items.find(x=>x.u===u);if(!it)return;chal.u=u;chal.view=view==null?null:view;unlockAudio();const m=chalEl();m.hidden=false;document.body.classList.add("chal-open");
+  chalRender();clearInterval(chal.tick);chal.tick=setInterval(chalTick,250);if(it.run&&!it.run.fin)chalWake(true);const f=m.querySelector("[data-chgo],[data-chlap],[data-chend],[data-chsave],[data-chx]");if(f)f.focus({preventScroll:true})}
+function closeChal(){const m=document.getElementById("chalModal");if(m)m.hidden=true;clearInterval(chal.tick);chalWake(false);document.body.classList.remove("chal-open");chal.u=null;chal.view=null;renderItems();renderBar()}
+function chalElapsed(run){return ((run.stop||Date.now())-run.t0)/1000}
+function chalSplits(run){return run.laps.map((t,i)=>Math.round((t-(i?run.laps[i-1]:run.t0))/1000))}
+function splitsHTML(sp,t0off){if(!sp.length)return "";let cum=0;const rows=sp.map((v,i)=>{cum+=v;return `<li><span>Runde ${i+1}</span><b>${mmss(v)}</b><small>${mmss(cum)}</small></li>`});
+  const best=Math.min(...sp);return `<ol class="chsplits">${rows.reverse().join("")}</ol><p class="hint">Schnellste Runde: ${mmss(best)} · Ø ${mmss(sp.reduce((a,b)=>a+b,0)/sp.length)}</p>`}
+function chalRender(){const it=chalIt();if(!it){closeChal();return}const C=CHAL[it.id],run=it.run,m=chalEl();const ex=exById(it.id)||{};const vid=((it.v&&it.v.length?it.v:ex.v)||[])[0];
+  const head=`<header class="chhead"><div><div class="eyebrow">Challenge</div><h2 id="chTitle">${nameHTML(it.n)}</h2></div><button type="button" class="iconbtn" data-chx aria-label="Schliessen">✕</button></header>`;
+  const round=C.m==="amrap"?`<p class="chround">${C.round.map(([n,t])=>`<span><b>${n}</b> ${esc(t)}</span>`).join("")}</p>`:`<p class="chround"><span>Bei «up» oben, bei «down» tief halten – so lange du kannst.</span></p>`;
+  let body;
+  if(chal.view!=null){const e=(it.log||[])[chal.view];if(!e){chal.view=null;chalRender();return}const ch=e.ch||{};
+    body=`<p class="chres1"><b>${esc(chTxt(ch))}</b>${ch.m==="amrap"?` in ${mmss(ch.t)} Min.`:""}${e.pr?" 🏆":""}</p>${ch.m==="amrap"?splitsHTML(ch.sp||[]):""}
+      <div class="chacts"><button type="button" class="primary" data-chx>Schliessen</button><button type="button" class="warn" data-chdel="${chal.view}">Ergebnis löschen</button></div>`}
+  else if(!run)body=`${round}<div class="chclock"><b data-el>0:00</b><small>${C.m==="amrap"?`${minTxt(C.dur)} Min. Zeit`:`Ziel ${minTxt(C.max)} Min.`}</small></div>
+      <button type="button" class="chbig" data-chgo>▶ Start</button>
+      ${vid?`<a class="chvid" href="${esc(vid)}" target="_blank" rel="noopener">${C.m==="hold"?"Song / Video öffnen ↗":"Video ansehen ↗"}</a>`:""}
+      <p class="hint">Die Stoppuhr läuft weiter, auch wenn du die App kurz verlässt.</p>`;
+  else if(run.fin){const t=chalElapsed(run);
+    body=C.m==="amrap"?`<p class="chres1"><b>${run.laps.length} Runden</b> in ${mmss(t)} Min.</p>
+        <label class="chpart">Wiederholungen der angefangenen Runde<input type="number" inputmode="numeric" min="0" max="${C.round.reduce((a,x)=>a+x[0],0)-1}" value="0" data-chpart></label>
+        ${splitsHTML(chalSplits(run))}<div class="chacts"><button type="button" class="primary" data-chsave>Speichern</button><button type="button" class="warn" data-chabort>Verwerfen</button></div>`
+      :`<p class="chres1"><b>${mmss(t)} Min.</b>${t>=C.max?" – geschafft! 🎉":""}</p><div class="chacts"><button type="button" class="primary" data-chsave>Speichern</button><button type="button" class="warn" data-chabort>Verwerfen</button></div>`}
+  else body=C.m==="amrap"?`${round}<div class="chclock"><b data-el>0:00</b><small data-rem></small><small data-cur></small></div>
+      <button type="button" class="chbig" data-chlap>✓ Runde ${run.laps.length+1} fertig</button>
+      <div data-sp>${splitsHTML(chalSplits(run))}</div>
+      <div class="chacts">${run.laps.length?`<button type="button" data-chundo>Letzte Runde zurück</button>`:""}<button type="button" data-chend>Jetzt beenden</button><button type="button" class="warn" data-chabort>Abbrechen</button></div>`
+    :`${round}<div class="chclock"><b data-el>0:00</b><small data-rem></small></div>
+      <button type="button" class="chbig stop" data-chend>✋ Abgesetzt</button>
+      <div class="chacts"><button type="button" class="warn" data-chabort>Abbrechen</button></div>`;
+  m.innerHTML=`<div class="chin">${head}${body}</div>`;chalTick()}
+function chalTick(){const it=chalIt();if(!it||!it.run||it.run.fin||chal.view!=null)return;const run=it.run,C=CHAL[it.id],m=chalEl();const lim=C.m==="amrap"?C.dur:C.max,el=chalElapsed(run);
+  if(el>=lim){run.stop=run.t0+lim*1000;run.fin=1;save();beep();if(navigator.vibrate)try{navigator.vibrate([300,120,300])}catch(e){}chalWake(false);chalRender();return}
+  if(C.m==="amrap"&&lim-el<=60&&!run.w1){run.w1=1;save();beep()}
+  const q=k=>m.querySelector(k);if(q("[data-el]"))q("[data-el]").textContent=mmss(el);
+  if(q("[data-rem]"))q("[data-rem]").textContent=C.m==="amrap"?`noch ${mmss(lim-el)}`:`Ziel ${mmss(lim)} Min.`;
+  if(q("[data-cur]"))q("[data-cur]").textContent=`Runde ${run.laps.length+1}: ${mmss((Date.now()-(run.laps.length?run.laps[run.laps.length-1]:run.t0))/1000)}`}
+function chalClick(e){const it=chalIt();const b=e.target.closest("button");if(e.target===chalEl()){closeChal();return}if(!b||!it)return;const run=it.run;
+  if(b.hasAttribute("data-chx")){closeChal();return}
+  if(b.hasAttribute("data-chgo")){it.run={t0:Date.now(),laps:[]};save();chalWake(true);if(navigator.vibrate)try{navigator.vibrate(40)}catch(_){}chalRender();return}
+  if(b.hasAttribute("data-chlap")&&run){run.laps.push(Date.now());save();if(navigator.vibrate)try{navigator.vibrate(30)}catch(_){}chalRender();return}
+  if(b.hasAttribute("data-chundo")&&run){run.laps.pop();save();chalRender();return}
+  if(b.hasAttribute("data-chend")&&run){run.stop=Date.now();run.fin=1;save();chalWake(false);chalRender();return}
+  if(b.hasAttribute("data-chabort")){if(!confirm("Challenge verwerfen? Die Zeit wird nicht gespeichert."))return;delete it.run;save();chalWake(false);chalRender();return}
+  if(b.hasAttribute("data-chdel")){if(!confirm("Dieses Ergebnis löschen?"))return;it.log.splice(+b.dataset.chdel,1);save();closeChal();flash("Ergebnis gelöscht");return}
+  if(b.hasAttribute("data-chsave")&&run){const C=CHAL[it.id],t=Math.round(chalElapsed(run));let entry;
+    if(C.m==="amrap"){const inp=chalEl().querySelector("[data-chpart]");const x=Math.max(0,Math.min(+inp.max||29,parseInt(inp.value,10)||0));
+      entry={st:"ok",v:String(run.laps.length),ch:{m:"amrap",r:run.laps.length,x,sp:chalSplits(run),t}};if(!x)delete entry.ch.x}
+    else entry={st:"ok",v:String(t),ch:{m:"hold",t}};
+    it.log=it.log||[];const pr=prCheck(it,entry);if(pr)entry.pr=1;it.log.push(entry);delete it.run;save();closeChal();if(pr)showPR(pr);else flash(`Gespeichert: ${chTxt(entry.ch)}`)}}
 function showPR(txt){const t=document.getElementById("prToast");t.innerHTML=`<b>🏆 Neuer Bestwert!</b><span>${esc(txt)}</span>`;t.classList.add("show");if(navigator.vibrate)try{navigator.vibrate([60,40,60])}catch(e){}
   clearTimeout(showPR.t);showPR.t=setTimeout(()=>t.classList.remove("show"),3200)}
 /* Pausen-Timer */
