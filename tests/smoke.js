@@ -204,6 +204,13 @@ for(const lang of ['de','en']){
       if(!await p.evaluate(()=>!!document.querySelector('#repBox [data-f=rep]')))errs.push(`[planung/${lang}] Wiederholung im Training fehlt`);
       else{await p.selectOption('#repBox [data-f=rep]','w2');await p.click('#repSave');await p.waitForTimeout(500);
         if(!await p.evaluate(id=>(D.slots.find(x=>x.id===id)||{}).repeat==='w2',sid))errs.push(`[planung/${lang}] Wiederholung im Training nicht gespeichert`)}}
+    /* Spiele einer Mannschaft von swissunihockey.ch übernehmen (Abruf simuliert) und Saison-Zeitstrahl */
+    {const r=await p.evaluate(async()=>{const t=myTeams()[0];const k=CZW.dk(CZW.addDays(new Date(),3));let g=[{id:'g1',d:k,s:'19:00',place:'Halle Davos',home:'Davos',away:'Chur',opp:'Chur',team:'U16'}];
+        CZW.suTeamGames=async()=>g;await setTeamSu(t,{id:1,name:'U16',club:'Davos'});await importGames(t,true);g=[Object.assign({},g[0],{s:'20:00'})];await importGames(t,true);
+        const L=D.ses.filter(x=>x.extra&&x.extra.su==='g1');return [L.length,L[0]&&L[0].kind,L[0]&&L[0].start_time].join()});
+      if(r!=='1,spiel,20:00')errs.push(`[planung/${lang}] Spiele von swissunihockey.ch nicht übernommen (${r})`)}
+    await p.evaluate(()=>location.hash='#woche');await p.waitForTimeout(400);await snap(p,lang,'planung-saison');
+    if(!await p.evaluate(()=>document.querySelectorAll('.tl .tlw').length>30&&!!document.querySelector('.tl .tlw.now')&&!!document.querySelector('.tl .tld.d-g')))errs.push(`[planung/${lang}] Saison-Zeitstrahl fehlt`);
     /* Simulation: erfundene Daten, Empfehlungen für alle Szenarien */
     for(const sc of ['normal','spiel','muede','spike']){await go(p,O+'planung/?demo='+sc+'#woche');await p.waitForTimeout(700);
       if(!await p.evaluate(()=>!!document.querySelector('.demo-ban')&&document.querySelectorAll('.ses').length>=5))errs.push(`[planung/${lang}] Simulation ${sc} leer`)}
