@@ -1190,5 +1190,61 @@
  [
   "{0} · Linie {1}",
   "{0} · Line {1}"
+ ],
+ [
+  "{0} Min. · so viele Runden wie möglich",
+  "{0} min · as many rounds as possible"
+ ],
+ [
+  "bis {0} Min. durchhalten",
+  "hold up to {0} min"
+ ],
+ [
+  "{0} Runden + {1} Wdh",
+  "{0} rounds + {1} reps"
+ ],
+ [
+  "{0} Runden",
+  "{0} rounds"
+ ],
+ [
+  "Ø {0} pro Runde",
+  "avg {0} per round"
+ ],
+ [
+  "Runde {0}",
+  "Round {0}"
+ ],
+ [
+  "✓ Runde {0} fertig",
+  "✓ Round {0} done"
+ ],
+ [
+  "noch {0}",
+  "{0} left"
+ ],
+ [
+  "Ziel {0} Min.",
+  "goal {0} min"
+ ],
+ [
+  "Runde {0}: {1}",
+  "Round {0}: {1}"
+ ],
+ [
+  "{0} Min. Zeit",
+  "{0} min"
+ ],
+ [
+  "Schnellste Runde: {0} · Ø {1}",
+  "Fastest round: {0} · avg {1}"
+ ],
+ [
+  "in {0} Min.",
+  "in {0} min"
+ ],
+ [
+  "Ergebnis {0}: {1}. Details",
+  "Result {0}: {1}. Details"
  ]
 ]

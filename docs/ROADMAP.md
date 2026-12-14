@@ -118,6 +118,7 @@ Off-Season mit 3 Wochen Steigerung. Trainings in 2+ Tagen bekommen eine Prognose
 | 21b | Linien (Planung → Linien): Spielsystem 2:1:2, M-System, 2:2:1, 1:2:2 auf dem Feld (`SYSTEMS`), Spieler ziehen oder antippen, Vorschlag aus Positionen (`autoLines`), pro Spieler mögliche/bevorzugte Position und Stockauslage (`team_player_info`, SQL-Teil 14), Linien in Einheit, Präsentieren und Druck (fehlende Spieler durchgestrichen) | ✅ |
 | 21c | Wiederholung der Trainings: einmalig, wöchentlich, alle 2 Wochen, monatlich (gleicher Wochentag wie das erste Datum, z. B. 1. Montag), optional «bis» (SQL-Teil 15, `CZW.slotOn` für Planung und Plan der Spieler) | ✅ |
 | 21d | Linien: ganzes Feld mit beiden Toren, Aufstellungen nach Calvins Skizze (M-System gespiegelt), Goalie als Position jeder Linie (G) plus Ersatzgoalie, keine Verbindungslinien. Jedes Training hält seine Linien fest (`extra.lines`); ein neues Training übernimmt die Linien vom letzten, wer fehlt ist grau und lässt sich antippen und ersetzen | ✅ |
+| W1 | Workout: Kategorie «Challenges» – Bring Sally Up (Liegestütze halten, Stoppuhr bis 3:30) und Cindy (20 Min. AMRAP 5 Klimmzüge/10 Liegestütze/15 Kniebeugen, Runde antippen, Zeit pro Runde, Reste der angefangenen Runde), Ergebnis als Satz mit Bestwert und Verlauf | ✅ |
 | 22 | Taktiktafel mit Animation | offen |
 | 23 | Saisonplanung (Phasen, Blöcke, Wochenschwerpunkt) | offen |
 | 24 | Rollen im Staff | offen |

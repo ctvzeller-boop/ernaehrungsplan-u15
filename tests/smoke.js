@@ -12,6 +12,7 @@ const MOCK=fs.readFileSync(path.join(__dirname,'mock-supabase.js'),'utf8');
 const TYPES={'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml'};
 /* Einheit wie ein Coach-Link kodieren (#e=y…) */
 const enc=o=>'y'+zlib.deflateRawSync(Buffer.from(JSON.stringify(o)),{level:9}).toString('base64url');
+const CHALS={t:'Test Challenge',a:'Test',f:'Test',i:['cindy','sallyup']};
 const SESSION={t:'Test Beine',a:'Test',f:'Test',i:['warmup',{i:'hipthrustbb',s:'3'},'splitsq','rdl',{i:'calf21'},'abs11']};
 const dkey=d=>d.toISOString().slice(0,10),ago=n=>dkey(new Date(Date.now()-n*864e5));
 const freshDB=()=>({users:[{id:'coach',email:'coach@x.ch',pw:'secret1',name:'Calvin',coach:true},{id:'finn',email:'f@x.ch',pw:'secret1',name:'Finn Kessler'}],
@@ -93,6 +94,22 @@ for(const lang of ['de','en']){
   for(const m of ['stats','edit','train']){if(await tryClick(p,`[data-mode="${m}"]`))await snap(p,lang,'workout-'+m)}
   await p.evaluate(()=>openPick());await p.waitForTimeout(300);await snap(p,lang,'workout-uebung-hinzufuegen');
   await go(p,O+'training/');await p.waitForTimeout(800);await snap(p,lang,'workout-neu-geladen');
+
+  /* Challenges: Cindy (Runden antippen, Zeit pro Runde) und Bring Sally Up (halten) */
+  await go(p,O+'training/#e='+enc(CHALS));await p.waitForTimeout(1200);await tryClick(p,'[data-mode="train"]');await p.waitForTimeout(300);
+  if(!await tryClick(p,'[data-chal]'))errs.push(`[workout/${lang}] Challenge-Knopf fehlt`);
+  else{await p.click('#chalModal [data-chgo]');await p.evaluate(()=>{const it=cur().items.find(x=>x.id==='cindy');it.run.t0-=300000;save()});
+    for(let i=0;i<3;i++){await p.click('#chalModal [data-chlap]');await p.waitForTimeout(80)}
+    await snap(p,lang,'workout-cindy');
+    await p.evaluate(()=>{const it=cur().items.find(x=>x.id==='cindy');it.run.t0-=1200000;save()});await p.waitForTimeout(600);
+    if(!await p.evaluate(()=>!!document.querySelector('#chalModal [data-chsave]')))errs.push(`[workout/${lang}] Cindy endet nicht nach 20 Minuten`);
+    await p.fill('#chalModal [data-chpart]','12');await p.click('#chalModal [data-chsave]');await p.waitForTimeout(300);
+    const r=await p.evaluate(()=>{const e=(cur().items.find(x=>x.id==='cindy').log||[])[0];return e&&e.ch?[e.ch.r,e.ch.x,e.ch.sp.length].join():''});
+    if(r!=='3,12,3')errs.push(`[workout/${lang}] Cindy-Ergebnis falsch (${r})`);
+    await p.click('[data-chal] >> nth=1');await p.click('#chalModal [data-chgo]');await p.evaluate(()=>{const it=cur().items.find(x=>x.id==='sallyup');it.run.t0-=95000;save()});
+    await p.click('#chalModal [data-chend]');await p.waitForTimeout(100);await p.click('#chalModal [data-chsave]');await p.waitForTimeout(300);
+    const h=await p.evaluate(()=>{const e=(cur().items.find(x=>x.id==='sallyup').log||[])[0];return e&&e.ch?e.ch.t:0});if(h<95||h>97)errs.push(`[workout/${lang}] Sally-Up-Zeit falsch (${h})`);
+    await snap(p,lang,'workout-challenges')}
   await c.close();
   /* Start */
   c=await ctx(b,lang,freshDB(),{width:1100,height:900});p=await c.newPage();watch(p,'start',lang);

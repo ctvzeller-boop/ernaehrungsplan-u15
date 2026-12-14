@@ -92,7 +92,7 @@ Die Start-Seite prüft mit `cz_sql_version()`, ob die nötigen SQL-Teile ausgef�
 
 Alles in `training/exercises.js`:
 1. Zeile in `EX`: `["id","English Name (Deutscher Name)","kategorie","Sätze","Wdh/Zeit","Pause","RIR","Ausführung",[Videos]]`
-   Kategorien: `warm`, `plyo`, `beine`, `ober`, `rumpf`, `cardio`. Videos mit `Y("id")` (YouTube) oder `YS("id")` (Shorts).
+   Kategorien: `warm`, `plyo`, `beine`, `ober`, `rumpf`, `cardio`, `chall` (Challenges: Ablauf in `CHAL`, `hold` = halten mit Stoppuhr, `amrap` = Runden antippen mit Zeit pro Runde). Videos mit `Y("id")` (YouTube) oder `YS("id")` (Shorts).
 2. `MAT` (Belastung `kw`/`gew`/`band` + Material, `?` = optional, `|` = oder), `MUS` (Muskeln, erster = Hauptmuskel;
    genaue Namen in Klammern, Kommas in Klammern sind erlaubt), `FOC` (Fokus), `ALT` (Alternativen), `GRP` (Gruppe in der Liste).
 3. Gleiche Bewegung mit anderem Gerät? Als eigene Übung anlegen und in `FAM` als Variante eintragen (eigener Verlauf je Variante).
