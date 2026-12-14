@@ -1370,5 +1370,25 @@
  [
   "Die Tabelle ist gerade nicht erreichbar ({0}). Falls das so bleibt: Die Supabase-Funktion «swissunihockey» muss neu bereitgestellt werden (siehe Einstellungen).",
   "The table is not reachable right now ({0}). If this persists: the Supabase function “swissunihockey” needs to be redeployed (see settings)."
+ ],
+ [
+  "{0} abgemeldet",
+  "{0} unregistered"
+ ],
+ [
+  "Abgemeldet ({0})",
+  "Unregistered ({0})"
+ ],
+ [
+  "abgemeldet · {0}",
+  "unregistered · {0}"
+ ],
+ [
+  "{0}/{1} · {2} abgem.",
+  "{0}/{1} · {2} unreg."
+ ],
+ [
+  "Kritische zuerst · Belastung = letzte 7 Tage im Vergleich zum 4-Wochen-Schnitt · Präsenz = Trainings der letzten 8 Wochen",
+  "Critical first · Load = last 7 days vs. the 4-week average · Attendance = trainings of the last 8 weeks"
  ]
 ]
