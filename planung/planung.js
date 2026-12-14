@@ -358,7 +358,8 @@ function teamEditDlg(tid){const t=teamById(tid);if(!t)return;let color=t.color||
     <label>Saisonphase<select data-f="phase">${PHASES.map(([k,n])=>`<option value="${k}" ${(t.phase||"saison")===k?"selected":""}>${esc(n)}</option>`).join("")}</select></label></div>
     <fieldset><legend>Farbe</legend><div class="colors">${COLORS.map(c=>`<button type="button" class="cbtn" data-c="${c}" style="background:${c}" aria-pressed="${color===c}" aria-label="Farbe ${c}"></button>`).join("")}</div></fieldset></div>
     ${SQLV<14&&!DEMO?`<p class="hint">Die Gruppe wird erst mit SQL-Teil 14 gespeichert (⚙ Einstellungen).</p>`:""}
-    <div class="acts"><button type="button" class="btn primary" data-ok>Speichern</button></div>`,d=>{const v=k=>d.querySelector(`[data-f=${k}]`);
+    <div class="acts"><button type="button" class="btn ghost danger" data-del>Team löschen</button><button type="button" class="btn primary" data-ok>Speichern</button></div>`,d=>{const v=k=>d.querySelector(`[data-f=${k}]`);
+    d.querySelector("[data-del]").addEventListener("click",async()=>{if(await deleteTeam(tid))d.close()});
     d.querySelectorAll("[data-c]").forEach(b=>b.addEventListener("click",()=>{color=b.dataset.c;d.querySelectorAll("[data-c]").forEach(x=>x.setAttribute("aria-pressed",x===b))}));
     d.querySelector("[data-ok]").addEventListener("click",async()=>{const name=v("name").value.trim()||t.name;const club=v("club").value.trim();
       const patch={name,kind:v("kind").value,phase:v("phase").value,color};if(SQLV>=14||DEMO)patch.lines=Object.assign({},t.lines||{},{club});
@@ -456,8 +457,13 @@ function viewTeams(openId){if(openId){OPEN.add(openId);saveOpen()}const teams=my
     else if(a==="color"){await updTeam(tid,{color:b.dataset.color});viewTeams()}
     else if(a==="rmc"){const cid=b.dataset.cid;if(!confirm((cid===me.id?"Dich selbst":cname(cid))+" als Coach entfernen?"))return;const r=await sb.from("team_coaches").delete().eq("team_id",tid).eq("coach_id",cid);
       if(r.error){alert(r.error.message);return}D.tc=D.tc.filter(x=>!(x.team_id===tid&&x.coach_id===cid));viewTeams()}
-    else if(a==="del-team"){const t=teamById(tid);if(!confirm(`Team «${t.name}» mit allen Trainings und Plänen löschen?`))return;const r=await sb.from("teams").delete().eq("id",tid);
-      if(r.error){alert(r.error.message);return}D.teams=D.teams.filter(x=>x.id!==tid);D.tc=D.tc.filter(x=>x.team_id!==tid);D.tp=D.tp.filter(x=>x.team_id!==tid);D.slots=D.slots.filter(x=>x.team_id!==tid);D.ses=D.ses.filter(x=>x.team_id!==tid);viewTeams()}}}
+    else if(a==="del-team")deleteTeam(tid)}}
+/* Team löschen (mit allen Trainings, Spielen und Plänen; die Spielerkonten bleiben) */
+async function deleteTeam(tid){const t=teamById(tid);if(!t)return false;
+  if(!confirm(`Team «${t.name}» mit allen Trainings, Spielen und Plänen löschen? Die Spieler und ihre Konten bleiben erhalten.`))return false;
+  if(!DEMO){const r=await sb.from("teams").delete().eq("id",tid);if(r.error){alert("Konnte das Team nicht löschen: "+r.error.message);return false}}
+  D.teams=D.teams.filter(x=>x.id!==tid);D.tc=D.tc.filter(x=>x.team_id!==tid);D.tp=D.tp.filter(x=>x.team_id!==tid);D.slots=D.slots.filter(x=>x.team_id!==tid);D.ses=D.ses.filter(x=>x.team_id!==tid);
+  if(UI.team===tid){UI.team="all";try{saveUI()}catch(e){}}toast("Team «"+t.name+"» gelöscht");viewTeams();return true}
 
 /* ---------- Trainings: alle wiederkehrenden Trainings, Spieler per Häkchen zuweisen ---------- */
 let slotSaveT={};

@@ -486,3 +486,4 @@ details.fbself{margin:0 0 10px;font-size:.9rem}details.fbself p{margin:4px 0}
 details.club>summary .grpadd{margin-left:2px;flex:none;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:1.15rem;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0}
 details.club>summary .grpadd:hover{border-color:var(--accent);color:var(--accent)}.gpick{display:flex;flex-direction:column;gap:6px;max-height:min(40vh,320px);overflow:auto;padding:2px 0}
 .hint.err{color:var(--warn);font-weight:600}
+.acts .btn.danger{color:var(--warn);margin-right:auto}

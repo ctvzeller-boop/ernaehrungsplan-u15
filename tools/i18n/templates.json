@@ -1458,5 +1458,17 @@
  [
   "{0} L",
   "{0} L"
+ ],
+ [
+  "Team «{0}» mit allen Trainings, Spielen und Plänen löschen? Die Spieler und ihre Konten bleiben erhalten.",
+  "Delete team «{0}» with all trainings, games and plans? The players and their accounts are kept."
+ ],
+ [
+  "Konnte das Team nicht löschen: {0}",
+  "Could not delete the team: {0}"
+ ],
+ [
+  "Team «{0}» gelöscht",
+  "Team «{0}» deleted"
  ]
 ]
