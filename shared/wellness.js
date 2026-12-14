@@ -138,17 +138,21 @@ function suParseGames(j,team){const data=(j&&j.data)||j||{};const H=(data.header
     out.push({id,d,s,place:(T[ip]||"").trim(),home,away,opp,team:team.name,league:iL>=0?T[iL]:""})});return out}
 let suBusy=false;
 async function suSync(force){const st=load();const su=st.su;if(!su||!(su.teams||[]).length||suBusy)return;if(!force&&su.t&&Date.now()-su.t<6*36e5)return;suBusy=true;
-  try{const all=[];for(const tm of su.teams){const base=`games?mode=team&team_id=${encodeURIComponent(tm.id)}&season=${suSeason()}`;const j=await suGet(base);all.push(...suParseGames(j,tm));
-      for(const dir of ["prev","next"]){let cur=j,seen=new Set();for(let i=0;i<8;i++){const ctx=cur&&cur.data&&cur.data.slider&&cur.data.slider[dir]&&cur.data.slider[dir].set_in_context;if(!ctx)break;
-        const q=Object.entries(ctx).map(([k,v])=>encodeURIComponent(k)+"="+encodeURIComponent(v)).join("&");if(seen.has(q))break;seen.add(q);cur=await suGet(base+"&"+q);all.push(...suParseGames(cur,tm))}}}
+  try{const all=[];for(const tm of su.teams)all.push(...await suTeamGames(tm));
     const uniq=new Map();all.forEach(g=>uniq.set(g.team+"|"+g.id,g));all.length=0;all.push(...uniq.values());
     const from=dk(addDays(new Date(),-14));const st2=load();st2.su=Object.assign({},st2.su,{t:Date.now(),err:null,games:all.filter(g=>g.d>=from).sort((a,b)=>(a.d+a.s).localeCompare(b.d+b.s)).slice(0,60)});save(st2);
     document.dispatchEvent(new CustomEvent("czw-team"))}
   catch(e){const st2=load();if(st2.su){st2.su.err=String(e&&e.message||e);st2.su.t=Date.now()-5*36e5;save(st2,true)}}finally{suBusy=false}}
+/* Alle Spiele einer Mannschaft in dieser Saison (mit Blättern vor/zurück); auch für die Planung der Coaches */
+async function suTeamGames(tm){const all=[];const base=`games?mode=team&team_id=${encodeURIComponent(tm.id)}&season=${suSeason()}`;const j=await suGet(base);all.push(...suParseGames(j,tm));
+  for(const dir of ["prev","next"]){let cur=j,seen=new Set();for(let i=0;i<12;i++){const ctx=cur&&cur.data&&cur.data.slider&&cur.data.slider[dir]&&cur.data.slider[dir].set_in_context;if(!ctx)break;
+    const q=Object.entries(ctx).map(([k,v])=>encodeURIComponent(k)+"="+encodeURIComponent(v)).join("&");if(seen.has(q))break;seen.add(q);cur=await suGet(base+"&"+q);all.push(...suParseGames(cur,tm))}}
+  const u=new Map();all.forEach(g=>u.set(g.id,g));return [...u.values()].sort((a,b)=>(a.d+a.s).localeCompare(b.d+b.s))}
 function suGames(){return ((load().su||{}).games)||[]}
 /* Auswahl: Verein suchen, Mannschaften ankreuzen */
-function openSuSetup(onDone){const st=load();const cur=(st.su&&st.su.teams)||[];let clubs=null,club=null,teams=[];const sel=new Map(cur.map(t=>[String(t.id),t]));
-  open(`<h2 id="czwTitle">Meine Mannschaften</h2><p class="czw-hint">Wähle deinen Verein und die Mannschaften, in denen du spielst. Die Spiele (Anpfiff, Halle, Gegner) kommen dann automatisch von swissunihockey.ch.</p>
+/* opts.onPick(teams): nur auswählen, nichts beim Spieler speichern (Planung: Mannschaft eines Teams verbinden); opts.cur = schon gewählt */
+function openSuSetup(onDone,opts){opts=opts||{};const st=load();const cur=opts.onPick?(opts.cur||[]):((st.su&&st.su.teams)||[]);let clubs=null,club=null,teams=[];const sel=new Map(cur.map(t=>[String(t.id),t]));
+  open(`<h2 id="czwTitle">${opts.onPick?"Mannschaft bei swissunihockey.ch":"Meine Mannschaften"}</h2><p class="czw-hint">${opts.onPick?"Wähle den Verein und die Mannschaft. Ihre Spiele (Anpfiff, Halle, Gegner) werden dann als Spiele in die Planung übernommen.":"Wähle deinen Verein und die Mannschaften, in denen du spielst. Die Spiele (Anpfiff, Halle, Gegner) kommen dann automatisch von swissunihockey.ch."}</p>
     ${cur.length?`<p class="czw-hint">Gewählt: <b>${cur.map(t=>esc(t.club+" – "+t.name)).join(", ")}</b></p>`:""}
     <label class="czw-note">Verein suchen<input type="search" data-su="q" placeholder="z. B. Davos" autocomplete="off"></label>
     <div class="czw-su" data-su="list"><p class="czw-hint">Vereine werden geladen …</p></div>
@@ -168,7 +172,7 @@ function openSuSetup(onDone){const st=load();const cur=(st.su&&st.su.teams)||[];
     let cached=null;try{cached=JSON.parse(localStorage.getItem("cz-su-clubs")||"null")}catch(e){}
     if(cached&&cached.s===suSeason()&&Date.now()-cached.t<7*864e5){clubs=cached.list;drawClubs()}
     else suGet(`clubs?season=${suSeason()}`).then(j=>{clubs=suEntries(j,"club_id").sort((a,b)=>a.name.localeCompare(b.name,"de"));try{localStorage.setItem("cz-su-clubs",JSON.stringify({t:Date.now(),s:suSeason(),list:clubs}))}catch(e){}drawClubs()}).catch(e=>{L.innerHTML="";fail(e)});
-    const fin=teamsArr=>{const st2=load();st2.su=Object.assign({},st2.su||{},{cfg:Date.now(),t:0,teams:teamsArr,games:teamsArr.length?((st2.su||{}).games||[]).filter(g=>teamsArr.some(x=>x.name===g.team)):[]});save(st2);close();
+    const fin=teamsArr=>{if(opts.onPick){close();opts.onPick(teamsArr);return}const st2=load();st2.su=Object.assign({},st2.su||{},{cfg:Date.now(),t:0,teams:teamsArr,games:teamsArr.length?((st2.su||{}).games||[]).filter(g=>teamsArr.some(x=>x.name===g.team)):[]});save(st2);close();
       flash(null,teamsArr.length?"Mannschaften gespeichert ✓":"Mannschaften entfernt");suSync(true).then(()=>onDone&&onDone());onDone&&onDone()};
     m.querySelector('[data-su=save]').addEventListener("click",()=>fin([...sel.values()]));
     const cl=m.querySelector('[data-su=clear]');if(cl)cl.addEventListener("click",()=>fin([]))})}
@@ -466,5 +470,5 @@ function status(st){st={days:(st&&st.days)||{},rpe:(st&&st.rpe)||{},comp:(st&&st
   if(ago!=null&&ago>=3)why.y.push(ago+" Tage kein Check");
   const z=why.r.length?"r":why.o.length?"o":why.y.length?"y":"g";return {z,why:[...why.r,...why.o,...why.y],last,lastK,ago,lr,open}}
 window.CZW={KEY,load,save,attach,merge,pull,status,loadRatio,dk,parseDk,addDays,fmtDur,LIK,LIKSHORT,MENT,AGREE,mentalDue,PAIN,RPE,TAGS,TAGN,REG,REGN,painZone,rpeZone,compLabel,lastScore,openComps,daysSince,advice,
-  hasConsent,openConsent,wipe,sessionsFor,unrated,loads,teamList,teamOn,teamSync,slotOn,teamHTML,suSync,suGames,suParseGames,openSuSetup,gymMin,openCheck,openComplaint,openRpe,rpeBlockHTML,bindRpeBlock,cardHTML,bindCard,histHTML,setStatsHref:h=>{opts0.statsHref=h}};
+  hasConsent,openConsent,wipe,sessionsFor,unrated,loads,teamList,teamOn,teamSync,slotOn,suTeamGames,teamHTML,suSync,suGames,suParseGames,openSuSetup,gymMin,openCheck,openComplaint,openRpe,rpeBlockHTML,bindRpeBlock,cardHTML,bindCard,histHTML,setStatsHref:h=>{opts0.statsHref=h}};
 })();

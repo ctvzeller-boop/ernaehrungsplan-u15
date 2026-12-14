@@ -129,13 +129,33 @@ function viewWeek(){const teams=myTeams();if(UI.team!=="all"&&!teams.some(t=>t.i
         return `<a class="ses${s.cancelled?" off":""}${s.kind==="spiel"?" game":""}" href="#s/${esc(skey(s))}" style="--tc:${esc((t&&t.color)||"var(--accent)")}"><span class="tm">${esc(s.start_time||"")}${s.end_time?"–"+esc(s.end_time):""}</span>
           <b class="tt">${esc(s.title||"Training")}</b><span class="tn">${esc(t?t.name:"")}${s.place?" · "+esc(s.place):""}</span>
           <span class="meta"><span class="np">${n} Spieler</span>${zBar(s.players)}${s.kind==="spiel"?`<span class="tag game">Spiel</span>`:""}${(()=>{if(s.cancelled||s.kind==="spiel"||s.date<CZW.dk(new Date()))return "";const R=recommend(s);return R.level!=null?`<span class="rc lv${R.level}" title="Empfehlung">${esc(R.name)}</span>`:""})()}${s.cancelled?`<span class="tag off">fällt aus</span>`:s.kind==="spiel"?"":pm?`<span class="tag">Ablauf ${pm} Min.</span>`:`<span class="tag empty">kein Ablauf</span>`}</span></a>`}).join(""):`<p class="none">–</p>`}</section>`});
-  main().innerHTML=h+`</div>${!DEMO&&SQLV===12?`<section class="card sql13"><h2>Datenbank ergänzen (Teil 13)</h2><p class="hint">Für «Teams einteilen» (Position, Stärke, Goalie-Rotation) braucht es den SQL-Teil 13: kopieren, in Supabase im SQL Editor einfügen, «Run», Seite neu laden. Alles andere funktioniert auch ohne.</p>
+  main().innerHTML=h+`</div>${seasonHTML(UI.team)}${!DEMO&&SQLV===12?`<section class="card sql13"><h2>Datenbank ergänzen (Teil 13)</h2><p class="hint">Für «Teams einteilen» (Position, Stärke, Goalie-Rotation) braucht es den SQL-Teil 13: kopieren, in Supabase im SQL Editor einfügen, «Run», Seite neu laden. Alles andere funktioniert auch ohne.</p>
       <p><button type="button" class="btn primary sm" id="cp13">SQL kopieren</button> <a class="btn sm" href="https://supabase.com/dashboard/project/momvxwtwrciwrkepkeig/sql/new" target="_blank" rel="noopener">Supabase öffnen ↗</a></p></section>`:""}${DEMO?"":`<p class="hint simlink"><a href="?demo">Simulation ansehen</a> – Belastungsempfehlung mit erfundenen Spielern ausprobieren</p>`}`;
   main().querySelectorAll("[data-team]").forEach(b=>b.addEventListener("click",()=>{UI.team=b.dataset.team;saveUI();viewWeek()}));
   main().querySelectorAll("[data-w]").forEach(b=>b.addEventListener("click",()=>{const v=+b.dataset.w;UI.week=v?CZW.addDays(UI.week,7*v):wstart(new Date());viewWeek()}));
   main().querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click",()=>newSessionDlg(b.dataset.add)));
+  main().querySelectorAll("[data-tlw]").forEach(b=>b.addEventListener("click",()=>{UI.week=CZW.parseDk(b.dataset.tlw);viewWeek();scrollTo({top:0,behavior:"smooth"})}));
+  {const sc=$("#tlScroll"),cur=sc&&sc.querySelector(".tlw.now");if(sc&&cur)sc.scrollLeft=Math.max(0,cur.offsetLeft-sc.clientWidth/2+cur.offsetWidth/2)}
   const c13=$("#cp13");if(c13)c13.addEventListener("click",()=>fetch("../supabase/teil-13-teams-einteilen.sql").then(r=>r.text()).then(t=>navigator.clipboard.writeText(t)).then(()=>toast("Kopiert ✓")).catch(()=>toast("Kopieren nicht möglich")))}
 
+/* ---------- Saison-Zeitstrahl (Woche, unten) ----------
+   Spalte = Woche (Mo–So), Feld = Tag: Spiel, Training, fällt aus, frei. Balken oben = geplante Belastung der Woche
+   (Σ Dauer × geplante Anstrengung, Spiel ohne Angabe = 8, Training = 5) im Vergleich zum Median der Saison: leicht / normal / streng. */
+function seasonHTML(team){const today=CZW.dk(new Date()),ss=CZW.parseDk(seasonStart(today)),se=new Date(ss.getFullYear()+1,3,30);
+  const weeks=[];for(let w=wstart(ss);w<=se;w=CZW.addDays(w,7)){const days=[...Array(7)].map((_,i)=>{const d=CZW.addDays(w,i),k=CZW.dk(d),L=sessionsOn(d,team).filter(x=>x.date===k);const act=L.filter(x=>!x.cancelled);
+      const ty=act.some(x=>x.kind==="spiel")?"g":act.length?"t":L.length?"x":"f";return {k,d,ty,L:act}});
+    const load=days.reduce((a,x)=>a+x.L.reduce((b,y)=>b+(durOf(y)||90)*(y.planned_rpe!=null?y.planned_rpe:y.kind==="spiel"?8:5),0),0);weeks.push({w,days,load})}
+  const nz=weeks.map(x=>x.load).filter(v=>v>0).sort((a,b)=>a-b);const med=nz.length?nz[Math.floor(nz.length/2)]:0;
+  const cls=v=>!v?"lv-0":v<med*.75?"lv-1":v>med*1.25?"lv-3":"lv-2";const curW=CZW.dk(wstart(new Date()));
+  const games=weeks.flatMap(x=>x.days).filter(x=>x.ty==="g"),gp=games.filter(x=>x.k<today).length,ws=weeks.findIndex(x=>CZW.dk(x.w)===curW);
+  const mon=["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];const sel=CZW.dk(UI.week);
+  const tip=x=>x.L.length?x.L.map(y=>`${y.start_time||""} ${y.title||"Training"}`).join(", "):x.ty==="x"?"fällt aus":"frei";
+  return `<section class="card tl"><header><h2>Saison ${ss.getFullYear()}/${String(ss.getFullYear()+1).slice(2)}</h2><span class="hint">${ws>=0?`Woche ${ws+1} von ${weeks.length} · `:""}${games.length?`${gp} von ${games.length} Spielen gespielt`:"noch keine Spiele"}</span></header>
+    <div class="tlscroll" id="tlScroll"><div class="tlgrid">${weeks.map(x=>{const k=CZW.dk(x.w),first=x.days.find(y=>y.d.getDate()<=7&&y.d.getDate()>=1&&y.d.getDay()===1)||x.days.find(y=>y.d.getDate()===1);
+      return `<button type="button" class="tlw ${cls(x.load)}${k===curW?" now":""}${k===sel?" sel":""}" data-tlw="${k}" title="KW ${isoWeek(x.w)} · ${fmtD(x.w)}" aria-label="KW ${isoWeek(x.w)} ab ${fmtD(x.w)}">
+        <span class="tlm">${x.days.some(y=>y.d.getDate()===1)||k===CZW.dk(wstart(ss))?esc(mon[(x.days.find(y=>y.d.getDate()===1)||x.days[0]).d.getMonth()]):""}</span><span class="tlb"></span>
+        ${x.days.map(y=>`<span class="tld d-${y.ty}${y.k===today?" td":""}" title="${esc(DAYN[y.d.getDay()]+" "+fmtD(y.d)+": "+tip(y))}"></span>`).join("")}</button>`}).join("")}</div></div>
+    <p class="tlleg"><span class="tld d-g"></span>Spiel <span class="tld d-t"></span>Training <span class="tld d-f"></span>frei <span class="tld d-x"></span>fällt aus · Woche: <span class="tlb lv-1"></span>leicht <span class="tlb lv-2"></span>normal <span class="tlb lv-3"></span>streng · Woche antippen = öffnen</p></section>`}
 function newSessionDlg(date){const teams=myTeams();const t0=UI.team!=="all"?UI.team:teams[0].id;
   dlg(`<h2>Training oder Spiel</h2><p class="hint">Einmalig (Zusatztraining, Spiel, Termin) oder wiederkehrend: wöchentlich, alle 2 Wochen oder monatlich.</p>
     <div class="form"><div class="chips" role="radiogroup" aria-label="Art"><button type="button" class="chip" data-kind="training" aria-pressed="true">Training</button><button type="button" class="chip" data-kind="spiel" aria-pressed="false">Spiel</button></div><label>Team<select data-f="team">${teams.map(t=>`<option value="${esc(t.id)}" ${t.id===t0?"selected":""}>${esc(t.name)}</option>`).join("")}</select></label>
@@ -224,6 +244,22 @@ function newTeamDlg(){dlg(`<h2>Neues Team</h2><div class="form"><label>Name<inpu
       const t={id:uid(),name,kind:d.querySelector("[data-f=kind]").value,color:COLORS[myTeams().length%COLORS.length],phase:"saison",created_by:me.id};
       const r=await sb.from("teams").insert(t);if(r.error){alert("Konnte das Team nicht anlegen: "+r.error.message);return}
       D.teams.push(t);if(!D.tc.some(x=>x.team_id===t.id&&x.coach_id===me.id))D.tc.push({team_id:t.id,coach_id:me.id});OPEN.add(t.id);saveOpen();d.close();location.hash="#teams";render()})})}
+/* ---------- Spiele einer Mannschaft von swissunihockey.ch (Coach) ----------
+   Verbindung in teams.lines.su = {id, name, club, clubId, t}. Spiele als team_sessions kind «spiel» mit extra.su = Spiel-ID (neu laden aktualisiert Datum, Zeit, Ort). */
+async function setTeamSu(t,su){t.lines=Object.assign({},t.lines||{},{su:{id:su.id,name:su.name,club:su.club,clubId:su.clubId,t:0}});if(DEMO||SQLV<14)return;
+  const r=await sb.from("teams").update({lines:t.lines}).eq("id",t.id);if(r.error)toast("Nicht gespeichert: "+r.error.message)}
+async function importGames(t,silent){const su=t&&(t.lines||{}).su;if(!su)return;let games;
+  try{games=await CZW.suTeamGames(su)}catch(e){if(!silent)toast("swissunihockey.ch ist gerade nicht erreichbar ("+(e&&e.message||e)+")");return}
+  const out=[];const end=s=>{const m=toMin(s);if(m==null)return null;const e=m+120;return String(Math.floor(e/60)%24).padStart(2,"0")+":"+String(e%60).padStart(2,"0")};
+  games.forEach(g=>{let x=D.ses.find(y=>y.team_id===t.id&&y.extra&&y.extra.su===g.id);const title=g.opp?"Spiel gegen "+g.opp:(g.home+" – "+g.away);
+    if(!x){x={id:uid(),team_id:t.id,slot_id:null,players:teamPlayers(t.id),guests:[],plan:[],notes:"",planned_rpe:null,cancelled:false,kind:"spiel",extra:{}};D.ses.push(x)}
+    Object.assign(x,{date:g.d,start_time:g.s||null,end_time:g.s?end(g.s):null,title,place:g.place||null,kind:"spiel"});x.extra=Object.assign({},x.extra,{su:g.id,home:g.home,away:g.away,league:g.league||""});out.push(x)});
+  t.lines=Object.assign({},t.lines,{su:Object.assign({},su,{t:Date.now()})});
+  if(!DEMO){if(out.length){const r=await sb.from("team_sessions").upsert(out.map(sesRow));if(r.error){toast("Spiele nicht gespeichert: "+r.error.message);return}}
+    await sb.from("teams").update({lines:t.lines}).eq("id",t.id)}
+  if(!silent)toast(out.length?out.length+" Spiele geladen ✓":"Keine Spiele gefunden")}
+/* beim Öffnen: verbundene Teams höchstens alle 12 h still aktualisieren */
+async function autoImportGames(){for(const t of myTeams()){const su=(t.lines||{}).su;if(su&&(!su.t||Date.now()-su.t>12*36e5))await importGames(t,true)}}
 function teamHTML(t){const ps=teamPlayers(t.id).sort((a,b)=>ZORD[stOf(a).z]-ZORD[stOf(b).z]||byName(a,b)),cs=teamCoaches(t.id),sl=slotsOf(t.id).filter(x=>x.active!==false);
   return `<details class="team" data-tid="${esc(t.id)}" style="--tc:${esc(t.color||"var(--accent)")}" ${OPEN.has(t.id)?"open":""}>
    <summary><span class="tsw"></span><span class="tsm"><b>${esc(t.name)}</b><span>${esc(KINDN[t.kind]||"Team")} · ${esc((PHASES.find(x=>x[0]===(t.phase||"saison"))||[,""])[1])} · ${ps.length} Spieler · ${sl.length} Trainings/Woche</span></span>${zBar(ps)}<span class="chev" aria-hidden="true">›</span></summary>
@@ -232,6 +268,9 @@ function teamHTML(t){const ps=teamPlayers(t.id).sort((a,b)=>ZORD[stOf(a).z]-ZORD
      <div class="pchips2">${ps.map(p=>`<span class="pc">${dot(stOf(p).z)}<span>${esc(pname(p))}</span><button type="button" data-act="rmp" data-tid="${esc(t.id)}" data-pid="${esc(p)}" aria-label="${esc(pname(p))} entfernen">✕</button></span>`).join("")||`<span class="hint">Noch keine Spieler.</span>`}</div>
      <p><button type="button" class="btn sm primary" data-act="pick" data-tid="${esc(t.id)}">Spieler auswählen (${D.players.length} registriert)</button></p>
      <label class="search"><span class="sr">Spieler hinzufügen</span><input type="search" data-psearch="${esc(t.id)}" placeholder="+ Spieler hinzufügen: Name suchen …" autocomplete="off"></label><div class="hits" data-hits="${esc(t.id)}"></div></div>
+    <div class="tsec"><h3>Spiele <span class="hint">swissunihockey.ch</span></h3>${(()=>{const su=(t.lines||{}).su;const n=D.ses.filter(x=>x.team_id===t.id&&x.kind==="spiel"&&x.extra&&x.extra.su).length;
+      return su?`<p><b>${esc(su.club+" – "+su.name)}</b> · ${n} Spiele${su.t?` · geladen ${esc(new Date(su.t).toLocaleDateString("de-CH"))}`:""}</p><p><button type="button" class="btn sm primary" data-act="su-load" data-tid="${esc(t.id)}">Spiele neu laden</button> <button type="button" class="btn sm ghost" data-act="su-link" data-tid="${esc(t.id)}">Andere Mannschaft</button></p>`
+        :`<p class="hint">Verbinde das Team mit seiner Mannschaft bei swissunihockey.ch: Alle Spiele der Saison (Anpfiff, Halle, Gegner) kommen dann automatisch als Spiele in die Planung – auch in den Plan der Spieler.</p><p><button type="button" class="btn sm primary" data-act="su-link" data-tid="${esc(t.id)}"${SQLV<14&&!DEMO?" disabled":""}>Mit swissunihockey.ch verbinden</button></p>`})()}</div>
     <div class="tsec"><h3>Trainings</h3>
      <div class="slotl">${sl.map(x=>`<button type="button" class="slotb" data-act="slot" data-tid="${esc(t.id)}" data-sid="${esc(x.id)}"><b>${esc(slotLabel(x))}</b> ${esc(x.title)}${repShort(x)?` <i class="rep">${esc(repShort(x))}</i>`:""}<span>${(x.players||[]).length} Spieler${x.place?" · "+esc(x.place):""}</span></button>`).join("")}
       <button type="button" class="slotb add" data-act="new-slot" data-tid="${esc(t.id)}">+ Training</button></div>
@@ -288,6 +327,8 @@ function viewTeams(openId){if(openId){OPEN.add(openId);saveOpen()}const teams=my
     else if(a==="addp"){if(await addPlayer(tid,b.dataset.pid)){viewTeams();const i=main().querySelector(`[data-psearch="${tid}"]`);i&&i.focus()}}
     else if(a==="rmp"){if(await removePlayer(tid,b.dataset.pid))viewTeams()}
     else if(a==="slot")slotDlg(tid,D.slots.find(x=>x.id===b.dataset.sid));else if(a==="new-slot")slotDlg(tid,null);
+    else if(a==="su-link"){const t=teamById(tid),su=(t.lines||{}).su;CZW.openSuSetup(null,{cur:su?[su]:[],onPick:async arr=>{const pick=arr[arr.length-1];if(!pick)return;await setTeamSu(t,pick);await importGames(t);viewTeams()}})}
+    else if(a==="su-load"){b.disabled=true;importGames(teamById(tid)).then(()=>viewTeams())}
     else if(a==="color"){await updTeam(tid,{color:b.dataset.color});viewTeams()}
     else if(a==="rmc"){const cid=b.dataset.cid;if(!confirm((cid===me.id?"Dich selbst":cname(cid))+" als Coach entfernen?"))return;const r=await sb.from("team_coaches").delete().eq("team_id",tid).eq("coach_id",cid);
       if(r.error){alert(r.error.message);return}D.tc=D.tc.filter(x=>!(x.team_id===tid&&x.coach_id===cid));viewTeams()}
@@ -1107,5 +1148,6 @@ async function sbStart(){try{sb=window.supabase.createClient(SB_URL,SB_KEY,{auth
     <p><button type="button" class="btn primary" id="cpSql">SQL kopieren</button> <a class="btn" href="https://supabase.com/dashboard/project/momvxwtwrciwrkepkeig/sql/new" target="_blank" rel="noopener">Supabase öffnen ↗</a></p><pre id="sqlTxt" class="sql">wird geladen …</pre>`);
     fetch("../supabase/teil-12-teams-planung.sql").then(r=>r.text()).then(t=>{$("#sqlTxt").textContent=t}).catch(()=>{});
     $("#cpSql").addEventListener("click",()=>{navigator.clipboard&&navigator.clipboard.writeText($("#sqlTxt").textContent).then(()=>toast("Kopiert ✓"))});return}
-  READY=true;render()}
+  READY=true;render();
+  autoImportGames().then(()=>{if(/^#?(woche|teams|trainings)?$/.test(location.hash))render()}).catch(()=>{})}
 {let n=0;const go=()=>{if(DEMO){startDemo();return}if(window.supabase&&window.supabase.createClient){sbStart();return}if(++n<100)setTimeout(go,100);else msg(`<p class="empty">Keine Verbindung. Bist du online?</p>`)};go()}

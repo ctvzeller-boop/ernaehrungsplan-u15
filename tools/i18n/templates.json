@@ -1306,5 +1306,45 @@
  [
   "Team C · Linie {0}",
   "Team C · Line {0}"
+ ],
+ [
+  "Saison {0}/{1}",
+  "Season {0}/{1}"
+ ],
+ [
+  "Woche {0} von {1} · {2} von {3} Spielen gespielt",
+  "Week {0} of {1} · {2} of {3} games played"
+ ],
+ [
+  "Woche {0} von {1} · noch keine Spiele",
+  "Week {0} of {1} · no games yet"
+ ],
+ [
+  "{0} von {1} Spielen gespielt",
+  "{0} of {1} games played"
+ ],
+ [
+  "{0} Spiele geladen ✓",
+  "{0} games loaded ✓"
+ ],
+ [
+  "Spiele nicht gespeichert: {0}",
+  "Games not saved: {0}"
+ ],
+ [
+  "{0} Spiele · geladen {1}",
+  "{0} games · loaded {1}"
+ ],
+ [
+  "KW {0} · {1}",
+  "Wk {0} · {1}"
+ ],
+ [
+  "KW {0} ab {1}",
+  "Wk {0} from {1}"
+ ],
+ [
+  "swissunihockey.ch ist gerade nicht erreichbar ({0})",
+  "swissunihockey.ch is not reachable right now ({0})"
  ]
 ]

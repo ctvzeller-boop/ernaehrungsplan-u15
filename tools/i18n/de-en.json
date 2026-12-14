@@ -2442,5 +2442,19 @@
  "Ältere anzeigen": "Show older",
  "Ablauf ✓": "Plan ✓",
  "Wiederholung, Zeit und Ort gelten für alle Termine dieser Serie.": "Repetition, time and place apply to all dates of this series.",
- "Wird es wiederkehrend, ist dieses Training der erste Termin.": "If it becomes recurring, this training is the first date."
+ "Wird es wiederkehrend, ist dieses Training der erste Termin.": "If it becomes recurring, this training is the first date.",
+ "Spiele neu laden": "Reload games",
+ "Andere Mannschaft": "Other team",
+ "Mit swissunihockey.ch verbinden": "Connect to swissunihockey.ch",
+ "Verbinde das Team mit seiner Mannschaft bei swissunihockey.ch: Alle Spiele der Saison (Anpfiff, Halle, Gegner) kommen dann automatisch als Spiele in die Planung – auch in den Plan der Spieler.": "Connect the team to its swissunihockey.ch team: all games of the season (face-off, venue, opponent) then appear automatically as games in the planning – also in the players' plan.",
+ "Keine Spiele gefunden": "No games found",
+ "Mannschaft bei swissunihockey.ch": "Team on swissunihockey.ch",
+ "Wähle den Verein und die Mannschaft. Ihre Spiele (Anpfiff, Halle, Gegner) werden dann als Spiele in die Planung übernommen.": "Choose the club and the team. Its games (face-off, venue, opponent) are then added to the planning.",
+ "frei": "free",
+ "fällt aus · Woche:": "cancelled · Week:",
+ "streng · Woche antippen = öffnen": "hard · tap a week to open",
+ "noch keine Spiele": "no games yet",
+ "Mär": "Mar",
+ "Okt": "Oct",
+ "Dez": "Dec"
 }

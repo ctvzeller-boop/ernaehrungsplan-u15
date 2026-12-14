@@ -393,3 +393,16 @@ details.ldet .slot{cursor:pointer}
 .repbox{margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .repbox .btnrow{margin-top:6px}
 .upl.past a{opacity:.85}
+/* Saison-Zeitstrahl */
+.tl header{flex-wrap:wrap}
+.tlscroll{overflow-x:auto;padding:4px 2px 8px;scrollbar-width:thin}
+.tlgrid{display:flex;gap:3px;width:max-content}
+.tlw{display:flex;flex-direction:column;gap:2px;align-items:center;padding:2px;border:1px solid transparent;border-radius:6px;background:none;cursor:pointer;min-width:0}
+.tlw.now{border-color:var(--ink)}.tlw.sel{background:var(--accent-soft)}
+.tlm{font-size:.62rem;color:var(--muted);height:12px;line-height:12px;white-space:nowrap}
+.tlb{display:block;width:14px;height:6px;border-radius:3px;background:var(--line)}
+.lv-0 .tlb,.tlb.lv-0{background:var(--line)}.lv-1 .tlb,.tlb.lv-1{background:#3fae6b}.lv-2 .tlb,.tlb.lv-2{background:#d9a514}.lv-3 .tlb,.tlb.lv-3{background:#d9534a}
+.tld{display:block;width:14px;height:14px;border-radius:3px;background:var(--line)}
+.tld.d-t{background:#3b7dd8}.tld.d-g{background:#e0602f}.tld.d-f{background:color-mix(in srgb,var(--line) 60%,transparent)}.tld.d-x{background:repeating-linear-gradient(45deg,#999 0 2px,transparent 2px 4px)}
+.tld.td{outline:2px solid var(--ink);outline-offset:1px}
+.tlleg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:.78rem;color:var(--muted);margin:6px 0 0}.tlleg .tld,.tlleg .tlb{display:inline-block;vertical-align:middle;margin-right:2px}
