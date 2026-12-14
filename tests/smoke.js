@@ -182,8 +182,10 @@ for(const lang of ['de','en']){
     await p.click('[data-sys="2-2-1"]');await p.waitForTimeout(300);
     if(!await p.evaluate(()=>D.ses.some(x=>x.extra&&x.extra.lines&&x.extra.lines.system==='M'&&x.date<CZW.dk(new Date()))))errs.push(`[planung/${lang}] Linien vergangener Trainings nicht festgehalten`);
     if(!await p.evaluate(()=>!!document.getElementById('lastL')))errs.push(`[planung/${lang}] «Linien vom letzten Training übernehmen» fehlt`);
+    /* erwartet: das System des letzten vorbeigegangenen Trainings mit Linien (je nach Uhrzeit nicht immer «M») */
+    const lastSys=await p.evaluate(()=>{const t=myTeams().find(x=>x.id===UI.team)||myTeams().sort((a,b)=>teamPlayers(b.id).length-teamPlayers(a.id).length)[0];const ls=lastLinesSession(t);return ls?ls.extra.lines.system:'M'});
     await p.click('#lastL');await p.waitForTimeout(300);
-    if(!await p.evaluate(()=>!document.getElementById('lastL')&&!!document.querySelector('[data-sys=M][aria-pressed=true]')))errs.push(`[planung/${lang}] Linien vom letzten Training nicht übernommen`);
+    if(!await p.evaluate(sys=>!document.getElementById('lastL')&&!!document.querySelector(`[data-sys="${sys}"][aria-pressed=true]`),lastSys))errs.push(`[planung/${lang}] Linien vom letzten Training nicht übernommen`);
     /* Training: wer fehlt, ist grau und lässt sich ersetzen */
     await p.click('#autoL');await p.waitForTimeout(300);
     const sk=await p.evaluate(()=>{const t=myTeams().find(x=>x.id===UI.team)||myTeams().sort((a,b)=>teamPlayers(b.id).length-teamPlayers(a.id).length)[0];
@@ -250,6 +252,13 @@ for(const lang of ['de','en']){
         await p.fill('#dlg [data-f=name]','U16 Davos');await p.click('#dlg [data-ok]');await p.waitForTimeout(600);await snap(p,lang,'planung-gruppe-plus');
         if(!await p.evaluate(()=>[...document.querySelectorAll('details.club[data-club="UHC Davos"] details.team')].length===2))errs.push(`[planung/${lang}] Neues Team nicht in der Gruppe`)}
       else errs.push(`[planung/${lang}] «+» neben der Gruppe fehlt`)}
+    /* «+ Gruppe»: neue Gruppe (z. B. Verband) mit einem bestehenden und einem neuen Team; «Verein» ist keine Art mehr */
+    if(await tryClick(p,'[data-act=new-group]')){
+      if(await p.evaluate(()=>!!document.querySelector('#dlg [data-f=kind] option[value=verein]')))errs.push(`[planung/${lang}] «Verein» noch als Art wählbar`);
+      await p.fill('#dlg [data-f=gname]','UVSGA');await p.check('#dlg label.chk:has-text("U16 Davos") input');await p.fill('#dlg [data-f=tname]','U18 Auswahl');await snap(p,lang,'planung-neue-gruppe');
+      await p.click('#dlg [data-ok]');await p.waitForTimeout(700);
+      if(!await p.evaluate(()=>document.querySelectorAll('details.club[data-club="UVSGA"] details.team').length===2))errs.push(`[planung/${lang}] Neue Gruppe nicht angelegt`)}
+    else errs.push(`[planung/${lang}] «+ Gruppe» fehlt`);
     await p.evaluate(()=>location.hash='#woche');await p.waitForTimeout(400);await snap(p,lang,'planung-saison');
     if(!await p.evaluate(()=>document.querySelectorAll('.tl .tlw').length>30&&!!document.querySelector('.tl .tlw.now')&&!!document.querySelector('.tl .tld.d-g')))errs.push(`[planung/${lang}] Saison-Zeitstrahl fehlt`);
     /* Simulation: erfundene Daten, Empfehlungen für alle Szenarien */
