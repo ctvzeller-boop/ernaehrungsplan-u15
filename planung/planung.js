@@ -7,8 +7,10 @@ const SB_URL="https://momvxwtwrciwrkepkeig.supabase.co",SB_KEY="sb_publishable_m
 const UI_KEY="cz-planung-ui";
 const DAYN=["So","Mo","Di","Mi","Do","Fr","Sa"],DAYL=["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"];
 const WDORDER=[1,2,3,4,5,6,0];
-const KINDS=[["rlz","Leistungszentrum"],["auswahl","Auswahl"],["verein","Verein"],["verband","Verband"],["team","Team"],["gruppe","Gruppe"]];
+const KINDS=[["rlz","Leistungszentrum"],["auswahl","Auswahl"],["verein","Verein"],["verband","Verband"],["team","Team"],["gruppe","Trainingsgruppe"]];
 const KINDN=Object.fromEntries(KINDS);
+/* Art eines Teams zur Auswahl: Verein und Verband sind keine Art mehr, sondern eine Gruppe (nur bei alten Teams noch sichtbar) */
+function kindOpts(cur){return KINDS.filter(([k])=>!["verein","verband"].includes(k)||k===cur).map(([k,n])=>`<option value="${k}" ${cur===k?"selected":""}>${esc(n)}</option>`).join("")}
 const PHASES=[["vorbereitung","Vorbereitung"],["saison","Saison (Spiele)"],["off","Off-Season / Übergang"]];
 /* Kategorien der Unihockey-Übungen (Filter wie bei den Gym-Übungen) */
 const DCATS=[["warm","Warm-up"],["akt","Aktivierung"],["technik","Technik"],["pass","Pass"],["abschluss","Abschluss"],["spielform","Spielform"],["taktik","Taktik"],["goalie","Goalie"],["kondi","Kondition"],["speed","Schnelligkeit"],["regen","Regeneration"]];
@@ -277,9 +279,26 @@ async function addPlayer(tid,pid){if(D.tp.some(x=>x.team_id===tid&&x.player_id==
 async function removePlayer(tid,pid){if(!confirm(pname(pid)+" aus «"+teamById(tid).name+"» entfernen?"))return false;const r=await sb.from("team_players").delete().eq("team_id",tid).eq("player_id",pid);
   if(r.error){alert(r.error.message);return false}D.tp=D.tp.filter(x=>!(x.team_id===tid&&x.player_id===pid));return true}
 async function updTeam(tid,v){const t=teamById(tid);Object.assign(t,v);const r=await sb.from("teams").update(v).eq("id",tid);if(r.error)toast("Nicht gespeichert: "+r.error.message);else toast("gespeichert ✓")}
+/* Neue Gruppe (Verein, Verband …): Name, bestehende Teams hineinnehmen und/oder gleich ein neues Team anlegen */
+function newGroupDlg(){const T=myTeams().slice().sort((a,b)=>a.name.localeCompare(b.name,"de"));
+  dlg(`<h2>Neue Gruppe</h2><p class="hint">Eine Gruppe ist ein Verein, ein Verband (z. B. UVSGA), eine Auswahl oder eine andere Gruppe. Darin ordnest du deine Teams.</p>
+    <div class="form"><label>Name der Gruppe<input data-f="gname" placeholder="z. B. UHC Davos, UVSGA, Auswahl GR"></label>
+    ${T.length?`<fieldset><legend>Bestehende Teams in die Gruppe nehmen</legend><div class="pick2 gpick">${T.map(t=>`<label class="chk"><input type="checkbox" data-gt="${esc(t.id)}"> ${esc(t.name)}${clubOf(t)?` <span class="hint">(${esc(clubOf(t))})</span>`:""}</label>`).join("")}</div></fieldset>`:""}
+    <label>Neues Team in der Gruppe <span class="hint">optional</span><input data-f="tname" placeholder="z. B. U16, Damen, U18 Auswahl"></label>
+    <label>Art des neuen Teams<select data-f="kind">${kindOpts("team")}</select></label></div>
+    ${SQLV<14&&!DEMO?`<p class="hint">Die Gruppe wird erst mit SQL-Teil 14 gespeichert (⚙ Einstellungen).</p>`:""}
+    <p class="hint err" data-f="err" hidden></p><div class="acts"><button type="button" class="btn primary" data-ok>Gruppe anlegen</button></div>`,d=>{const v=k=>d.querySelector(`[data-f=${k}]`);
+    d.querySelector("[data-ok]").addEventListener("click",async()=>{const g=v("gname").value.trim(),tn=v("tname").value.trim();const ids=[...d.querySelectorAll("[data-gt]:checked")].map(x=>x.dataset.gt);
+      const err=t=>{const e=v("err");e.textContent=t;e.hidden=false};
+      if(!g)return err("Bitte einen Namen für die Gruppe eingeben.");if(!ids.length&&!tn)return err("Wähle mindestens ein bestehendes Team oder gib ein neues Team ein.");
+      for(const id of ids){const t=teamById(id);const lines=Object.assign({},t.lines||{},{club:g});if(DEMO)t.lines=lines;else if(SQLV>=14)await updTeam(id,{lines})}
+      if(tn){const t={id:uid(),name:tn,kind:v("kind").value,color:COLORS[myTeams().length%COLORS.length],phase:"saison",created_by:me.id};if(SQLV>=14||DEMO)t.lines={club:g};
+        const r=await sb.from("teams").insert(t);if(r.error){err("Konnte das Team nicht anlegen: "+r.error.message);return}
+        D.teams.push(t);if(!D.tc.some(x=>x.team_id===t.id&&x.coach_id===me.id))D.tc.push({team_id:t.id,coach_id:me.id})}
+      CLUBX.delete(g);d.close();location.hash="#teams";render();toast("Gruppe «"+g+"» angelegt ✓")})})}
 function newTeamDlg(group){group=group||"";dlg(`<h2>Neues Team</h2><div class="form"><label>Name<input data-f="name" placeholder="z. B. RLZ Davos, U16, Montagsgruppe"></label>
      ${groupField(group)}
-     <label>Art<select data-f="kind">${KINDS.map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join("")}</select></label></div>
+     <label>Art<select data-f="kind">${kindOpts("team")}</select></label></div>
      <div class="acts"><button type="button" class="btn primary" data-ok>Anlegen</button></div>`,d=>{
     d.querySelector("[data-ok]").addEventListener("click",async()=>{const name=d.querySelector("[data-f=name]").value.trim();if(!name)return;
       const t={id:uid(),name,kind:d.querySelector("[data-f=kind]").value,color:COLORS[myTeams().length%COLORS.length],phase:"saison",created_by:me.id};
@@ -317,7 +336,7 @@ function clubsHTML(teams){const by=new Map();teams.forEach(t=>{const c=clubOf(t)
 function teamEditDlg(tid){const t=teamById(tid);if(!t)return;let color=t.color||COLORS[0];
   dlg(`<h2>Team bearbeiten</h2><div class="form"><label>Name<input data-f="name" value="${esc(t.name)}"></label>
     ${groupField(clubOf(t))}
-    <div class="row2"><label>Art<select data-f="kind">${KINDS.map(([k,n])=>`<option value="${k}" ${t.kind===k?"selected":""}>${esc(n)}</option>`).join("")}</select></label>
+    <div class="row2"><label>Art<select data-f="kind">${kindOpts(t.kind)}</select></label>
     <label>Saisonphase<select data-f="phase">${PHASES.map(([k,n])=>`<option value="${k}" ${(t.phase||"saison")===k?"selected":""}>${esc(n)}</option>`).join("")}</select></label></div>
     <fieldset><legend>Farbe</legend><div class="colors">${COLORS.map(c=>`<button type="button" class="cbtn" data-c="${c}" style="background:${c}" aria-pressed="${color===c}" aria-label="Farbe ${c}"></button>`).join("")}</div></fieldset></div>
     ${SQLV<14&&!DEMO?`<p class="hint">Die Gruppe wird erst mit SQL-Teil 14 gespeichert (⚙ Einstellungen).</p>`:""}
@@ -359,7 +378,7 @@ function teamHTML(t){const ps=teamPlayers(t.id).sort((a,b)=>ZORD[stOf(a).z]-ZORD
      ${slotsOf(t.id).some(x=>x.active===false)?`<p class="hint">Pausiert: ${slotsOf(t.id).filter(x=>x.active===false).map(x=>`<button type="button" class="linkb" data-act="slot" data-tid="${esc(t.id)}" data-sid="${esc(x.id)}">${esc(slotLabel(x)+" "+x.title)}</button>`).join(", ")}</p>`:""}</div>
     <details class="tset"><summary>Einstellungen und Coaches</summary><div class="form">
      <div class="row3"><label>Name<input data-tf="name" data-tid="${esc(t.id)}" value="${esc(t.name)}"></label>
-      <label>Art<select data-tf="kind" data-tid="${esc(t.id)}">${KINDS.map(([k,n])=>`<option value="${k}" ${t.kind===k?"selected":""}>${esc(n)}</option>`).join("")}</select></label>
+      <label>Art<select data-tf="kind" data-tid="${esc(t.id)}">${kindOpts(t.kind)}</select></label>
       <label>Saisonphase<select data-tf="phase" data-tid="${esc(t.id)}">${PHASES.map(([k,n])=>`<option value="${k}" ${(t.phase||"saison")===k?"selected":""}>${esc(n)}</option>`).join("")}</select></label></div>
      <div class="colors" role="group" aria-label="Farbe">${COLORS.map(c=>`<button type="button" class="cbtn" data-act="color" data-tid="${esc(t.id)}" data-color="${c}" style="background:${c}" aria-pressed="${(t.color||COLORS[0])===c}" aria-label="Farbe ${c}"></button>`).join("")}</div>
      <div><b class="lbl">Coaches</b> ${cs.map(c=>`<span class="pc"><span>${esc(cname(c))}${c===me.id?" (ich)":""}</span>${cs.length>1?`<button type="button" data-act="rmc" data-tid="${esc(t.id)}" data-cid="${esc(c)}" aria-label="Coach entfernen">✕</button>`:""}</span>`).join(" ")}</div>
@@ -387,7 +406,7 @@ function pickPlayersDlg(tid){const t=teamById(tid),cur=new Set(teamPlayers(tid))
       d.close();OPEN.add(tid);saveOpen();toast((add.length||rm.length)?`${t.name}: +${add.length} / −${rm.length}`:"Keine Änderung");render()})})}
 function viewTeams(openId){if(openId){OPEN.add(openId);saveOpen()}const teams=myTeams(),mine=myTeamIds();const other=D.teams.filter(t=>!mine.has(t.id));
   const assigned=new Set(D.tp.filter(x=>mine.has(x.team_id)).map(x=>x.player_id));const free=D.players.filter(p=>!assigned.has(p.player_id)).sort((a,b)=>(a.name||"").localeCompare(b.name||"","de"));
-  main().innerHTML=tabs("teams")+`<div class="bar"><div class="btnrow"><button type="button" class="btn primary sm" data-act="new-team">+ Team</button>${teams.length?`<button type="button" class="btn sm" data-act="open-all">Alle aufklappen</button><button type="button" class="btn sm" data-act="close-all">Alle zuklappen</button>`:""}</div></div>
+  main().innerHTML=tabs("teams")+`<div class="bar"><div class="btnrow"><button type="button" class="btn primary sm" data-act="new-team">+ Team</button><button type="button" class="btn sm" data-act="new-group">+ Gruppe</button>${teams.length?`<button type="button" class="btn sm" data-act="open-all">Alle aufklappen</button><button type="button" class="btn sm" data-act="close-all">Alle zuklappen</button>`:""}</div></div>
    ${teams.length?clubsHTML(teams):`<section class="card"><p class="empty">Noch kein Team. Ein Team kann ein Leistungszentrum, ein Vereinsteam, eine Auswahl eines Verbands oder eine Trainingsgruppe sein. Mehrere Coaches können dasselbe Team planen.</p></section>`}
    ${teams.length&&free.length?`<section class="card"><header><h2>Ohne Team <span class="cnt">${free.length}</span></h2><span class="hint">Registrierte Spieler, die in keinem deiner Teams sind</span></header>
      <ul class="freel">${free.map(p=>`<li>${dot(stOf(p.player_id).z)}<span class="pn">${esc(p.name||p.email)}</span><select data-assign="${esc(p.player_id)}" aria-label="Team zuweisen"><option value="">Team zuweisen …</option>${teams.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select></li>`).join("")}</ul></section>`:""}
@@ -406,6 +425,7 @@ function viewTeams(openId){if(openId){OPEN.add(openId);saveOpen()}const teams=my
     if(r.error){alert("Konnte den Coach nicht hinzufügen: "+r.error.message);return}D.tc.push({team_id:tid,coach_id:cid});viewTeams()}));
   m.onclick=async e=>{const b=e.target.closest("[data-act]");if(!b||!m.contains(b))return;const a=b.dataset.act,tid=b.dataset.tid;
     if(a==="new-team"){e.preventDefault();newTeamDlg(b.dataset.club)}
+    else if(a==="new-group")newGroupDlg();
     else if(a==="open-all"){teams.forEach(t=>OPEN.add(t.id));CLUBX.clear();saveOpen();viewTeams()}else if(a==="close-all"){OPEN.clear();saveOpen();viewTeams()}
     else if(a==="pick")pickPlayersDlg(tid);
     else if(a==="addp"){if(await addPlayer(tid,b.dataset.pid)){viewTeams();const i=main().querySelector(`[data-psearch="${tid}"]`);i&&i.focus()}}
