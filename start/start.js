@@ -74,7 +74,8 @@ function dots(id){const i=info[id]||{},nb=i.plan&&i.plan.data&&i.plan.data.tpl?O
   return `<span class="dots">${wDot(id)}<span class="dot c-plan${i.nut?" on":""}" title="Plan">${ICON.plan}${i.nut?" ✓":""}</span><span class="dot c-tr${i.tr&&i.tr.length?" on":""}" title="Trainings">${ICON.tr} ${i.tr?i.tr.length:0}</span></span>`}
 function viewCoach(){const plans=nutPlans(),S=trSessions();
   let h=`<div class="who"><div><h1>Spieler</h1><p class="hint" style="margin:0">Coach: <b>${esc(uname())}</b></p></div><button type="button" class="btn sm" id="acOut">Abmelden</button></div>
-  <a class="plancard" href="../planung/"><span class="ic" aria-hidden="true">📋</span><span><b>Planung</b><span>Teams, Trainings, Teilnehmer, Bereitschaft und Ablauf – auch fürs iPad und zum Drucken</span></span><span aria-hidden="true">→</span></a>
+  <div id="today">${todayHTML()}</div>
+  <a class="plancard" href="../planung/"><span class="ic" aria-hidden="true">📋</span><span><b>Planung</b><span>Teams, Trainings, Linien, Teilnehmer, Bereitschaft und Ablauf – auch fürs iPad und zum Drucken</span></span><span aria-hidden="true">→</span></a>
   <p class="lead">Wähle einen Spieler und schick ihm seinen Plan (Woche mit Schule, Trainings, Schlaf und Essen) und Trainings. Er sieht alles sofort, wenn er mit seinem Konto angemeldet ist.</p>`;
   if(noNut||oldList)h+=sqlCard();else if(needG)h+=sqlCardG();else if(needW)h+=sqlCardW();
   if(!players.length)h+=`<div class="card"><h2>Noch keine Spieler</h2><p>Schick deinen Spielern diesen Link. Sie erstellen dort ihr Konto und erscheinen dann hier:</p><p><b>${esc(location.origin+location.pathname)}</b></p><div class="acts"><button type="button" class="btn" id="copyStart">Link kopieren</button></div></div>`;
@@ -83,7 +84,38 @@ function viewCoach(){const plans=nutPlans(),S=trSessions();
     if(groups.length)h=h.replace('<div id="plist">','<p class="hint" style="margin:-2px 0 8px">Tipp: Spieler mit der Maus in eine andere Gruppe ziehen.</p><div id="plist">');
     if(sel&&players.some(p=>p.player_id===sel))h+=playerPanel(plans,S);
     h+=groupsCard(S)}
-  $("app").innerHTML=h}
+  $("app").innerHTML=h;if(!TODAY.t||Date.now()-TODAY.t>60000)loadToday()}
+/* ---------- Coach: «Heute» – nächste Trainings und Spiele, wer fehlt, wer rot ist ----------
+   Liest Teams, Trainings (Slots), Einheiten und Abmeldungen der eigenen Teams (wie die Planung). */
+let TODAY={t:0,ev:[],err:null};
+async function loadToday(){if(!window.CZW||!sb||!user)return;try{
+  const tc=await sb.from("team_coaches").select("team_id").eq("coach_id",user.id);if(tc.error)throw tc.error;const ids=(tc.data||[]).map(x=>x.team_id);
+  if(!ids.length){TODAY={t:Date.now(),ev:[],none:true};paintToday();return}
+  const from=CZW.dk(new Date()),to=CZW.dk(CZW.addDays(new Date(),7));const soft=q=>q.then(r=>r.error?{data:[]}:r,()=>({data:[]}));
+  const [tm,sl,ts,ab]=await Promise.all([sb.from("teams").select("id,name,color").in("id",ids),sb.from("slots").select("*").in("team_id",ids),sb.from("team_sessions").select("*").in("team_id",ids).gte("date",from).lte("date",to),soft(sb.from("absences").select("*").in("team_id",ids).gte("date",from))]);
+  const T=Object.fromEntries((tm.data||[]).map(t=>[t.id,t]));const saved=ts.data||[],abs=ab.data||[],ev=[];
+  for(let d=CZW.parseDk(from);d<=CZW.parseDk(to);d=CZW.addDays(d,1)){const k=CZW.dk(d);
+    (sl.data||[]).forEach(x=>{if(!CZW.slotOn(x,d))return;const sv=saved.find(y=>y.slot_id===x.id&&y.date===k);if(sv)return;ev.push({key:"v:"+x.id+":"+k,akeys:["t:"+x.id+":"+k],d:k,s:x.start_time,e:x.end_time,n:x.title,tid:x.team_id,place:x.place,players:x.players||[],kind:"training",off:false})});
+    saved.filter(y=>y.date===k).forEach(y=>ev.push({key:y.id,akeys:["t:"+y.id,y.slot_id?"t:"+y.slot_id+":"+k:""],d:k,s:y.start_time,e:y.end_time,n:y.title,tid:y.team_id,place:y.place,players:y.players||[],kind:y.kind||"training",off:!!y.cancelled,res:(y.extra||{}).res}))}
+  ev.forEach(x=>{x.team=T[x.tid]||{name:""};x.abs=abs.filter(a=>a.team_id===x.tid&&x.akeys.includes(a.session_key))});
+  const now=new Date(),nowM=now.getHours()*60+now.getMinutes(),toM=v=>{const m=/(\d+):(\d+)/.exec(v||"");return m?+m[1]*60+ +m[2]:null};
+  TODAY={t:Date.now(),ev:ev.filter(x=>x.d>from||toM(x.e||x.s)==null||toM(x.e||x.s)>=nowM).sort((a,b)=>(a.d+(a.s||"")).localeCompare(b.d+(b.s||"")))};paintToday()}
+  catch(e){TODAY={t:Date.now(),ev:[],err:String(e&&e.message||e)};paintToday()}}
+function paintToday(){const el=$("today");if(el)el.innerHTML=todayHTML()}
+function todayHTML(){if(!TODAY.t)return `<div class="card today"><h2>Heute</h2><p class="hint">Wird geladen …</p></div>`;
+  if(TODAY.none||TODAY.err)return "";const ev=TODAY.ev.filter(x=>!x.off);const WD=["So","Mo","Di","Mi","Do","Fr","Sa"],today=CZW.dk(new Date());
+  const zOf=id=>((info[id]||{}).st||{}).z;const nm=id=>{const p=players.find(x=>x.player_id===id);return p?pname(p):"Spieler"};
+  const row=x=>{const d=CZW.parseDk(x.d);const red=x.players.filter(id=>["r","o"].includes(zOf(id))&&!x.abs.some(a=>a.player_id===id));
+    return `<li><a href="../planung/#s/${encodeURIComponent(x.key)}" style="--tc:${esc(x.team.color||"var(--ink)")}"><span class="tdd">${x.d===today?"Heute":esc(WD[d.getDay()]+" "+d.getDate()+"."+(d.getMonth()+1)+".")}<b>${esc(x.s||"")}</b></span>
+      <span class="tdn"><b>${esc(x.n||"Training")}</b>${x.kind==="spiel"?` <span class="tg game">Spiel</span>`:""}<small>${esc(x.team.name)}${x.place?" · "+esc(x.place):""}</small>
+      <small>${x.players.length-x.abs.length} Spieler${x.abs.length?` · <span class="tg off">${x.abs.length} abgemeldet</span>`:""}${red.length?` · <span class="tg warn">${red.length} rot/orange</span>`:""}</small></span><span aria-hidden="true">›</span></a></li>`};
+  const next=ev.slice(0,3),game=ev.find(x=>x.kind==="spiel");
+  const reds=players.filter(p=>zOf(p.player_id)==="r").slice(0,6);
+  return `<div class="card today"><h2>Heute</h2>
+    ${next.length?`<ul class="tdl">${next.map(row).join("")}${game&&!next.includes(game)?row(game):""}</ul>`:`<p class="hint">In den nächsten 7 Tagen sind keine Trainings geplant. <a href="../planung/#trainings">Training anlegen</a></p>`}
+    ${reds.length?`<p class="tdr"><b>Handeln:</b> ${reds.map(p=>`<button type="button" class="lnk" data-pl="${esc(p.player_id)}">${esc(pname(p))}</button>`).join(", ")}</p>`:""}
+    ${(()=>{const A=TODAY.ev.flatMap(x=>x.abs.map(a=>({a,x}))).slice(0,4);return A.length?`<p class="tdr"><b>Abgemeldet:</b> ${A.map(({a,x})=>`${esc(nm(a.player_id))} <span class="hint">(${esc(ABSNS[a.reason]||a.reason)}, ${esc(x.n||"Training")})</span>`).join(" · ")}</p>`:""})()}</div>`}
+const ABSNS={krank:"krank",verletzt:"verletzt",schule:"Schule / Prüfung",familie:"Familie",ferien:"Ferien",anderes:"anderes"};
 function filterChips(){if(!groups.length)return "";const n=id=>id==="-"?players.filter(p=>!gOf(p.player_id).length).length:id?(groups.find(g=>g.id===id)||{members:[]}).members.length:players.length;
   return `<div class="chips" role="group" aria-label="Nach Gruppe filtern">${[["","Alle"]].concat(groups.map(g=>[g.id,g.name]),[["-","Ohne Gruppe"]]).map(([id,l])=>`<button type="button" class="chip" data-gf="${esc(id)}" aria-pressed="${gfilter===id}">${esc(l)} <span>${n(id)}</span></button>`).join("")}</div>`}
 function inFilter(p){if(!gfilter)return true;const G=gOf(p.player_id);return gfilter==="-"?!G.length:G.some(g=>g.id===gfilter)}

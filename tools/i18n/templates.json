@@ -1390,5 +1390,13 @@
  [
   "Kritische zuerst · Belastung = letzte 7 Tage im Vergleich zum 4-Wochen-Schnitt · Präsenz = Trainings der letzten 8 Wochen",
   "Critical first · Load = last 7 days vs. the 4-week average · Attendance = trainings of the last 8 weeks"
+ ],
+ [
+  "{0} rot/orange",
+  "{0} red/orange"
+ ],
+ [
+  "{0} Spieler · {1}",
+  "{0} players · {1}"
  ]
 ]

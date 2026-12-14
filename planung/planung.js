@@ -166,6 +166,10 @@ function viewSettings(){const teams=myTeams();const need=SQLPARTS.filter(x=>SQLV
    <section class="card"><header><h2>Spiele von swissunihockey.ch</h2><span class="hint">Pro Team die Mannschaft verbinden</span></header>
     ${teams.length?`<ul class="sqll">${teams.map(t=>{const su=(t.lines||{}).su;return `<li><b>${esc(t.name)}</b> <span class="hint">${su?esc(su.club+" – "+su.name)+(su.t?" · geladen "+esc(new Date(su.t).toLocaleDateString("de-CH")):""):"nicht verbunden"}</span>
       ${su?`<button type="button" class="btn sm" data-sul="${esc(t.id)}">Neu laden</button>`:""}<button type="button" class="btn sm${su?" ghost":" primary"}" data-suc="${esc(t.id)}"${SQLV<14&&!DEMO?" disabled":""}>${su?"Ändern":"Verbinden"}</button></li>`}).join("")}</ul>`:`<p class="empty">Noch kein Team. <a class="btn sm primary" href="#teams">Team anlegen</a></p>`}</section>
+   <section class="card"><header><h2>Farben</h2><span class="hint">überall in den Apps gleich</span></header><ul class="colleg">
+     <li><i style="background:#2f9e5b"></i>Grün: alles gut · frei · passt · leichte Woche · Sieg</li><li><i style="background:#d9a514"></i>Gelb: beobachten · normale Woche · möglich</li>
+     <li><i style="background:#ec7a2e"></i>Orange: Achtung · Spiel</li><li><i style="background:#d93b3b"></i>Rot: handeln · strenge Woche · Niederlage · passt nicht</li>
+     <li><i style="background:#3b7dd8"></i>Blau: Training</li><li><i style="background:#9aa5ad"></i>Grau: keine Daten · nicht im Training · fällt aus</li></ul></section>
    <section class="card"><header><h2>Simulation</h2></header><p class="hint">Belastungsempfehlung, Linien und Generator mit erfundenen Spielern ausprobieren – nichts wird gespeichert.</p>
     <p>${DEMO?`<a class="btn sm" href="./">Simulation beenden</a>`:`<a class="btn sm" href="?demo">Simulation ansehen</a>`}</p></section>`;
   const m=main();

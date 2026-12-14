@@ -2530,5 +2530,18 @@
  "Erstes Datum": "First date",
  "bis (optional)": "until (optional)",
  "Eigene Trainings gehen erst nach dem Datenbank-Update (SQL-Teil 16).": "Own trainings work after the database update (SQL part 16).",
- "Dieses eigene Training löschen?": "Delete this own training?"
+ "Dieses eigene Training löschen?": "Delete this own training?",
+ "Handeln:": "Act:",
+ "Abgemeldet:": "Unregistered:",
+ "In den nächsten 7 Tagen sind keine Trainings geplant.": "No trainings planned in the next 7 days.",
+ "Training anlegen": "Add training",
+ "Teams, Trainings, Linien, Teilnehmer, Bereitschaft und Ablauf – auch fürs iPad und zum Drucken": "Teams, trainings, lines, participants, readiness and plan – also for the iPad and printing",
+ "überall in den Apps gleich": "the same in all apps",
+ "Grün: alles gut · frei · passt · leichte Woche · Sieg": "Green: all good · free · fits · light week · win",
+ "Gelb: beobachten · normale Woche · möglich": "Yellow: watch · normal week · possible",
+ "Orange: Achtung · Spiel": "Orange: caution · game",
+ "Rot: handeln · strenge Woche · Niederlage · passt nicht": "Red: act · hard week · loss · doesn't fit",
+ "Blau: Training": "Blue: training",
+ "Grau: keine Daten · nicht im Training · fällt aus": "Grey: no data · not at training · cancelled",
+ "rot/orange": "red/orange"
 }

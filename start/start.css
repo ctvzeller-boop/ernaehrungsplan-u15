@@ -103,3 +103,11 @@ details summary{cursor:pointer;font-weight:600}
 /* Link zur Planung (Coach) */
 .plancard{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--ink);border-radius:14px;padding:12px 14px;margin:0 0 14px}
 .plancard .ic{font-size:1.6rem}.plancard>span:nth-child(2){flex:1;display:flex;flex-direction:column;gap:2px}.plancard>span:nth-child(2)>span{font-size:.86rem;color:var(--muted)}.plancard>span:last-child{font-size:1.3rem}
+/* Coach: «Heute» */
+.today h2{margin:0 0 8px}
+.tdl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.tdl a{display:grid;grid-template-columns:76px 1fr auto;gap:10px;align-items:center;text-decoration:none;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-left:5px solid var(--tc,var(--ink));border-radius:12px;padding:10px 12px}
+.tdd{display:flex;flex-direction:column;font-size:.82rem;color:var(--muted)}.tdd b{color:var(--ink);font-size:1rem}
+.tdn{display:flex;flex-direction:column;gap:2px;min-width:0}.tdn small{color:var(--muted)}
+.tg{font-size:.72rem;font-weight:700;border-radius:6px;padding:1px 6px;background:var(--line)}.tg.game{background:#ffe6d9;color:#8a3500}.tg.off{background:#ffe9da;color:#6b2d00}.tg.warn{background:#ffe1e1;color:#7a0d0d}
+.tdr{margin:10px 0 0;font-size:.92rem}.lnk{border:0;background:none;color:var(--accent,#1d63c9);font:inherit;font-weight:600;padding:0;cursor:pointer;text-decoration:underline}

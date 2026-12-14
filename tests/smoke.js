@@ -113,15 +113,20 @@ for(const lang of ['de','en']){
     await snap(p,lang,'workout-challenges')}
   await c.close();
   /* Start */
-  c=await ctx(b,lang,freshDB(),{width:1100,height:900});p=await c.newPage();watch(p,'start',lang);
+  {const sdb=freshDB();const wd=new Date().getDay();Object.assign(sdb.t,{teams:[{id:'tm1',name:'RLZ Davos',color:'#1D63C9',kind:'rlz',lines:{}}],team_coaches:[{team_id:'tm1',coach_id:'coach'}],team_players:[{team_id:'tm1',player_id:'finn'}],
+    slots:[{id:'sl1',team_id:'tm1',title:'Abendtraining',weekday:wd,start_time:'23:58',end_time:'23:59',place:'Halle',players:['finn'],active:true}],absences:[{id:'ab1',player_id:'finn',team_id:'tm1',session_key:'t:sl1:'+ago(0),date:ago(0),reason:'krank',note:''}]});
+  c=await ctx(b,lang,sdb,{width:1100,height:900})}p=await c.newPage();watch(p,'start',lang);
   await go(p,O+'start/');await p.waitForTimeout(1000);await snap(p,lang,'start-login');
   try{await p.fill('#acMail','coach@x.ch');await p.fill('#acPw','secret1');await p.click('button[type=submit]');await p.waitForTimeout(1200);await snap(p,lang,'start-coach');
+    await p.waitForTimeout(600);if(!await p.evaluate(()=>/Abendtraining/.test((document.getElementById('today')||{}).textContent||'')&&/abgemeldet|unregistered/.test(document.getElementById('today').textContent)))errs.push(`[start/${lang}] «Heute» des Coaches fehlt`);
     if(await tryClick(p,'[data-pl="finn"]'))await snap(p,lang,'start-spieler');
     if(!await p.evaluate(()=>!!document.querySelector('.wdot.z-r,.wdot.z-o')))errs.push(`[start/${lang}] Befinden-Ampel beim Spieler fehlt`);
     if(!await p.evaluate(()=>/Knie/.test((document.getElementById('panel')||{}).textContent||'')||/Knee/.test((document.getElementById('panel')||{}).textContent||'')))errs.push(`[start/${lang}] Beschwerde fehlt im Spieler-Panel`);
     await go(p,O+'stats/?p=finn&n=Finn%20Kessler');await p.waitForTimeout(800);await snap(p,lang,'stats-coach');
     if(!await p.evaluate(()=>document.querySelectorAll('#stats .card').length>=6&&!document.getElementById('gewicht')))errs.push(`[stats/${lang}] Coach-Ansicht unvollständig`);
     /* Planung (Coach): Team, Spieler, wiederkehrendes Training, Einheit planen, Präsentieren */
+    /* Team aus dem «Heute»-Test entfernen: die Planung beginnt leer */
+    await p.evaluate(()=>{const d=JSON.parse(localStorage.__mockdb);['teams','team_coaches','team_players','slots','absences'].forEach(k=>delete d.t[k]);localStorage.__mockdb=JSON.stringify(d)});
     await go(p,O+'planung/');await p.waitForTimeout(800);await snap(p,lang,'planung-leer');
     await p.evaluate(()=>location.hash='#teams');await p.waitForTimeout(300);await p.click('[data-act=new-team]');await p.fill('#dlg [data-f=name]','RLZ Davos');await p.click('#dlg [data-ok]');await p.waitForTimeout(500);
     await p.click('details.team [data-act=pick]');await p.check('#dlg [data-p=finn]');await snap(p,lang,'planung-spieler-auswahl');await p.click('#dlg [data-ok]');await p.waitForTimeout(300);await p.waitForTimeout(400);
