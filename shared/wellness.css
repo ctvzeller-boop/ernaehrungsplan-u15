@@ -96,3 +96,7 @@
 .czw-tmn .czw-tag{align-self:flex-start}.czw-note input[type=search]{width:100%}
 .czw-list{margin:8px 0 4px;padding-left:20px;display:flex;flex-direction:column;gap:4px;font-size:.92rem}
 .czw-box input[type=text]{font:inherit;font-size:1rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:42px;box-sizing:border-box;width:100%}
+/* eigenes Training, Abmelden */
+.czw-row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.czw-row2 .czw-note{margin-top:14px}
+.czw-note input:not([type=search]),.czw-note select{width:100%;min-height:42px;padding:8px 10px;border:1px solid var(--line,#cfd8de);border-radius:10px;font:inherit;background:transparent;color:inherit}
+.czw-tmn .czw-link{align-self:flex-start;margin-top:4px;font-size:.88rem}

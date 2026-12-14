@@ -215,6 +215,11 @@ for(const lang of ['de','en']){
     {const r=await p.evaluate(()=>{const j={data:{headers:[{text:'Datum'},{text:'Ort'},{text:'Heim'},{text:'Gast'},{text:'Resultat'}],regions:[{rows:[{link:{ids:[77]},cells:[{text:['12.12.2026','19:00']},{text:'Davos'},{text:'UHC Davos U16'},{text:'Chur'},{text:'5:3',link:{ids:[2026,2,11,4]}}]}]}]}};
       const g=CZW.suParseGames(j,{name:'U16',club:'UHC Davos'})[0];return g?[g.res,g.gf,g.ga,g.lg&&g.lg.group].join():''});
       if(r!=='5:3,5,3,4')errs.push(`[planung/${lang}] Resultat nicht gelesen (${r})`)}
+    /* Abmeldungen beim Coach: im Training und Präsenz in der Spielerliste */
+    {const ok=await p.evaluate(()=>{let x=null;for(let i=0;i<8&&!x;i++)x=sessionsOn(CZW.addDays(new Date(),i),"t1")[0];location.hash='#s/'+skey(x);return !!x});await p.waitForTimeout(500);
+      if(ok&&!await p.evaluate(()=>!!document.querySelector('.absl')&&!!document.querySelector('.pr.abs')))errs.push(`[planung/${lang}] Abmeldungen im Training fehlen`)}
+    await p.evaluate(()=>location.hash='#spieler');await p.waitForTimeout(400);
+    if(!await p.evaluate(()=>[...document.querySelectorAll('.pt thead th')].some(t=>/Präsenz|Attendance/.test(t.textContent))&&/%/.test(document.querySelector('.pt tbody').innerText)))errs.push(`[planung/${lang}] Präsenz in der Spielerliste fehlt`);
     /* Teams: zugeklappt, Teamname öffnet «Team bearbeiten», Verein gruppiert */
     await p.evaluate(()=>location.hash='#teams');await p.waitForTimeout(400);
     if(await p.evaluate(()=>!!document.querySelector('details.team[open]')))errs.push(`[planung/${lang}] Teams nicht zugeklappt`);
@@ -232,6 +237,16 @@ for(const lang of ['de','en']){
     await p.evaluate(()=>{localStorage.setItem('cz-training-auth',JSON.stringify({user:{id:'finn',email:'f@x.ch'}}));localStorage.removeItem('cz-coach')});
     await go(p,O);await p.waitForTimeout(1500);await snap(p,lang,'plan-team');
     if(!await p.evaluate(()=>/Montagstraining|Monday training/.test((document.getElementById('hTeam')||{}).innerText||'')))errs.push(`[plan/${lang}] Teamtraining fehlt unter «Heute»`);
+    /* Spieler: vom Training abmelden (mit Grund) und eigenes Training eintragen */
+    if(await tryClick(p,'#hTeam [data-czw=abs]')){await p.waitForTimeout(200);await p.click('.czw-modal [data-choice=reason] button >> nth=1').catch(()=>{});await p.click('[data-choice=reason] button >> nth=1').catch(()=>{});
+      await p.fill('[data-f=note]','Prüfung');await snap(p,lang,'plan-abmelden');await p.click('.czw-primary[data-ok]');await p.waitForTimeout(800);
+      if(!await p.evaluate(()=>(JSON.parse(localStorage.__mockdb).t.absences||[]).some(a=>a.player_id==='finn'&&a.reason)))errs.push(`[plan/${lang}] Abmeldung nicht gespeichert`);
+      if(!await p.evaluate(()=>/abgemeldet|unregistered/.test(document.getElementById('hTeam').innerText)))errs.push(`[plan/${lang}] Abmeldung nicht angezeigt`)}
+    else errs.push(`[plan/${lang}] «Abmelden» fehlt beim Teamtraining`);
+    if(await tryClick(p,'#hTeam [data-czw=own-new]')){await p.waitForTimeout(200);await p.fill('[data-f=title]','Vereinstraining');await p.fill('[data-f=team]','UHC Test');await p.click('.czw-primary[data-ok]');await p.waitForTimeout(800);
+      if(!await p.evaluate(()=>(JSON.parse(localStorage.__mockdb).t.player_trainings||[]).some(x=>x.title==='Vereinstraining')))errs.push(`[plan/${lang}] Eigenes Training nicht gespeichert`);
+      if(!await p.evaluate(()=>/Vereinstraining/.test(document.getElementById('hTeam').innerText)))errs.push(`[plan/${lang}] Eigenes Training nicht angezeigt`)}
+    else errs.push(`[plan/${lang}] «+ Eigenes Training» fehlt`);
     if(await p.evaluate(()=>!document.querySelector('.appnav [data-coach]').hidden))errs.push(`[plan/${lang}] Spieler sieht «Planung» in der Navigation`);
     /* Mannschaften wählen → Spiel von swissunihockey.ch erscheint unter «Als Nächstes» */
     await p.click('#hTeam [data-czw=su]');await p.waitForTimeout(500);await p.fill('.czw-modal [data-su=q]','Davos');await p.click('.czw-modal [data-club="411"]');await p.waitForTimeout(400);

@@ -19,7 +19,7 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ error: "nicht erlaubt" }), { status: 400, headers: { ...CORS, "Content-Type": "application/json" } });
   }
   try {
-    const r = await fetch("https://wc.swissunihockey.ch/" + p, { headers: { Accept: "application/json" } });
+    const r = await fetch("https://api-v2.swissunihockey.ch/api/" + p, { headers: { Accept: "application/json" } });
     const body = await r.text();
     return new Response(body, {
       status: r.status,

@@ -38,7 +38,7 @@ let sb=null,me=null;
 /* Simulation (?demo): erfundene Teams, Spieler und 5 Wochen Daten, nichts wird gespeichert */
 const DEMO=/[?&]demo\b/.test(location.search);
 let SQLV=12;
-const D={tpi:[],teams:[],tc:[],tp:[],coaches:[],players:[],slots:[],ses:[],drills:[],wel:{},st:{}};
+const D={abs:[],tpi:[],teams:[],tc:[],tp:[],coaches:[],players:[],slots:[],ses:[],drills:[],wel:{},st:{}};
 const UI=(()=>{let u={};try{u=JSON.parse(localStorage.getItem(UI_KEY)||"{}")||{}}catch(e){}return {team:u.team||"all",week:wstart(new Date())}})();
 const saveUI=()=>{try{localStorage.setItem(UI_KEY,JSON.stringify({team:UI.team}))}catch(e){}};
 const $=s=>document.querySelector(s);
@@ -66,7 +66,16 @@ async function loadAll(){
   const ts=mine.length?await q(sb.from("team_sessions").select("*").in("team_id",mine).gte("date",(()=>{const a=CZW.dk(CZW.addDays(new Date(),-70)),b=seasonStart(CZW.dk(new Date()));return a<b?a:b})())):{data:[]}; /* ganze Saison (Goalie-Rotation, Penalty-Statistik) */
   D.ses=(ts.data||[]).map(s=>Object.assign(s,{players:s.players||[],guests:s.guests||[],plan:s.plan||[],extra:s.extra||{}}));
   if(SQLV>=13){const ti=await q(sb.from("team_player_info").select("*"));D.tpi=ti.data||[]}
+  if(SQLV>=16&&mine.length){const ab=await q(sb.from("absences").select("*").in("team_id",mine).gte("date",seasonStart(CZW.dk(new Date()))));D.abs=ab.data||[]}
   await loadWellness();return "ok"}
+/* Abmeldungen einer Einheit (Schlüssel wie beim Spieler: t:<id> oder t:<slot>:<datum>) */
+const ABSN={krank:"krank",verletzt:"verletzt",schule:"Schule / Prüfung",familie:"Familie",ferien:"Ferien",anderes:"anderes"};
+function absOf(s){const keys=[s.id&&!s.virtual?"t:"+s.id:null,s.slot_id?"t:"+s.slot_id+":"+s.date:null].filter(Boolean);return D.abs.filter(a=>keys.includes(a.session_key)&&a.team_id===s.team_id)}
+/* Trainingspräsenz der letzten 8 Wochen: erwartet = eingetragen (Stammbesetzung/Teilnehmer) oder abgemeldet; da = eingetragen und nicht abgemeldet */
+function presence(pid,weeks){weeks=weeks||8;const today=sod(new Date());let exp=0,here=0,ab=0,games=0;const tids=new Set(teamsOfPlayer(pid).map(t=>t.id));
+  for(let i=1;i<=weeks*7;i++){const d=CZW.addDays(today,-i);sessionsOn(d).forEach(x=>{if(!tids.has(x.team_id)||x.cancelled)return;const a=absOf(x).some(y=>y.player_id===pid);const inP=x.players.includes(pid);
+    if(!inP&&!a)return;if(x.kind==="spiel"){if(inP&&!a)games++;return}exp++;if(a)ab++;else here++})}
+  return {exp,here,ab,games,q:exp?here/exp:null}}
 async function loadWellness(){if(DEMO)return;const ids=D.players.filter(p=>p.shares!==false).map(p=>p.player_id);
   D.wel={};D.st={};if(!ids.length)return;
   const r=await sb.from("wellness_state").select("user_id,data").in("user_id",ids).then(r=>r,e=>({error:e}));
@@ -137,8 +146,8 @@ function viewWeek(){const teams=myTeams();if(UI.team!=="all"&&!teams.some(t=>t.i
       ${list.length?list.map(s=>{const t=teamById(s.team_id),n=s.players.length+(s.guests||[]).length,pm=planMin(s);
         return `<a class="ses${s.cancelled?" off":""}${s.kind==="spiel"?" game":""}" href="#s/${esc(skey(s))}" style="--tc:${esc((t&&t.color)||"var(--accent)")}"><span class="tm">${esc(s.start_time||"")}${s.end_time?"–"+esc(s.end_time):""}</span>
           <b class="tt">${esc(s.title||"Training")}</b><span class="tn">${esc(t?t.name:"")}${s.place?" · "+esc(s.place):""}</span>
-          <span class="meta"><span class="np">${n} Spieler</span>${zBar(s.players)}${s.kind==="spiel"?(gameRes(s)||`<span class="tag game">Spiel</span>`):""}${(()=>{if(s.cancelled||s.kind==="spiel"||s.date<CZW.dk(new Date()))return "";const R=recommend(s);return R.level!=null?`<span class="rc lv${R.level}" title="Empfehlung">${esc(R.name)}</span>`:""})()}${s.cancelled?`<span class="tag off">fällt aus</span>`:s.kind==="spiel"?"":pm?`<span class="tag">Ablauf ${pm} Min.</span>`:`<span class="tag empty">kein Ablauf</span>`}</span></a>`}).join(""):`<p class="none">–</p>`}</section>`});
-  main().innerHTML=h+`</div>${seasonHTML(UI.team)}${sqlBanner(15)}`;
+          <span class="meta"><span class="np">${n-absOf(s).filter(a=>s.players.includes(a.player_id)).length} Spieler</span>${absOf(s).length?`<span class="tag off">${absOf(s).length} abgemeldet</span>`:""}${zBar(s.players)}${s.kind==="spiel"?(gameRes(s)||`<span class="tag game">Spiel</span>`):""}${(()=>{if(s.cancelled||s.kind==="spiel"||s.date<CZW.dk(new Date()))return "";const R=recommend(s);return R.level!=null?`<span class="rc lv${R.level}" title="Empfehlung">${esc(R.name)}</span>`:""})()}${s.cancelled?`<span class="tag off">fällt aus</span>`:s.kind==="spiel"?"":pm?`<span class="tag">Ablauf ${pm} Min.</span>`:`<span class="tag empty">kein Ablauf</span>`}</span></a>`}).join(""):`<p class="none">–</p>`}</section>`});
+  main().innerHTML=h+`</div>${seasonHTML(UI.team)}${sqlBanner(16)}`;
   main().querySelectorAll("[data-team]").forEach(b=>b.addEventListener("click",()=>{UI.team=b.dataset.team;saveUI();viewWeek()}));
   main().querySelectorAll("[data-w]").forEach(b=>b.addEventListener("click",()=>{const v=+b.dataset.w;UI.week=v?CZW.addDays(UI.week,7*v):wstart(new Date());viewWeek()}));
   main().querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click",()=>newSessionDlg(b.dataset.add)));
@@ -147,7 +156,7 @@ function viewWeek(){const teams=myTeams();if(UI.team!=="all"&&!teams.some(t=>t.i
 }
 
 /* ---------- Einstellungen: Datenbank, swissunihockey.ch, Simulation ---------- */
-const SQLPARTS=[[13,"teil-13-teams-einteilen.sql","Teams einteilen und Goalie-Rotation"],[14,"teil-14-linien.sql","Linien, Positionen, Stockauslage"],[15,"teil-15-wiederholung.sql","Trainings alle 2 Wochen und monatlich"]];
+const SQLPARTS=[[13,"teil-13-teams-einteilen.sql","Teams einteilen und Goalie-Rotation"],[14,"teil-14-linien.sql","Linien, Positionen, Stockauslage"],[15,"teil-15-wiederholung.sql","Trainings alle 2 Wochen und monatlich"],[16,"teil-16-abmelden-eigene-trainings.sql","Abmelden vom Training, eigene Trainings der Spieler"]];
 function viewSettings(){const teams=myTeams();const need=SQLPARTS.filter(x=>SQLV<x[0]);
   main().innerHTML=tabs("einstellungen")+`<section class="card"><header><h2>Datenbank</h2><span class="hint">${DEMO?"Simulation":`Stand: Teil ${SQLV}`}</span></header>
     ${DEMO?`<p class="hint">In der Simulation wird nichts gespeichert.</p>`:need.length?`<p class="hint"><b>Es fehlen ${need.length} Teile.</b> Der Reihe nach kopieren, in Supabase im SQL Editor einfügen (alten Text ersetzen), «Run», danach die Seite neu laden.</p>
@@ -452,13 +461,15 @@ function viewPlayers(){const F=viewPlayers.F=viewPlayers.F||{q:"",f:"all"};const
   const teams=myTeams();
   main().innerHTML=tabs("spieler")+`<div class="bar"><div class="chips" role="group" aria-label="Filter">${[["all","Alle registrierten"],["mine","In meinen Teams"],["free","Ohne Team"],["warn","Mit Warnung"]].map(([k,n])=>`<button type="button" class="chip" data-f="${k}" aria-pressed="${F.f===k}">${esc(n)}</button>`).join("")}</div>
      <label class="search pq"><span class="sr">Spieler suchen</span><input type="search" id="pq" value="${esc(F.q)}" placeholder="Spieler suchen …" autocomplete="off"></label></div>
-   <section class="card"><header><h2>Spieler <span class="cnt">${L.length}</span></h2><span class="hint">Kritische zuerst · Belastung = letzte 7 Tage im Vergleich zum 4-Wochen-Schnitt</span></header>
-   ${L.length?`<div class="ltwrap"><table class="pt"><thead><tr><th>Spieler</th><th>Teams</th><th>Morgen-Check</th><th>Belastung</th><th>Beschwerden</th><th></th></tr></thead><tbody>
+   <section class="card"><header><h2>Spieler <span class="cnt">${L.length}</span></h2><span class="hint">Kritische zuerst · Belastung = letzte 7 Tage im Vergleich zum 4-Wochen-Schnitt · Präsenz = Trainings der letzten 8 Wochen</span></header>
+   ${L.length?`<div class="ltwrap"><table class="pt"><thead><tr><th>Spieler</th><th>Teams</th><th>Morgen-Check</th><th>Belastung</th><th>Präsenz</th><th>Beschwerden</th><th></th></tr></thead><tbody>
     ${L.map(p=>{const id=p.player_id,st=stOf(id),lr=st.lr||{};const tms=teamsOfPlayer(id);const last=st.last;
       return `<tr><th><span class="ln">${dot(st.z)}<span>${esc(p.name||p.email)}</span></span>${st.why&&st.why.length&&st.z!=="g"?`<small class="why">${esc(st.why.slice(0,2).join(" · "))}</small>`:""}</th>
        <td>${tms.map(t=>`<span class="tchip" style="--tc:${esc(t.color||"var(--accent)")}">${esc(t.name)}</span>`).join("")}${teams.length?`<select data-assign="${esc(id)}" aria-label="Team zuweisen"><option value="">+ Team</option>${teams.filter(t=>!tms.includes(t)).map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select>`:""}</td>
        <td>${st.z==="x"?`<span class="hint">teilt nicht</span>`:st.ago==null?`<span class="hint">–</span>`:st.ago===0&&last?`<span class="mc">E ${last.en} · MK ${last.so} · ${last.sleepMin?esc(CZW.fmtDur(last.sleepMin)):""}</span>`:`<span class="hint">${st.ago===1?"gestern":"vor "+st.ago+" Tagen"}</span>`}</td>
        <td>${lr.q!=null?`<span class="qv q-${lr.q>1.5?"r":lr.q>1.3?"o":lr.q>=.8?"g":"n"}">${Math.round(lr.q*100)} %</span>`:`<span class="hint">–</span>`}</td>
+       <td>${(()=>{const pr=presence(id);const ab=D.abs.filter(a=>a.player_id===id).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5);
+         return pr.exp?`<span class="qv q-${pr.q>=.85?"g":pr.q>=.7?"o":"r"}" title="${esc(ab.map(a=>fmtD(CZW.parseDk(a.date))+" "+(ABSN[a.reason]||a.reason)+(a.note?": "+a.note:"")).join("\n"))}">${Math.round(pr.q*100)} %</span><small class="hint"> ${pr.here}/${pr.exp}${pr.ab?` · ${pr.ab} abgem.`:""}</small>`:`<span class="hint">–</span>`})()}</td>
        <td>${(st.open||[]).map(c=>`<span class="czw-chip czw-${CZW.painZone(CZW.lastScore(c)||0)}">${esc(CZW.compLabel(c))} <b>${CZW.lastScore(c)||0}/10</b></span>`).join("")||`<span class="hint">–</span>`}</td>
        <td>${DEMO?"":`<a class="btn sm" href="../stats/?p=${encodeURIComponent(id)}&n=${encodeURIComponent(p.name||"")}">Stats</a>`}</td></tr>`}).join("")}</tbody></table></div>`:`<p class="empty">Keine Spieler für diesen Filter.</p>`}</section>`;
   const m=main();
@@ -501,15 +512,15 @@ function weekTrained(s,ids){const w0=wstart(CZW.parseDk(s.date)),end=CZW.parseDk
   return {list:Object.values(agg).sort((a,b)=>a.d.localeCompare(b.d)),tags,gym,team}}
 const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
 
-function pRowHTML(id,on){const st=stOf(id),d=st.last,fresh=st.ago!=null&&st.ago<=1;const zl=v=>v>=4?"g":v===3?"y":"r";
+function pRowHTML(id,on,ab){const st=stOf(id),d=st.last,fresh=st.ago!=null&&st.ago<=1;const zl=v=>v>=4?"g":v===3?"y":"r";
   const chip=(l,v,z)=>`<span class="czw-chip czw-${z}">${esc(l)} <b>${esc(v)}</b></span>`;
   let det="";if(st.z==="x")det=`<span class="hint">teilt nicht</span>`;else if(!d&&!(st.open||[]).length)det=`<span class="hint">noch kein Morgen-Check</span>`;
   else{if(d&&fresh)det+=(d.sleepMin?chip("Schlaf",CZW.fmtDur(d.sleepMin),d.sleepMin>=480?"g":d.sleepMin>=420?"y":"r"):"")+chip("Energie",d.en+"/5",zl(d.en))+chip("Muskelkater",d.so+"/5",zl(d.so))+chip("Stimmung",d.mo+"/5",zl(d.mo));
     else if(st.ago!=null)det+=`<span class="hint">letzter Check vor ${st.ago} Tagen</span>`;
     (st.open||[]).forEach(c=>{const sc=CZW.lastScore(c)||0;det+=`<span class="czw-chip czw-${CZW.painZone(sc)}">${esc(CZW.compLabel(c))} <b>${sc}/10</b></span>`});
     const lr=st.lr||{};if(lr.q!=null)det+=`<span class="czw-chip czw-${lr.q>1.5?"r":lr.q>1.3?"y":"g"}">Belastung <b>${Math.round(lr.q*100)} %</b></span>`}
-  return `<li class="pr${on?"":" out"}"><label class="tog"><input type="checkbox" data-in="${esc(id)}" ${on?"checked":""}><span class="sr">${esc(pname(id))} dabei</span></label>${dot(st.z)}
-    <div class="pm"><span class="pn">${esc(pname(id))}</span>${on&&st.why&&st.why.length&&st.z!=="g"?`<span class="why">${esc(st.why.join(" · "))}</span>`:""}${on?`<div class="pchips">${det}</div>`:""}</div></li>`}
+  return `<li class="pr${on?"":" out"}${ab?" abs":""}"><label class="tog"><input type="checkbox" data-in="${esc(id)}" ${on?"checked":""}><span class="sr">${esc(pname(id))} dabei</span></label>${dot(st.z)}
+    <div class="pm"><span class="pn">${esc(pname(id))}${ab?` <span class="tag off">abgemeldet · ${esc(ABSN[ab.reason]||ab.reason)}</span>`:""}</span>${on&&st.why&&st.why.length&&st.z!=="g"?`<span class="why">${esc(st.why.join(" · "))}</span>`:""}${on?`<div class="pchips">${det}</div>`:""}</div></li>`}
 
 function viewSession(k){const s=getSession(k);if(!s){main().innerHTML=`<p><a class="back" href="#woche">← Woche</a></p><p class="empty">Training nicht gefunden.</p>`;return}
   const t=teamById(s.team_id),d=CZW.parseDk(s.date),pool=[...new Set([...teamPlayers(s.team_id),...s.players])];
@@ -528,14 +539,15 @@ function viewSession(k){const s=getSession(k);if(!s){main().innerHTML=`<p><a cla
     <div class="acts"><a class="btn primary" href="#p/${esc(skey(s))}">Präsentieren (iPad)</a><label class="chk"><input type="checkbox" data-s="cancelled" ${s.cancelled?"checked":""}> fällt aus</label>
       ${moreMenu(`<button type="button" id="print">Drucken (A4)</button>${s.slot_id?"":`<button type="button" id="delSes" class="danger">Löschen</button>`}`)}</div></section>
   <div class="cols"><div class="col">
-  <section class="card"><header><h2>Teilnehmer <span class="cnt">${s.players.length+s.guests.length}</span></h2>${zBar(s.players)}<button type="button" class="btn sm" id="teamsBtn">Teams einteilen</button></header>
+  <section class="card"><header><h2>Teilnehmer <span class="cnt">${s.players.length+s.guests.length-absOf(s).filter(a=>s.players.includes(a.player_id)).length}</span></h2>${zBar(s.players)}<button type="button" class="btn sm" id="teamsBtn">Teams einteilen</button></header>
+    ${(()=>{const A=absOf(s);return A.length?`<div class="absl"><b>Abgemeldet (${A.length})</b><ul>${A.map(a=>`<li><b>${esc(pname(a.player_id))}</b> <span class="tag off">${esc(ABSN[a.reason]||a.reason)}</span>${a.note?` <span class="hint">«${esc(a.note)}»</span>`:""}</li>`).join("")}</ul></div>`:""})()}
     ${teamsHTML(s)}
     ${(()=>{const h=sessionLinesHTML(s,false);if(!h)return "";const own=s.extra&&hasLines(s.extra.lines),t=teamById(s.team_id);
       return `<details class="ldet" open><summary>${own?`Linien dieses Trainings${t&&!sameLines(linesFrom(s.extra.lines),linesOf(t))?` <button type="button" class="btn sm" id="takeL">fürs Team übernehmen</button>`:""}`:`Linien <a href="#linien" class="hint">bearbeiten</a>`} <button type="button" class="btn sm" id="pdfS">📄 PDF</button></summary><p class="hint">Linien vom letzten Training. Grau = nicht im Training. Position antippen zum Ersetzen.</p>${h}</details>`})()}
     ${penRecHTML(s)}
     ${s.players.length?`<div class="sum">${c.r?`<span class="sumi z-r">${c.r} kritisch</span>`:""}${c.o?`<span class="sumi z-o">${c.o} Achtung</span>`:""}${c.y?`<span class="sumi z-y">${c.y} beobachten</span>`:""}${c.g?`<span class="sumi z-g">${c.g} gut</span>`:""}${c.n+c.x?`<span class="sumi z-n">${c.n+c.x} ohne Daten</span>`:""}</div>
       <p class="hint">${["en","so","mo"].map(k=>{const v=avgK(k);return v==null?"":`<span>Ø ${esc(CZW.LIKSHORT[k])} <b>${v}/5</b></span>`}).filter(Boolean).join("<span> · </span>")}${lrs.length?`<span> · </span><span>Ø Belastung 7 Tage <b>${Math.round(avg(lrs)*100)} %</b> vom Schnitt</span>`:""}</p>`:""}
-    <ul class="plist big">${on.map(id=>pRowHTML(id,true)).join("")}</ul>
+    <ul class="plist big">${on.map(id=>pRowHTML(id,true,absOf(s).find(a=>a.player_id===id))).join("")}</ul>
     ${off.length?`<details class="offl"><summary>Nicht dabei (${off.length})</summary><ul class="plist big">${off.map(id=>pRowHTML(id,false)).join("")}</ul></details>`:""}
     <div class="addrow"><label class="search"><span class="sr">Weitere Spieler</span><input type="search" id="xSearch" placeholder="Weiteren Spieler eintragen …" autocomplete="off"></label><div id="xHits" class="hits"></div></div>
     <div class="guests">${s.guests.map((g,i)=>`<span class="gchip">${esc(g.name)} <span class="hint">Gast</span><button type="button" data-rmg="${i}" aria-label="Gast entfernen">✕</button></span>`).join("")}
@@ -1214,8 +1226,12 @@ function demoData(sc){let seed=7;const R=()=>{seed=(seed*16807)%2147483647;retur
   const TPI=TP.map(x=>{const i=+x.player_id.slice(1);const pref=[2,9,14].includes(i)?"G":PF[i]==="G"?"F":PF[i];const alt={V:["C"],C:["F","ST"],F:["C","ST"],ST:["F","C"],G:[]}[pref];
     return {team_id:x.team_id,player_id:x.player_id,pos:pref==="V"?"V":pref==="G"?"G":"S",lvl:1+(i*7)%3,pref,positions:[pref,...alt],stick:i%3===1?"R":"L"}});
   return {tpi:TPI,teams:T,tc:[...T.map(t=>({team_id:t.id,coach_id:"demo-coach"})),{team_id:"t2",coach_id:"demo-c2"}],tp:TP,coaches:[{coach_id:"demo-coach",name:"Du (Coach)"},{coach_id:"demo-c2",name:"Marco (Coach)"}],players:P,slots:SL,ses:SES,drills:DR,wel:W}}
-function startDemo(){SQLV=15;const sc=(/[?&]demo=(\w+)/.exec(location.search)||[,"normal"])[1];sb=demoClient();me={id:"demo-coach"};
-  Object.assign(D,demoData(sc));D.teams.forEach(t=>t.lines=autoLines(t,linesOf(t)));D.st={};Object.entries(D.wel).forEach(([id,w])=>D.st[id]=CZW.status(w));
+function startDemo(){SQLV=16;const sc=(/[?&]demo=(\w+)/.exec(location.search)||[,"normal"])[1];sb=demoClient();me={id:"demo-coach"};
+  Object.assign(D,demoData(sc));D.teams.forEach(t=>t.lines=autoLines(t,linesOf(t)));
+  /* Abmeldungen: zwei für das nächste RLZ-Training, einige in den letzten Wochen */
+  {const next=[...Array(8)].map((_,i)=>sessionsOn(CZW.addDays(new Date(),i),"t1")[0]).find(Boolean);const R=["krank","schule","familie","verletzt","ferien"];
+    if(next)D.abs.push({id:"a1",player_id:"p3",team_id:"t1",session_key:skey(next).replace(/^v:/,"t:"),date:next.date,reason:"krank",note:"Fieber seit gestern"},{id:"a2",player_id:"p7",team_id:"t1",session_key:skey(next).replace(/^v:/,"t:"),date:next.date,reason:"schule",note:"Prüfung am Morgen"});
+    for(let i=3;i<50;i+=6){const x=sessionsOn(CZW.addDays(new Date(),-i),"t1")[0];if(x)D.abs.push({id:"ap"+i,player_id:"p"+(i%5),team_id:"t1",session_key:skey(x).replace(/^v:/,"t:"),date:x.date,reason:R[i%5],note:""})}}D.st={};Object.entries(D.wel).forEach(([id,w])=>D.st[id]=CZW.status(w));
   const ban=document.createElement("div");ban.className="demo-ban";ban.innerHTML=`<div><b>Simulation</b> – erfundene Spieler und Daten, nichts wird gespeichert. Szenario:</div>
     <div class="chips">${SCEN.map(([k,n])=>`<a class="chip" href="?demo=${k}${location.hash}" aria-pressed="${sc===k}">${esc(n)}</a>`).join("")}</div><a class="btn sm" href="./">Simulation beenden</a>`;
   document.querySelector(".wrap").insertBefore(ban,main());READY=true;render()}

@@ -33,13 +33,14 @@ Die Apps benutzen nur den **publishable** Key; was jemand lesen/schreiben darf, 
 ## Funktionen (RPC)
 
 `is_coach()`, `coach_players()`, `my_players()`, `is_registered_player(uuid)`, `my_groups()`, `group_feed(...)`,
-`player_shares(uuid)`, `is_team_coach(uuid)`, `is_team_player(uuid)`, `user_is_coach(uuid)`, `coach_list()`, `cz_sql_version()` (aktuell **15**; die Start-Seite zeigt eine SQL-Karte, wenn die Version zu alt ist).
+`player_shares(uuid)`, `is_team_coach(uuid)`, `is_team_player(uuid)`, `user_is_coach(uuid)`, `coach_list()`, `cz_sql_version()` (aktuell **16**; die Start-Seite zeigt eine SQL-Karte, wenn die Version zu alt ist).
 
 ## SQL-Dateien
 
 - `supabase/teil-08-09-coach-sieht-alle-spieler.sql`
 - `supabase/teil-10-gruppen.sql`
 - `supabase/teil-11-wellness.sql` (die Start-Seite lädt diese Datei für die SQL-Karte)
+- `supabase/teil-16-abmelden-eigene-trainings.sql` (⚙ Einstellungen in der Planung; Tabellen `absences` – Abmeldung mit Grund, Spieler + Coaches des Teams – und `player_trainings` – eigene Trainings, nur der Spieler)
 - `supabase/teil-15-wiederholung.sql` (Planung → Trainings zeigt die Karte zum Kopieren, solange die Version < 15 ist; `slots.repeat`, `start_date`, `end_date`; setzt 13 und 14 voraus)
 - `supabase/teil-14-linien.sql` (Planung → Linien zeigt die Karte zum Kopieren, solange die Version < 14 ist; `teams.lines`)
 - `supabase/teil-13-teams-einteilen.sql` (Planung → Woche zeigt die Karte zum Kopieren, solange die Version 12 ist; `team_sessions.extra`)
