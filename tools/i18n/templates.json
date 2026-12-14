@@ -1346,5 +1346,17 @@
  [
   "swissunihockey.ch ist gerade nicht erreichbar ({0})",
   "swissunihockey.ch is not reachable right now ({0})"
+ ],
+ [
+  "Stand: Teil {0}",
+  "Status: part {0}"
+ ],
+ [
+  "Es fehlen {0} Teile.",
+  "{0} parts are missing."
+ ],
+ [
+  "Teil {0}",
+  "Part {0}"
  ]
 ]
