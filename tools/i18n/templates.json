@@ -1182,5 +1182,13 @@
  [
   "Ersatzgoalie: {0}",
   "Backup goalie: {0}"
+ ],
+ [
+  "Linien der letzten Trainings nicht gespeichert: {0}",
+  "Lines of the last trainings not saved: {0}"
+ ],
+ [
+  "{0} · Linie {1}",
+  "{0} · Line {1}"
  ]
 ]

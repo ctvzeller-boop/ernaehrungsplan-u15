@@ -117,6 +117,7 @@ Off-Season mit 3 Wochen Steigerung. Trainings in 2+ Tagen bekommen eine Prognose
 | 21 | Teams einteilen und Goalie-Rotation (`splitDlg`, `balance`, `goalieCount`): Position S/V/G und Stärke 1–3 in `team_player_info` (nur Coaches), Einteilung in `team_sessions.extra.teams` (SQL-Teil 13) | ✅ |
 | 21b | Linien (Planung → Linien): Spielsystem 2:1:2, M-System, 2:2:1, 1:2:2 auf dem Feld (`SYSTEMS`), Spieler ziehen oder antippen, Vorschlag aus Positionen (`autoLines`), pro Spieler mögliche/bevorzugte Position und Stockauslage (`team_player_info`, SQL-Teil 14), Linien in Einheit, Präsentieren und Druck (fehlende Spieler durchgestrichen) | ✅ |
 | 21c | Wiederholung der Trainings: einmalig, wöchentlich, alle 2 Wochen, monatlich (gleicher Wochentag wie das erste Datum, z. B. 1. Montag), optional «bis» (SQL-Teil 15, `CZW.slotOn` für Planung und Plan der Spieler) | ✅ |
+| 21d | Linien: ganzes Feld mit beiden Toren, Aufstellungen nach Calvins Skizze (M-System gespiegelt), Goalie als Position jeder Linie (G) plus Ersatzgoalie, keine Verbindungslinien. Jedes Training hält seine Linien fest (`extra.lines`); ein neues Training übernimmt die Linien vom letzten, wer fehlt ist grau und lässt sich antippen und ersetzen | ✅ |
 | 22 | Taktiktafel mit Animation | offen |
 | 23 | Saisonplanung (Phasen, Blöcke, Wochenschwerpunkt) | offen |
 | 24 | Rollen im Staff | offen |

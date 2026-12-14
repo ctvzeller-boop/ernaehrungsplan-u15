@@ -142,6 +142,23 @@ for(const lang of ['de','en']){
     await go(p,O+'planung/?demo=normal#linien');await p.waitForTimeout(700);
     await p.click('#clearL');await p.waitForTimeout(200);await p.click('.bp b >> nth=0');await p.$eval('[data-line="0"][data-slot="C"]',e=>e.scrollIntoView({block:'center'}));await p.click('[data-line="0"][data-slot="C"] circle',{force:true});await p.waitForTimeout(200);
     await p.click('[data-sys=M]');await p.waitForTimeout(200);await snap(p,lang,'planung-linien');
+    /* Linien pro Training: ändern sich die Linien, behalten vergangene Trainings die alten */
+    await p.evaluate(()=>{const t=myTeams().find(x=>x.id===UI.team)||myTeams().sort((a,b)=>teamPlayers(b.id).length-teamPlayers(a.id).length)[0];t.lines.upd=Date.now()-10*864e5});
+    await p.click('[data-sys="2-2-1"]');await p.waitForTimeout(300);
+    if(!await p.evaluate(()=>D.ses.some(x=>x.extra&&x.extra.lines&&x.extra.lines.system==='M'&&x.date<CZW.dk(new Date()))))errs.push(`[planung/${lang}] Linien vergangener Trainings nicht festgehalten`);
+    if(!await p.evaluate(()=>!!document.getElementById('lastL')))errs.push(`[planung/${lang}] «Linien vom letzten Training übernehmen» fehlt`);
+    await p.click('#lastL');await p.waitForTimeout(300);
+    if(!await p.evaluate(()=>!document.getElementById('lastL')&&!!document.querySelector('[data-sys=M][aria-pressed=true]')))errs.push(`[planung/${lang}] Linien vom letzten Training nicht übernommen`);
+    /* Training: wer fehlt, ist grau und lässt sich ersetzen */
+    await p.click('#autoL');await p.waitForTimeout(300);
+    const sk=await p.evaluate(()=>{const t=myTeams().find(x=>x.id===UI.team)||myTeams().sort((a,b)=>teamPlayers(b.id).length-teamPlayers(a.id).length)[0];
+      let x=null;for(let i=1;i<14&&!x;i++)x=sessionsOn(CZW.addDays(new Date(),i),t.id).find(y=>y.team_id===t.id&&y.kind!=='spiel');
+      const miss=t.lines.lines[0].C;x.players=x.players.filter(id=>id!==miss);saveSession(x);location.hash='#s/'+skey(x);return miss});
+    await p.waitForTimeout(500);
+    if(!await p.evaluate(()=>!!document.querySelector('details.ldet [data-line="0"][data-slot="C"].absent')))errs.push(`[planung/${lang}] Fehlender Spieler in den Linien nicht ausgegraut`);
+    await p.$eval('details.ldet [data-line="0"][data-slot="C"]',e=>e.scrollIntoView({block:'center'}));await p.click('details.ldet [data-line="0"][data-slot="C"] circle',{force:true});await p.waitForTimeout(300);
+    await snap(p,lang,'planung-ersetzen');await p.click('#dlg [data-pick] >> nth=0');await p.waitForTimeout(400);
+    if(!await p.evaluate(m=>{const s=getSession(location.hash.slice(3));return !!(s&&s.extra&&s.extra.lines&&s.extra.lines.lines[0].C&&s.extra.lines.lines[0].C!==m)},sk))errs.push(`[planung/${lang}] Ersetzen in den Linien hat nicht geklappt`);
     if(!await p.evaluate(()=>{const t=myTeams().find(x=>x.id===UI.team)||myTeams().sort((a,b)=>teamPlayers(b.id).length-teamPlayers(a.id).length)[0];return t.lines.system==='M'&&!!t.lines.lines[0].C}))errs.push(`[planung/${lang}] Linien: Spieler nicht gesetzt`);
     /* Simulation: erfundene Daten, Empfehlungen für alle Szenarien */
     for(const sc of ['normal','spiel','muede','spike']){await go(p,O+'planung/?demo='+sc+'#woche');await p.waitForTimeout(700);
