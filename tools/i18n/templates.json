@@ -1402,5 +1402,49 @@
  [
   "Bis zum Schluss geschafft ({0})",
   "Made it to the end ({0})"
+ ],
+ [
+  "({0} Antworten, 1–5)",
+  "({0} responses, 1–5)"
+ ],
+ [
+  "Dein Selbstfeedback · {0}/5",
+  "Your self-feedback · {0}/5"
+ ],
+ [
+  "Feedback an {0}",
+  "Feedback to {0}"
+ ],
+ [
+  "Feedback nach dem Lehrgang · {0}",
+  "Feedback after the camp · {0}"
+ ],
+ [
+  "Ja: {0}",
+  "Yes: {0}"
+ ],
+ [
+  "Vorher-Check · {0}",
+  "Pre-camp check · {0}"
+ ],
+ [
+  "Was können wir besser machen? ({0})",
+  "What can we do better? ({0})"
+ ],
+ [
+  "Was war gut? ({0})",
+  "What was good? ({0})"
+ ],
+ [
+  "{0} · Der Spieler sieht es in Stats → Feedbacks, sobald du es freigibst.",
+  "{0} · The player sees it in Stats → Feedback once you release it."
+ ],
+ [
+  "{0}/{1} Vorher-Checks · {2}/{3} Feedbacks danach · Die Spieler sehen dein Feedback erst, wenn es freigegeben ist.",
+  "{0}/{1} pre-camp checks · {2}/{3} feedbacks after · Players only see your feedback once it is released."
+ ],
+ [
+  "Ø {0} Antworten, 1–5",
+  "{0} responses, 1–5"
  ]
 ]

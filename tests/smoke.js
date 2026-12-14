@@ -140,6 +140,18 @@ for(const lang of ['de','en']){
     if(!await p.evaluate(()=>/nur am/.test(document.querySelector('#dlg [data-reptxt]').textContent)||/only on/.test(document.querySelector('#dlg [data-reptxt]').textContent)))errs.push(`[planung/${lang}] Hinweis zur Wiederholung fehlt`);
     await snap(p,lang,'planung-einmalig');await p.click('#dlg [data-ok]');await p.waitForTimeout(900);
     if(!await p.evaluate(()=>D.ses.some(x=>x.title==='Testspiel-Training'&&!x.slot_id)))errs.push(`[planung/${lang}] Einmaliges Training nicht angelegt`);
+    /* Lehrgang (ganzer Tag): Tagesprogramm aus der Vorlage, Programmpunkt ergänzen, Feedback an den Spieler schreiben */
+    await p.evaluate(()=>newSessionDlg(CZW.dk(new Date())));await p.click('#dlg [data-kind=lehrgang]');await p.fill('#dlg [data-f=title]','Testlehrgang');await snap(p,lang,'planung-lehrgang-neu');
+    await p.click('#dlg [data-ok]');await p.waitForTimeout(900);
+    if(!await p.evaluate(()=>D.ses.some(x=>x.kind==='lehrgang'&&x.title==='Testlehrgang'&&x.extra.prog.length>=10&&x.start_time==='08:00'&&!x.slot_id)))errs.push(`[planung/${lang}] Lehrgang nicht angelegt`);
+    await p.evaluate(()=>{const x=D.ses.find(y=>y.kind==='lehrgang');location.hash='#s/'+x.id});await p.waitForTimeout(600);
+    if(!await tryClick(p,'#pgAdd'))errs.push(`[planung/${lang}] Tagesprogramm fehlt`);
+    else{await p.fill('ol.prog li:last-child [data-pg=t]','Video-Analyse');await p.press('ol.prog li:last-child [data-pg=t]','Tab');await p.selectOption('ol.prog li:last-child [data-pg=k]','theorie');await p.waitForTimeout(900);
+      if(!await p.evaluate(()=>(JSON.parse(localStorage.__mockdb).t.team_sessions||[]).some(x=>x.kind==='lehrgang'&&(x.extra.prog||[]).some(b=>b.t==='Video-Analyse'&&b.k==='theorie'))))errs.push(`[planung/${lang}] Programmpunkt nicht gespeichert`)}
+    await p.waitForTimeout(300);await snap(p,lang,'planung-lehrgang');
+    if(await tryClick(p,'#fbBox [data-fbw=finn]')){await p.fill('#dlg [data-f=str]','Starke Pässe');await p.fill('#dlg [data-f=work]','Abschluss');await p.check('#dlg [data-f=pub]');await p.click('#dlg [data-ok]');await p.waitForTimeout(500);
+      if(!await p.evaluate(()=>(JSON.parse(localStorage.__mockdb).t.session_feedback||[]).some(f=>f.kind==='coach'&&f.player_id==='finn'&&f.data.pub&&f.data.str==='Starke Pässe')))errs.push(`[planung/${lang}] Feedback an Spieler nicht gespeichert`)}
+    else errs.push(`[planung/${lang}] Feedback-Tabelle im Lehrgang fehlt`);
     /* Trainings: Spieler per Häkchen; Spieler-Übersicht */
     await p.evaluate(()=>location.hash='#trainings');await p.waitForTimeout(300);await p.click('[data-tf=serien]');await p.waitForTimeout(200);await snap(p,lang,'planung-trainings');
     if(!await p.evaluate(()=>document.querySelectorAll('.mx input[type=checkbox]:checked').length>=1))errs.push(`[planung/${lang}] Trainings-Übersicht ohne Spieler`);
@@ -253,10 +265,25 @@ for(const lang of ['de','en']){
       if(!await p.evaluate(()=>/Vereinstraining/.test(document.getElementById('hTeam').innerText)))errs.push(`[plan/${lang}] Eigenes Training nicht angezeigt`)}
     else errs.push(`[plan/${lang}] «+ Eigenes Training» fehlt`);
     if(await p.evaluate(()=>!document.querySelector('.appnav [data-coach]').hidden))errs.push(`[plan/${lang}] Spieler sieht «Planung» in der Navigation`);
+    /* Lehrgang: Spieler füllt Vorher-Check und Feedback danach aus und liest das Feedback des Coaches in Stats */
+    if(await tryClick(p,'#hTeam [data-czw=camp-pre]')){/* Gesundheitsdaten: zuerst die Einwilligung (unter 18 mit Eltern) */
+      if(await p.$('.czw-modal [data-choice=minor]')){await p.click('.czw-modal [data-choice=minor] [data-v=ja]');await p.fill('.czw-modal [data-f=parent]','Anna Kessler');await p.check('.czw-modal [data-f=pok]');await p.click('.czw-modal [data-ok]');await p.waitForTimeout(400)}
+      for(const [k,v] of [['feel','4'],['energy','4'],['sleep','3'],['moti','5'],['pain','nein']])await p.click(`.czw-modal [data-choice=${k}] [data-v="${v}"]`);
+      await snap(p,lang,'plan-lehrgang-vorher');await p.click('.czw-modal [data-ok]');await p.waitForTimeout(900);
+      if(!await p.evaluate(()=>(JSON.parse(localStorage.__mockdb).t.session_feedback||[]).some(f=>f.kind==='pre'&&f.player_id==='finn'&&f.data.feel==='4')))errs.push(`[plan/${lang}] Vorher-Check nicht gespeichert`)}
+    else errs.push(`[plan/${lang}] Vorher-Check zum Lehrgang fehlt`);
+    if(await tryClick(p,'#hTeam [data-czw=camp-post]')){await p.click('.czw-modal [data-choice=self] [data-v="4"]');for(const k of ['infra','essen','trainer','total'])await p.click(`.czw-modal [data-choice=r_${k}] [data-v="5"]`);
+      await p.fill('.czw-modal [data-f=str]','Tempo');await snap(p,lang,'plan-lehrgang-nachher');await p.click('.czw-modal [data-ok]');await p.waitForTimeout(900);
+      if(!await p.evaluate(()=>(JSON.parse(localStorage.__mockdb).t.session_feedback||[]).some(f=>f.kind==='post'&&f.data.rate.total===5&&f.data.str==='Tempo')))errs.push(`[plan/${lang}] Feedback nach dem Lehrgang nicht gespeichert`)}
+    else errs.push(`[plan/${lang}] Feedback nach dem Lehrgang fehlt`);
+    if(!await tryClick(p,'#hTeam [data-czw=camp-fb]'))errs.push(`[plan/${lang}] Feedback vom Coach fehlt im Plan`);else{await snap(p,lang,'plan-lehrgang-coachfb');await tryClick(p,'.czw-modal [data-czw-close]')}
+    await go(p,O+'stats/');await p.waitForTimeout(900);
+    if(!await p.evaluate(()=>/Starke Pässe/.test((document.getElementById('feedbacks')||{}).innerText||'')))errs.push(`[stats/${lang}] Feedbacks vom Coach fehlen`);else await snap(p,lang,'stats-feedbacks');
+    await go(p,O);await p.waitForTimeout(1200);
     /* Mannschaften wählen → Spiel von swissunihockey.ch erscheint unter «Als Nächstes» */
     await p.click('#hTeam [data-czw=su]');await p.waitForTimeout(500);await p.fill('.czw-modal [data-su=q]','Davos');await p.click('.czw-modal [data-club="411"]');await p.waitForTimeout(400);
     await p.click('.czw-modal [data-team="4321"]');await snap(p,lang,'plan-mannschaften');await p.click('.czw-modal [data-su=save]');await p.waitForTimeout(1200);await snap(p,lang,'plan-spiel');
-    if(!await p.evaluate(()=>/Chur Unihockey/.test(document.getElementById('hTeam').innerText)))errs.push(`[plan/${lang}] Spiel von swissunihockey.ch fehlt`)}catch(e){errs.push(`[start/${lang}] Login-Ablauf: ${e.message.split('\n')[0]}`)}
+    if(!await p.evaluate(()=>/Chur Unihockey/.test(document.getElementById('hTeam').innerText)))errs.push(`[plan/${lang}] Spiel von swissunihockey.ch fehlt`)}catch(e){errs.push(`[start/${lang}] Login-Ablauf: ${e.message.split('\n').slice(0,3).join(' | ')}`)}
   await c.close()}
 await b.close();
 if(errs.length){console.error('FEHLER:\n'+errs.join('\n'));process.exit(1)}console.log(`OK – ${step} Schritte ohne Fehler`)})();

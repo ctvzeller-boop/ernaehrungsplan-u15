@@ -100,3 +100,11 @@
 .czw-row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.czw-row2 .czw-note{margin-top:14px}
 .czw-note input:not([type=search]),.czw-note select{width:100%;min-height:42px;padding:8px 10px;border:1px solid var(--line,#cfd8de);border-radius:10px;font:inherit;background:transparent;color:inherit}
 .czw-tmn .czw-link{align-self:flex-start;margin-top:4px;font-size:.88rem}
+/* Lehrgang */
+.czw-tag.camp{background:#e5dcfb;color:#3f2a8a}
+.czw-campb{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px}.czw-campb .czw-link{margin:0}
+.czw-prog{list-style:none;margin:8px 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.czw-prog li{display:grid;grid-template-columns:96px 1fr;gap:10px;padding:8px 10px;border:1px solid var(--line,#cfd8de);border-radius:10px}
+.czw-prog li>span:last-child{display:flex;flex-direction:column}.czw-prog small{opacity:.7}.czw-pt{font-weight:700;font-variant-numeric:tabular-nums}
+.czw-h3{margin:18px 0 0;font-size:1rem}
+.czw-fbs{margin:10px 0}.czw-fbs b{display:block;margin-bottom:2px}.czw-fbs p{margin:0;white-space:normal}

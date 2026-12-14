@@ -124,7 +124,7 @@ legend{font-size:.85rem;font-weight:600;color:var(--muted);padding:0;margin-bott
 .ttl:focus{border-color:var(--line);background:var(--bg)}
 .dl{max-width:220px}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
-@media (max-width:900px){.cols{grid-template-columns:1fr}.row3{grid-template-columns:1fr 1fr}.row3>label:last-child:nth-child(3){grid-column:1/-1}}
+@media (max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}.row3{grid-template-columns:1fr 1fr}.row3>label:last-child:nth-child(3){grid-column:1/-1}}
 .plist.big li{align-items:flex-start}
 .pr .tog{flex-direction:row;padding-top:1px}.pr .zd{margin-top:5px}
 .pr .pm{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
@@ -442,3 +442,25 @@ details.club>summary::-webkit-details-marker{display:none}details.club>summary .
 /* Farbsprache (überall gleich): grün = gut/frei/passt, gelb = beobachten/normal, orange = Achtung/Spiel, rot = handeln/streng/fehlt, blau = Training */
 .colleg{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px 14px;margin:0;padding:0;list-style:none}
 .colleg li{display:flex;align-items:center;gap:8px}.colleg i{flex:none;width:14px;height:14px;border-radius:4px;display:inline-block}
+/* Lehrgang: ganzer Tag mit Tagesprogramm und Feedback */
+.ses.camp{border-left-color:#2a8c7a;background:color-mix(in srgb,#2a8c7a 10%,var(--bg))}
+.tag.camp{background:color-mix(in srgb,#2a8c7a 18%,var(--bg));color:color-mix(in srgb,#2a8c7a 70%,var(--ink))}
+ol.prog{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:8px}
+ol.prog li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;min-width:0;gap:8px;align-items:start;padding:8px 8px 8px 10px;border:1px solid var(--line);border-left:4px solid var(--pk,var(--accent));border-radius:10px;background:var(--surface)}
+ol.prog .ptm{display:flex;flex-direction:column;gap:4px}ol.prog .ptm input{width:7.4em;font-size:.86rem;padding:4px 6px}
+ol.prog .pbd{display:flex;flex-direction:column;gap:4px;min-width:0}ol.prog .pbd>input{font-weight:600;width:100%}
+ol.prog .prow{display:flex;gap:6px;flex-wrap:wrap}ol.prog .prow select{flex:1 1 9em;max-width:100%}ol.prog .prow input{flex:1 1 8em;min-width:0}
+ol.prog .pact{display:flex;flex-direction:column;gap:2px}
+ol.prog input,ol.prog select{border:1px solid var(--line);border-radius:8px;background:var(--bg);color:inherit;font:inherit;padding:5px 7px;min-width:0}
+.pk-training{--pk:#2f7de0}.pk-theorie{--pk:#7A4FC2}.pk-aktivierung{--pk:#e0a02f}.pk-footing{--pk:#3aa35b}.pk-visual{--pk:#b54fc2}.pk-recovery{--pk:#2a8c7a}
+.pk-essen{--pk:#c27a4f}.pk-spass{--pk:#e05a8a}.pk-spiel{--pk:#e0602f}.pk-pause,.pk-reise,.pk-anderes{--pk:#8a97a0}
+@media (max-width:520px){ol.prog li{grid-template-columns:minmax(0,1fr) auto}ol.prog .ptm{grid-column:1/-1;flex-direction:row}ol.prog .pbd{grid-column:1}}
+table.fbt td{text-align:left;white-space:nowrap}table.fbt th.mxp{white-space:normal;min-width:6em}table.fbt .linkb{background:none;border:0;color:var(--accent);font:inherit;cursor:pointer;padding:4px 2px;text-decoration:underline}
+ul.rateb{list-style:none;padding:0;margin:6px 0 10px;display:flex;flex-direction:column;gap:6px}
+ul.rateb li{display:grid;grid-template-columns:minmax(8em,1fr) 2fr 2.4em;gap:8px;align-items:center;font-size:.9rem}
+.rbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.rbar i{display:block;height:100%;background:#2a8c7a}
+ul.cmts{margin:6px 0;padding-left:18px;font-size:.9rem}
+.fbrow{display:grid;grid-template-columns:9em 1fr;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:.92rem}.fbrow span{white-space:pre-wrap}
+details.fbself{margin:0 0 10px;font-size:.9rem}details.fbself p{margin:4px 0}
+.card.camp header{flex-wrap:wrap}
+.cols>.col{min-width:0}

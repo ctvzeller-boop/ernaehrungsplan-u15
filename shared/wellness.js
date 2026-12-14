@@ -68,19 +68,69 @@ async function teamSync(){if(!SB||!UID)return;try{
   const tp=await SB.from("team_players").select("team_id").eq("player_id",UID);if(tp.error){if(/42P01|PGRST205|does not exist|schema cache/i.test(String(tp.error.code+" "+tp.error.message)))return;return}
   const ids=(tp.data||[]).map(x=>x.team_id);
   const from=dk(addDays(new Date(),-14)),to=dk(addDays(new Date(),21));const none={data:[]};const soft=q=>q.then(r=>r.error?none:r,()=>none);
-  const [tm,sl,ts,own,ab]=await Promise.all([ids.length?SB.from("teams").select("id,name").in("id",ids):none,ids.length?SB.from("slots").select("*").in("team_id",ids):none,ids.length?SB.from("team_sessions").select("*").in("team_id",ids).gte("date",from).lte("date",to):none,
-    soft(SB.from("player_trainings").select("*").eq("player_id",UID)),soft(SB.from("absences").select("*").eq("player_id",UID).gte("date",from))]);
+  const [tm,sl,ts,own,ab,fbq]=await Promise.all([ids.length?SB.from("teams").select("id,name").in("id",ids):none,ids.length?SB.from("slots").select("*").in("team_id",ids):none,ids.length?SB.from("team_sessions").select("*").in("team_id",ids).gte("date",from).lte("date",to):none,
+    soft(SB.from("player_trainings").select("*").eq("player_id",UID)),soft(SB.from("absences").select("*").eq("player_id",UID).gte("date",from)),soft(SB.from("session_feedback").select("*").eq("player_id",UID))]);
   const TN=Object.fromEntries((tm.data||[]).map(t=>[t.id,t.name]));const saved=ts.data||[];const list=[];const abs=ab.data||[];
   const absOf=keys=>abs.find(a=>keys.includes(a.session_key))||null;
   const add=(x,key,isSaved,alt)=>{const pl=x.players||[];if(!pl.includes(UID))return;const a=absOf([key,alt].filter(Boolean));
-    list.push({key,d:x.date,s:x.start_time||"",e:x.end_time||"",n:x.title||"Training",team:TN[x.team_id]||"",tid:x.team_id,place:x.place||"",kind:x.kind||"training",off:!!x.cancelled,plan:isSaved?(x.plan||[]).map(b=>b.t).filter(Boolean):[],abs:a?{id:a.id,r:a.reason,n:a.note||"",k:a.session_key}:null})};
+    list.push({key,d:x.date,s:x.start_time||"",e:x.end_time||"",n:x.title||"Training",team:TN[x.team_id]||"",tid:x.team_id,place:x.place||"",kind:x.kind||"training",off:!!x.cancelled,plan:isSaved?(x.plan||[]).map(b=>b.t).filter(Boolean):[],abs:a?{id:a.id,r:a.reason,n:a.note||"",k:a.session_key}:null,
+      sid:isSaved?x.id:null,prog:isSaved&&x.kind==="lehrgang"?((x.extra||{}).prog||[]):null})};
   saved.forEach(x=>add(x,"t:"+x.id,true,x.slot_id?"t:"+x.slot_id+":"+x.date:null));
   (sl.data||[]).filter(x=>x.active!==false).forEach(slot=>{for(let d=parseDk(from);d<=parseDk(to);d=addDays(d,1)){if(!slotOn(slot,d))continue;const k=dk(d);
     if(saved.some(x=>x.slot_id===slot.id&&x.date===k))continue;add(Object.assign({},slot,{date:k}),"t:"+slot.id+":"+k,false)}});
   /* eigene Trainings: wie Slots, «einmalig» nur am ersten Datum */
   (own.data||[]).forEach(o=>{for(let d=parseDk(from);d<=parseDk(to);d=addDays(d,1)){const k=dk(d);if(o.repeat==="once"?k!==o.start_date:!slotOn(o,d))continue;
     list.push({key:"o:"+o.id+":"+k,d:k,s:o.start_time||"",e:o.end_time||"",n:o.title||"Training",team:o.team_name||"",place:o.place||"",kind:o.kind||"training",off:false,plan:[],own:o.id})}});
-  localStorage.setItem(TEAM_KEY,JSON.stringify({t:Date.now(),list,own:own.data||[]}));document.dispatchEvent(new CustomEvent("czw-team"))}catch(e){}}
+  /* Feedbacks zu Lehrgängen: eigene (vorher/nachher) und die freigegebenen des Coaches, mit Titel und Datum des Lehrgangs */
+  let fb=fbq.data||[];if(fb.length){const sids=[...new Set(fb.map(f=>f.session_id))];const meta=await soft(SB.from("team_sessions").select("id,title,date,team_id").in("id",sids));
+    const M=Object.fromEntries((meta.data||[]).map(m=>[m.id,m]));fb=fb.map(f=>{const m=M[f.session_id]||{};return {sid:f.session_id,kind:f.kind,data:f.data||{},at:f.updated_at,title:m.title||"Lehrgang",date:m.date||"",team:TN[m.team_id]||""}})}
+  localStorage.setItem(TEAM_KEY,JSON.stringify({t:Date.now(),list,own:own.data||[],fb}));document.dispatchEvent(new CustomEvent("czw-team"))}catch(e){}}
+/* ---------- Lehrgang: Programm, Vorher-Check, Feedback danach, Feedback vom Coach (SQL-Teil 17) ---------- */
+const CAMPR=[["infra","Infrastruktur / Halle"],["weg","Wegzeit / Anreise"],["prog","Programmpunkte"],["essen","Essen"],["trainer","Trainer"],["team","Stimmung im Team"],["total","Gesamt"]];
+const PGK={training:"Training",theorie:"Theorieteil",aktivierung:"Aktivierung",footing:"Footing / Spaziergang",visual:"Visualisieren",recovery:"Active Recovery",essen:"Essen",spass:"Spass / Teambuilding",spiel:"Spiel",pause:"Pause",reise:"Anreise / Abreise",anderes:"Programm"};
+const S5=[["1","1"],["2","2"],["3","3"],["4","4"],["5","5"]];
+/* Datum eines Lehrgangs in der gewählten Sprache (data-noi18n: nicht noch einmal übersetzen) */
+function campDate(d,o){let en=false;try{en=localStorage.getItem("cz-lang")==="en"}catch(e){}return `<span data-noi18n>${esc(parseDk(d).toLocaleDateString(en?"en-GB":"de-CH",o))}</span>`}
+function feedbacks(){return ((read(TEAM_KEY)||{}).fb)||[]}
+const fbOf=(sid,kind)=>feedbacks().find(f=>f.sid===sid&&f.kind===kind)||null;
+async function saveFb(item,kind,data,errEl){const row={session_id:item.sid,team_id:item.tid,player_id:UID,kind,data,updated_at:new Date().toISOString()};
+  const q=await SB.from("session_feedback").upsert(row,{onConflict:"session_id,player_id,kind"}).then(x=>x,e=>({error:e}));
+  if(q.error){errEl.textContent=/42P01|PGRST205|does not exist|schema cache/i.test(String(q.error.code+" "+q.error.message))?"Das geht erst, wenn dein Coach die Datenbank ergänzt hat (SQL-Teil 17).":"Nicht gespeichert: "+(q.error.message||q.error);errEl.hidden=false;return false}return true}
+function openCampProg(item){const P=item.prog||[];open(`<h2 id="czwTitle">${esc(item.n)}</h2><p class="czw-hint">${esc(item.team)} · ${campDate(item.d,{weekday:"long",day:"numeric",month:"long"})}${item.place?" · "+esc(item.place):""}</p>
+  ${P.length?`<ol class="czw-prog">${P.map(b=>`<li><span class="czw-pt">${esc(b.s||"")}${b.e?"–"+esc(b.e):""}</span><span><b>${esc(b.t||PGK[b.k]||"")}</b>${b.k&&b.t?` <small>${esc(PGK[b.k]||"")}</small>`:""}${b.p?`<small data-noi18n>${esc(b.p)}</small>`:""}</span></li>`).join("")}</ol>`:`<p class="czw-hint">Das Programm ist noch nicht eingetragen.</p>`}
+  <div class="czw-acts"><button type="button" class="czw-primary" data-czw-close>Schliessen</button></div>`)}
+function openCampPre(item,onDone){if(!hasConsent()){openConsent(()=>{if(hasConsent())openCampPre(item,onDone)});return}const o=(fbOf(item.sid,"pre")||{}).data||{};
+  open(`<h2 id="czwTitle">Vor dem Lehrgang</h2><p class="czw-hint"><b>${esc(item.n)}</b> · ${campDate(item.d,{weekday:"long",day:"numeric",month:"numeric"})}</p><p class="czw-hint">Kurz ausfüllen – deine Trainer sehen es.</p>
+    ${choiceHTML("feel",[["1","😣"],["2","🙁"],["3","😐"],["4","🙂"],["5","😄"]],o.feel,"Wie fühlst du dich?")}
+    ${choiceHTML("energy",S5,o.energy,"Energie (1 = leer, 5 = voll)")}${choiceHTML("sleep",S5,o.sleep,"Schlaf letzte Nächte (1 = schlecht, 5 = sehr gut)")}${choiceHTML("moti",S5,o.moti,"Motivation für den Lehrgang")}
+    ${choiceHTML("pain",[["nein","Keine Beschwerden"],["ja","Ja, Beschwerden / Verletzung"]],o.pain,"Beschwerden?")}
+    <label class="czw-note">Wenn ja: was und wo? (optional)<textarea data-f="painTxt" rows="2" maxlength="300">${esc(o.painTxt||"")}</textarea></label>
+    <label class="czw-note">Was möchtest du am Lehrgang zeigen oder lernen?<textarea data-f="goal" rows="2" maxlength="400">${esc(o.goal||"")}</textarea></label>
+    <label class="czw-note">Bemerkung an die Trainer (optional)<textarea data-f="note" rows="2" maxlength="400">${esc(o.note||"")}</textarea></label>
+    <p class="czw-err" role="alert" hidden></p><div class="czw-acts"><button type="button" class="czw-primary" data-ok>Senden</button></div>`,m=>{
+    m.querySelector("[data-ok]").addEventListener("click",async()=>{const err=m.querySelector(".czw-err");const g=k=>pick(m,`[data-choice=${k}]`);const v=k=>m.querySelector(`[data-f=${k}]`).value.trim();
+      const d={feel:g("feel"),energy:g("energy"),sleep:g("sleep"),moti:g("moti"),pain:g("pain"),painTxt:v("painTxt"),goal:v("goal"),note:v("note")};
+      if(!d.feel||!d.energy||!d.pain){err.textContent="Bitte mindestens Befinden, Energie und Beschwerden ausfüllen.";err.hidden=false;return}
+      if(await saveFb(item,"pre",d,err)){close();flash(null,"Gesendet ✓");await teamSync();onDone&&onDone()}})})}
+function openCampPost(item,onDone){const o=(fbOf(item.sid,"post")||{}).data||{};const r=o.rate||{};
+  open(`<h2 id="czwTitle">Nach dem Lehrgang</h2><p class="czw-hint"><b>${esc(item.n)}</b> · ${campDate(item.d,{weekday:"long",day:"numeric",month:"numeric"})}</p>
+    <h3 class="czw-h3">Du</h3>${choiceHTML("self",S5,o.self,"Wie zufrieden bist du mit deiner Leistung? (1–5)")}
+    <label class="czw-note">Selbstfeedback: Wie ist es dir gegangen?<textarea data-f="selfTxt" rows="3" maxlength="800">${esc(o.selfTxt||"")}</textarea></label>
+    <label class="czw-note">Deine Stärken am Lehrgang<textarea data-f="str" rows="2" maxlength="600">${esc(o.str||"")}</textarea></label>
+    <label class="czw-note">Woran willst du arbeiten? (Schwächen)<textarea data-f="weak" rows="2" maxlength="600">${esc(o.weak||"")}</textarea></label>
+    <h3 class="czw-h3">Der Lehrgang (1 = schlecht, 5 = sehr gut)</h3>${CAMPR.map(([k,n])=>choiceHTML("r_"+k,S5,r[k],n)).join("")}
+    <label class="czw-note">Was war gut?<textarea data-f="good" rows="2" maxlength="600">${esc(o.good||"")}</textarea></label>
+    <label class="czw-note">Was können wir besser machen?<textarea data-f="better" rows="2" maxlength="600">${esc(o.better||"")}</textarea></label>
+    <p class="czw-err" role="alert" hidden></p><div class="czw-acts"><button type="button" class="czw-primary" data-ok>Senden</button></div>`,m=>{
+    m.querySelector("[data-ok]").addEventListener("click",async()=>{const err=m.querySelector(".czw-err");const g=k=>pick(m,`[data-choice=${k}]`);const v=k=>m.querySelector(`[data-f=${k}]`).value.trim();
+      const rate={};CAMPR.forEach(([k])=>{const x=g("r_"+k);if(x)rate[k]=+x});
+      const d={self:g("self"),selfTxt:v("selfTxt"),str:v("str"),weak:v("weak"),rate,good:v("good"),better:v("better")};
+      if(!d.self||!rate.total){err.textContent="Bitte mindestens deine Zufriedenheit und die Gesamtbewertung angeben.";err.hidden=false;return}
+      if(await saveFb(item,"post",d,err)){close();flash(null,"Danke für dein Feedback ✓");await teamSync();onDone&&onDone()}})})}
+function coachFbHTML(f){const d=f.data||{};const sec=(t,x)=>x?`<div class="czw-fbs"><b>${esc(t)}</b><p data-noi18n>${esc(x).replace(/\n/g,"<br>")}</p></div>`:"";
+  return sec("Stärken",d.str)+sec("Woran arbeiten",d.work)+sec("Allgemein",d.text)}
+function openCoachFb(item){const f=fbOf(item.sid,"coach");if(!f)return;open(`<h2 id="czwTitle">Feedback vom Coach</h2><p class="czw-hint"><b>${esc(item.n)}</b> · ${campDate(item.d,{day:"numeric",month:"long",year:"numeric"})}</p>${coachFbHTML(f)}
+  <div class="czw-acts"><button type="button" class="czw-primary" data-czw-close>Schliessen</button></div>`)}
 /* Abmelden mit Grund (der Coach des Teams sieht es in der Planung) */
 function openAbsence(item,onDone){open(`<h2 id="czwTitle">Abmelden</h2><p class="czw-hint"><b>${esc(item.n)}</b> · ${esc(item.team)} · ${esc(parseDk(item.d).toLocaleDateString("de-CH",{weekday:"long",day:"numeric",month:"numeric"}))}${item.s?" · "+esc(item.s):""}</p>
     ${choiceHTML("reason",ABSR,null,"Grund")}
@@ -111,10 +161,14 @@ function openOwnTraining(o,onDone){o=o||{};const REP=[["once","einmalig"],["w1",
       const row={player_id:UID,title:v("title").value.trim()||"Training",team_name:v("team").value.trim()||null,kind:pick(m,"[data-choice=kind]")||"training",repeat:v("rep").value,start_date:date,end_date:v("until").value||null,weekday:parseDk(date).getDay(),start_time:v("s").value||null,end_time:v("e").value||null,place:v("place").value.trim()||null};
       if(o.id)row.id=o.id;const q=await SB.from("player_trainings").upsert(row).then(x=>x,e=>({error:e}));if(q.error){fail(q);return}close();flash(null,"Gespeichert ✓");await teamSync();onDone&&onDone()});
     const del=m.querySelector("[data-del]");if(del)del.addEventListener("click",async()=>{if(!confirm("Dieses eigene Training löschen?"))return;const q=await SB.from("player_trainings").delete().eq("id",o.id).then(x=>x,e=>({error:e}));if(q.error){fail(q);return}close();await teamSync();onDone&&onDone()})})}
+function campBtns(x){const today=dk(new Date());const pre=fbOf(x.sid,"pre"),post=fbOf(x.sid,"post"),co=fbOf(x.sid,"coach");const b=(k,t)=>`<button type="button" class="czw-link" data-czw="${k}" data-key="${esc(x.key)}">${t}</button>`;
+  return `<span class="czw-campb">${b("camp-prog","Programm")}${x.d>=today?b("camp-pre",pre?"✓ Vorher-Check (ändern)":"Vorher-Check ausfüllen"):""}${x.d<=today?b("camp-post",post?"✓ Feedback (ändern)":"Feedback nach dem Lehrgang"):""}${co?b("camp-fb","💬 Feedback vom Coach"):""}</span>`}
 /* Klicks in der Team-Karte (Plan → Heute) */
 function teamClick(e,done){const b=e.target.closest("[data-czw]");if(!b)return false;const k=b.dataset.czw;const it=()=>teamList().find(x=>x.key===b.dataset.key);
   if(k==="su"){openSuSetup(done);return true}if(k==="abs"){const x=it();if(x)openAbsence(x,done);return true}if(k==="unabs"){const x=it();if(x)undoAbsence(x,done);return true}
-  if(k==="own-new"){openOwnTraining(null,done);return true}if(k==="own"){const t=read(TEAM_KEY)||{};openOwnTraining((t.own||[]).find(o=>o.id===b.dataset.id),done);return true}return false}
+  if(k==="own-new"){openOwnTraining(null,done);return true}
+  if(k==="camp-prog"){const x=it();if(x)openCampProg(x);return true}if(k==="camp-pre"){const x=it();if(x)openCampPre(x,done);return true}
+  if(k==="camp-post"){const x=it();if(x)openCampPost(x,done);return true}if(k==="camp-fb"){const x=it();if(x)openCoachFb(x);return true}if(k==="own"){const t=read(TEAM_KEY)||{};openOwnTraining((t.own||[]).find(o=>o.id===b.dataset.id),done);return true}return false}
 /* ---------- Einwilligung (Datenschutz) ----------
    Gesundheitsdaten (Schlaf, Befinden, Beschwerden) werden erst nach Einwilligung erfasst und synchronisiert.
    Unter 18: Die Eltern müssen einverstanden sein (Name der einwilligenden Person wird gespeichert).
@@ -467,14 +521,18 @@ function teamHTML(day){const su=load().su||{};const G=(su.games||[]).map(g=>({ke
   const all=teamList().concat(G.filter(g=>!teamList().some(x=>x.kind==="spiel"&&x.d===g.d)));const key=dk(day);
   const L=all.filter(x=>x.d===key).sort((a,b)=>(a.s||"").localeCompare(b.s||""));const nx=all.filter(x=>x.d>key&&!x.off).sort((a,b)=>(a.d+a.s).localeCompare(b.d+b.s)).slice(0,3);
   const foot=`<div class="czw-cardfoot"><button type="button" class="czw-link" data-czw="own-new">+ Eigenes Training</button> <button type="button" class="czw-link" data-czw="su">${(su.teams||[]).length?"Meine Mannschaften ("+su.teams.length+")":"+ Meine Mannschaften (Spiele von swissunihockey.ch)"}</button>${su.err?`<span class="czw-hint">Spiele konnten nicht geladen werden.</span>`:""}</div>`;
-  if(!L.length&&!nx.length)return `<section class="czw-card czw-team" aria-label="Team"><div class="czw-eyebrow">Team</div>${foot}</section>`;const WDN=["So","Mo","Di","Mi","Do","Fr","Sa"];
+  /* Lehrgänge der letzten 14 und nächsten 21 Tage, die nicht schon oben stehen (Vorher-Check, Feedback, Feedback vom Coach) */
+  const camps=all.filter(x=>x.kind==="lehrgang"&&x.sid&&!x.off&&!L.includes(x)&&!nx.includes(x));
+  if(!L.length&&!nx.length&&!camps.length)return `<section class="czw-card czw-team" aria-label="Team"><div class="czw-eyebrow">Team</div>${foot}</section>`;const WDN=["So","Mo","Di","Mi","Do","Fr","Sa"];
   const row=(x,date)=>`<li class="czw-tm${x.off?" off":""}${x.kind==="spiel"?" game":""}"><span class="czw-tmt">${date?`<span>${esc(WDN[parseDk(x.d).getDay()])} ${esc(parseDk(x.d).getDate()+"."+(parseDk(x.d).getMonth()+1)+".")}</span> `:""}${esc(x.s)}${x.e?"–"+esc(x.e):""}</span>
-    <span class="czw-tmn"><b>${esc(x.n)}</b>${x.kind==="spiel"?` <span class="czw-tag">Spiel</span>`:""}${x.off?` <span class="czw-tag off">fällt aus</span>`:""}${x.own?` <span class="czw-tag">eigenes</span>`:""}${x.abs?` <span class="czw-tag off">abgemeldet · ${esc((ABSR.find(r=>r[0]===x.abs.r)||[,"anderes"])[1])}</span>`:""}<small>${esc(x.team)}${x.place?" · "+esc(x.place):""}</small>
+    <span class="czw-tmn"><b>${esc(x.n)}</b>${x.kind==="spiel"?` <span class="czw-tag">Spiel</span>`:""}${x.kind==="lehrgang"?` <span class="czw-tag camp">Lehrgang</span>`:""}${x.off?` <span class="czw-tag off">fällt aus</span>`:""}${x.own?` <span class="czw-tag">eigenes</span>`:""}${x.abs?` <span class="czw-tag off">abgemeldet · ${esc((ABSR.find(r=>r[0]===x.abs.r)||[,"anderes"])[1])}</span>`:""}<small>${esc(x.team)}${x.place?" · "+esc(x.place):""}</small>
+    ${x.kind==="lehrgang"&&x.sid?campBtns(x):""}
     ${x.own?`<button type="button" class="czw-link" data-czw="own" data-id="${esc(x.own)}">bearbeiten</button>`:x.tid&&!x.off&&x.d>=dk(new Date())&&!x.su?(x.abs?`<button type="button" class="czw-link" data-czw="unabs" data-key="${esc(x.key)}">Abmeldung zurücknehmen</button>`:`<button type="button" class="czw-link" data-czw="abs" data-key="${esc(x.key)}">Abmelden</button>`):""}
     ${x.plan&&x.plan.length&&!date?`<small class="czw-tmp">${x.plan.map(esc).join(" · ")}</small>`:""}</span></li>`;
   return `<section class="czw-card czw-team" aria-label="Team"><div class="czw-eyebrow">Team</div>
     ${L.length?`<ul>${L.map(x=>row(x,false)).join("")}</ul>`:`<p class="czw-hint">Heute kein Teamtraining.</p>`}
-    ${nx.length?`<div class="czw-eyebrow czw-next">Als Nächstes</div><ul>${nx.map(x=>row(x,true)).join("")}</ul>`:""}${foot}</section>`}
+    ${nx.length?`<div class="czw-eyebrow czw-next">Als Nächstes</div><ul>${nx.map(x=>row(x,true)).join("")}</ul>`:""}
+    ${camps.length?`<div class="czw-eyebrow czw-next">Lehrgänge</div><ul>${camps.map(x=>row(x,true)).join("")}</ul>`:""}${foot}</section>`}
 
 /* ---------- Karte für «Heute» ---------- */
 function cardHTML(){const st=load();
@@ -517,5 +575,5 @@ function status(st){st={days:(st&&st.days)||{},rpe:(st&&st.rpe)||{},comp:(st&&st
   if(ago!=null&&ago>=3)why.y.push(ago+" Tage kein Check");
   const z=why.r.length?"r":why.o.length?"o":why.y.length?"y":"g";return {z,why:[...why.r,...why.o,...why.y],last,lastK,ago,lr,open}}
 window.CZW={KEY,load,save,attach,merge,pull,status,loadRatio,dk,parseDk,addDays,fmtDur,LIK,LIKSHORT,MENT,AGREE,mentalDue,PAIN,RPE,TAGS,TAGN,REG,REGN,painZone,rpeZone,compLabel,lastScore,openComps,daysSince,advice,
-  hasConsent,openConsent,wipe,sessionsFor,unrated,loads,teamList,teamOn,teamSync,teamClick,ABSR,slotOn,suTeamGames,suGet,suSeason:()=>suSeason(),teamHTML,suSync,suGames,suParseGames,openSuSetup,gymMin,openCheck,openComplaint,openRpe,rpeBlockHTML,bindRpeBlock,cardHTML,bindCard,histHTML,setStatsHref:h=>{opts0.statsHref=h}};
+  hasConsent,openConsent,wipe,sessionsFor,unrated,loads,teamList,teamOn,teamSync,teamClick,ABSR,feedbacks,coachFbHTML,campDate,CAMPR,PGK,slotOn,suTeamGames,suGet,suSeason:()=>suSeason(),teamHTML,suSync,suGames,suParseGames,openSuSetup,gymMin,openCheck,openComplaint,openRpe,rpeBlockHTML,bindRpeBlock,cardHTML,bindCard,histHTML,setStatsHref:h=>{opts0.statsHref=h}};
 })();
