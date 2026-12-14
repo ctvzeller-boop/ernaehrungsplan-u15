@@ -365,3 +365,13 @@ details.ldet>summary{cursor:pointer;font-weight:700;padding:4px 0}details.ldet>s
 .rpl button small{margin-left:auto;color:var(--muted)}.rpl .lgd{margin:0}
 details.ldet .slot{cursor:pointer}
 .lgd.fit-n{border-color:#9aa5ad}
+/* Linien: mehrere Teams nebeneinander, Bank grün/grau, Positionen verschieben, Special Teams */
+.lteams{display:grid;grid-template-columns:repeat(var(--nt),minmax(0,1fr));gap:12px;margin-bottom:14px}
+.lteam .lgrid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));margin-bottom:0}
+.lth{margin:0 0 8px;padding:6px 10px;border-radius:8px;font-size:1rem;background:var(--surface);border-left:6px solid #2f6fb5}
+.lth.b1{border-left-color:#C2412D}.lth.b2{border-left-color:#2E8B57}
+.bp.free{border-color:#2f9e5b;background:rgba(47,158,91,.14)}.bp.free b{color:var(--ink)}
+.bp.used{opacity:.5}.bp.used.sel{opacity:1}
+.rink.moving .slot.mv{cursor:move}.rink.moving .slot.mv circle{stroke:#ffd34d;stroke-width:2.5}
+.gkslots.ext{margin-top:8px}.gkslots.ext .gks{padding:8px 12px}
+@media (max-width:600px){.lteams{gap:8px}.lteam .lgrid{grid-template-columns:1fr}}

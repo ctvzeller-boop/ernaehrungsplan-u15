@@ -159,6 +159,7 @@ for(const lang of ['de','en']){
     await go(p,O+'planung/?demo=normal#linien');await p.waitForTimeout(700);
     await p.click('#clearL');await p.waitForTimeout(200);await p.click('.bp b >> nth=0');await p.$eval('[data-line="0"][data-slot="C"]',e=>e.scrollIntoView({block:'center'}));await p.click('[data-line="0"][data-slot="C"] circle',{force:true});await p.waitForTimeout(200);
     await p.click('[data-sys=M]');await p.waitForTimeout(200);await snap(p,lang,'planung-linien');
+    if(!await p.evaluate(()=>{const t=myTeams().find(x=>x.id===UI.team)||myTeams().sort((a,b)=>teamPlayers(b.id).length-teamPlayers(a.id).length)[0];return t.lines.system==='M'&&!!t.lines.lines[0].C}))errs.push(`[planung/${lang}] Linien: Spieler nicht gesetzt`);
     /* Linien pro Training: ändern sich die Linien, behalten vergangene Trainings die alten */
     await p.evaluate(()=>{const t=myTeams().find(x=>x.id===UI.team)||myTeams().sort((a,b)=>teamPlayers(b.id).length-teamPlayers(a.id).length)[0];t.lines.upd=Date.now()-10*864e5});
     await p.click('[data-sys="2-2-1"]');await p.waitForTimeout(300);
@@ -176,7 +177,20 @@ for(const lang of ['de','en']){
     await p.$eval('details.ldet [data-line="0"][data-slot="C"]',e=>e.scrollIntoView({block:'center'}));await p.click('details.ldet [data-line="0"][data-slot="C"] circle',{force:true});await p.waitForTimeout(300);
     await snap(p,lang,'planung-ersetzen');await p.click('#dlg [data-pick] >> nth=0');await p.waitForTimeout(400);
     if(!await p.evaluate(m=>{const s=getSession(location.hash.slice(3));return !!(s&&s.extra&&s.extra.lines&&s.extra.lines.lines[0].C&&s.extra.lines.lines[0].C!==m)},sk))errs.push(`[planung/${lang}] Ersetzen in den Linien hat nicht geklappt`);
-    if(!await p.evaluate(()=>{const t=myTeams().find(x=>x.id===UI.team)||myTeams().sort((a,b)=>teamPlayers(b.id).length-teamPlayers(a.id).length)[0];return t.lines.system==='M'&&!!t.lines.lines[0].C}))errs.push(`[planung/${lang}] Linien: Spieler nicht gesetzt`);
+    /* Linien: 2 Teams nebeneinander, Bank grün/grau, eigene Formation, Special Teams */
+    await p.evaluate(()=>location.hash='#linien');await p.waitForTimeout(400);await p.click('#clearL');await p.waitForTimeout(200);
+    if(!await p.evaluate(()=>document.querySelectorAll('.bp.free').length>0&&!document.querySelector('.bp.used')))errs.push(`[planung/${lang}] Bank: freie Spieler nicht grün`);
+    await p.click('[data-nt="1"]');await p.waitForTimeout(200);await p.click('#autoL');await p.waitForTimeout(300);
+    if(!await p.evaluate(()=>document.querySelectorAll('.lteams .lteam').length===2&&!!document.querySelector('.bp.used')))errs.push(`[planung/${lang}] Zwei Teams nebeneinander fehlen`);
+    await p.click('#moveL');await p.waitForTimeout(300);
+    await p.$eval('[data-line="0"][data-slot="C"]',e=>e.scrollIntoView({block:'center'}));
+    {const bb=await (await p.$('[data-line="0"][data-slot="C"] circle')).boundingBox();await p.mouse.move(bb.x+bb.width/2,bb.y+bb.height/2);await p.mouse.down();await p.mouse.move(bb.x+bb.width/2+20,bb.y+bb.height/2-30,{steps:4});await p.mouse.up();await p.waitForTimeout(300)}
+    if(!await p.evaluate(()=>{const t=myTeams().find(x=>x.id===UI.team)||myTeams().sort((a,b)=>teamPlayers(b.id).length-teamPlayers(a.id).length)[0];const c=(t.lines.custom||[]).find(x=>x[0]==='C');return t.lines.system==='custom'&&c&&c[3]<190}))errs.push(`[planung/${lang}] Eigene Formation: Position nicht verschoben`);
+    await p.click('#moveL');await p.waitForTimeout(200);
+    await p.click('.bp b >> nth=0');await p.$eval('[data-st="pp"][data-u="0"][data-slot="P1"]',e=>e.scrollIntoView({block:'center'}));await p.click('[data-st="pp"][data-u="0"][data-slot="P1"] circle',{force:true});await p.waitForTimeout(200);
+    await p.click('.bp b >> nth=1');await p.click('[data-st="pp"][data-ext="0"]');await p.waitForTimeout(200);await snap(p,lang,'planung-special');
+    if(!await p.evaluate(()=>{const t=myTeams().find(x=>x.id===UI.team)||myTeams().sort((a,b)=>teamPlayers(b.id).length-teamPlayers(a.id).length)[0];const u=t.lines.st.pp.u[0];return !!u.sl.P1&&!!(u.ext||[])[0]}))errs.push(`[planung/${lang}] Powerplay: Spieler nicht gesetzt`);
+    await p.click('[data-stt="bp"]');await p.waitForTimeout(200);if(!await p.evaluate(()=>!!document.querySelector('[data-st="bp"][data-slot="P4"]')))errs.push(`[planung/${lang}] Boxplay fehlt`);
     /* Simulation: erfundene Daten, Empfehlungen für alle Szenarien */
     for(const sc of ['normal','spiel','muede','spike']){await go(p,O+'planung/?demo='+sc+'#woche');await p.waitForTimeout(700);
       if(!await p.evaluate(()=>!!document.querySelector('.demo-ban')&&document.querySelectorAll('.ses').length>=5))errs.push(`[planung/${lang}] Simulation ${sc} leer`)}

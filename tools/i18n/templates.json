@@ -1246,5 +1246,13 @@
  [
   "Ergebnis {0}: {1}. Details",
   "Result {0}: {1}. Details"
+ ],
+ [
+  "Ergänzung: {0}",
+  "Extra: {0}"
+ ],
+ [
+  "{0} · {1}",
+  "{0} · {1}"
  ]
 ]
