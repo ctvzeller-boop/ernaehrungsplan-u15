@@ -107,7 +107,17 @@ for(const lang of ['de','en']){
     await go(p,O+'planung/');await p.waitForTimeout(800);await snap(p,lang,'planung-leer');
     await p.evaluate(()=>location.hash='#teams');await p.waitForTimeout(300);await p.click('[data-act=new-team]');await p.fill('#dlg [data-f=name]','RLZ Davos');await p.click('#dlg [data-ok]');await p.waitForTimeout(500);
     await p.click('details.team [data-act=pick]');await p.check('#dlg [data-p=finn]');await snap(p,lang,'planung-spieler-auswahl');await p.click('#dlg [data-ok]');await p.waitForTimeout(300);await p.waitForTimeout(400);
-    await p.click('details.team [data-act=new-slot]');await p.selectOption('#dlg [data-f=wd]',String(new Date().getDay()));await p.click('#dlg [data-ok]');await p.waitForTimeout(400);await snap(p,lang,'planung-team');
+    await p.click('details.team [data-act=new-slot]');await p.fill('#dlg [data-f=title]','Montagstraining');await p.selectOption('#dlg [data-f=rep]','w1');await p.click('#dlg [data-ok]');await p.waitForTimeout(400);await snap(p,lang,'planung-team');
+    /* Wiederholung: alle 2 Wochen, monatlich, Zeitraum (CZW.slotOn) und «einmalig» aus dem Trainings-Dialog */
+    const rp=await p.evaluate(()=>{const S=(r,a,b,e)=>({weekday:1,repeat:r,start_date:a,end_date:e||null});const f=(s,k)=>CZW.slotOn(s,k);
+      return [f(S('w2','2026-12-07'),'2026-12-14')===false,f(S('w2','2026-12-07'),'2026-12-21')===true,f(S('w2','2026-12-07'),'2026-11-30')===false,
+        f(S('m','2026-12-07'),'2027-01-04')===true,f(S('m','2026-12-07'),'2027-01-11')===false,f(S('m','2026-12-28'),'2027-01-25')===true,
+        f(S('w1','2026-12-07',0,'2026-12-31'),'2027-01-04')===false,f(S('w1',null),'2026-12-14')===true].every(Boolean)});
+    if(!rp)errs.push(`[planung/${lang}] Wiederholung (alle 2 Wochen/monatlich) falsch berechnet`);
+    await p.click('details.team [data-act=new-slot]');await p.selectOption('#dlg [data-f=rep]','once');await p.fill('#dlg [data-f=title]','Testspiel-Training');await p.evaluate(()=>{const i=document.querySelector('#dlg [data-f=date]');i.value=CZW.dk(CZW.addDays(new Date(),1));i.dispatchEvent(new Event('input',{bubbles:true}))});
+    if(!await p.evaluate(()=>/nur am/.test(document.querySelector('#dlg [data-reptxt]').textContent)||/only on/.test(document.querySelector('#dlg [data-reptxt]').textContent)))errs.push(`[planung/${lang}] Hinweis zur Wiederholung fehlt`);
+    await snap(p,lang,'planung-einmalig');await p.click('#dlg [data-ok]');await p.waitForTimeout(900);
+    if(!await p.evaluate(()=>D.ses.some(x=>x.title==='Testspiel-Training'&&!x.slot_id)))errs.push(`[planung/${lang}] Einmaliges Training nicht angelegt`);
     /* Trainings: Spieler per Häkchen; Spieler-Übersicht */
     await p.evaluate(()=>location.hash='#trainings');await p.waitForTimeout(300);await snap(p,lang,'planung-trainings');
     if(!await p.evaluate(()=>document.querySelectorAll('.mx input[type=checkbox]:checked').length>=1))errs.push(`[planung/${lang}] Trainings-Übersicht ohne Spieler`);
@@ -122,7 +132,7 @@ for(const lang of ['de','en']){
       await p.click('#addFree');await p.fill('[data-bt="0"]','Einlaufen');await p.click('#addEx');await p.click('#dlg [data-pick] >> nth=0');await p.waitForTimeout(900);await snap(p,lang,'planung-training');
       if(!await p.evaluate(()=>!!document.querySelector('.pr .zd.z-o,.pr .zd.z-r')))errs.push(`[planung/${lang}] Bereitschaft des Spielers fehlt`);
       if(!await p.evaluate(()=>!!document.querySelector('#rec .rec')))errs.push(`[planung/${lang}] Belastungsempfehlung fehlt`);
-      const n=await p.evaluate(()=>(JSON.parse(localStorage.__mockdb).t.team_sessions||[]).map(x=>x.plan.length).join());if(n!=='2')errs.push(`[planung/${lang}] Ablauf nicht gespeichert (${n})`);
+      const n=await p.evaluate(()=>(JSON.parse(localStorage.__mockdb).t.team_sessions||[]).map(x=>x.plan.length).sort().join());if(!/2$/.test(n))errs.push(`[planung/${lang}] Ablauf nicht gespeichert (${n})`);
       await p.click('a[href^="#p/"]');await p.waitForTimeout(300);await snap(p,lang,'planung-praesentieren');
       if(await p.evaluate(()=>/Knie|Knee|Schlaf|Sleep/.test(document.getElementById('main').innerText)))errs.push(`[planung/${lang}] Präsentieren zeigt Gesundheitsdaten`)};
     await go(p,O+'planung/?demo=normal#woche');await p.waitForTimeout(700);await p.evaluate(()=>{const x=D.slots.find(y=>y.players.length>=8);location.hash='#s/v:'+x.id+':'+CZW.dk(CZW.addDays(wstart(new Date()),(x.weekday+6)%7))});await p.waitForTimeout(400);

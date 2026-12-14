@@ -73,10 +73,12 @@ async function loadWellness(){if(DEMO)return;const ids=D.players.filter(p=>p.sha
   (r.data||[]).forEach(x=>{D.wel[x.user_id]=x.data||{};D.st[x.user_id]=CZW.status(x.data||{})})}
 
 /* Trainings eines Tages: wiederkehrende (Slots) + gespeicherte Einheiten */
-function sessionsOn(day,teamFilter){const key=CZW.dk(day),wd=day.getDay(),mine=myTeamIds();const out=[];
-  D.slots.filter(s=>s.active!==false&&s.weekday===wd&&mine.has(s.team_id)).forEach(s=>{const saved=D.ses.find(x=>x.slot_id===s.id&&x.date===key);
+function sessionsOn(day,teamFilter){const key=CZW.dk(day),mine=myTeamIds();const out=[];
+  const occ=D.slots.filter(s=>mine.has(s.team_id)&&CZW.slotOn(s,day));const occIds=new Set(occ.map(s=>s.id));
+  occ.forEach(s=>{const saved=D.ses.find(x=>x.slot_id===s.id&&x.date===key);
     out.push(saved||{key:"v:"+s.id+":"+key,virtual:true,team_id:s.team_id,slot_id:s.id,date:key,start_time:s.start_time,end_time:s.end_time,title:s.title,place:s.place,players:(s.players||[]).slice(),guests:[],plan:[],notes:"",planned_rpe:null,cancelled:false,extra:{}})});
-  D.ses.filter(x=>x.date===key&&!x.slot_id&&mine.has(x.team_id)).forEach(x=>out.push(x));
+  /* gespeicherte Einheiten immer zeigen, auch wenn das Training an diesem Tag nicht mehr wiederkehrt (z. B. neu alle 2 Wochen) */
+  D.ses.filter(x=>x.date===key&&(!x.slot_id||!occIds.has(x.slot_id))&&mine.has(x.team_id)).forEach(x=>out.push(x));
   return out.filter(s=>!teamFilter||teamFilter==="all"||s.team_id===teamFilter).sort((a,b)=>(a.start_time||"").localeCompare(b.start_time||""))}
 const skey=s=>s.virtual?s.key:s.id;
 function getSession(k){if(k.startsWith("v:")){const [,sid,date]=k.split(":");const saved=D.ses.find(x=>x.slot_id===sid&&x.date===date);if(saved)return saved;
@@ -134,19 +136,28 @@ function viewWeek(){const teams=myTeams();if(UI.team!=="all"&&!teams.some(t=>t.i
   const c13=$("#cp13");if(c13)c13.addEventListener("click",()=>fetch("../supabase/teil-13-teams-einteilen.sql").then(r=>r.text()).then(t=>navigator.clipboard.writeText(t)).then(()=>toast("Kopiert ✓")).catch(()=>toast("Kopieren nicht möglich")))}
 
 function newSessionDlg(date){const teams=myTeams();const t0=UI.team!=="all"?UI.team:teams[0].id;
-  dlg(`<h2>Training oder Spiel</h2><p class="hint">Für ein Zusatztraining, ein Spiel oder einen Termin ausserhalb der wiederkehrenden Trainings.</p>
+  dlg(`<h2>Training oder Spiel</h2><p class="hint">Einmalig (Zusatztraining, Spiel, Termin) oder wiederkehrend: wöchentlich, alle 2 Wochen oder monatlich.</p>
     <div class="form"><div class="chips" role="radiogroup" aria-label="Art"><button type="button" class="chip" data-kind="training" aria-pressed="true">Training</button><button type="button" class="chip" data-kind="spiel" aria-pressed="false">Spiel</button></div><label>Team<select data-f="team">${teams.map(t=>`<option value="${esc(t.id)}" ${t.id===t0?"selected":""}>${esc(t.name)}</option>`).join("")}</select></label>
-    <label>Titel<input data-f="title" value="Zusatztraining" data-def="1"></label><label>Datum<input type="date" data-f="date" value="${esc(date)}"></label>
+    <label>Titel<input data-f="title" value="Zusatztraining" data-def="1"></label>
+    ${repFieldsHTML("once",date,"")}
     <div class="row2"><label>Beginn<input type="time" data-f="start" value="17:30"></label><label>Ende<input type="time" data-f="end" value="19:00"></label></div>
     <label>Ort<input data-f="place" placeholder="z. B. Halle Davos"></label>
     <label class="chk"><input type="checkbox" data-f="all" checked> alle Spieler des Teams eintragen</label></div>
     <div class="acts"><button type="button" class="btn primary" data-ok>Anlegen</button></div>`,d=>{
-    let kind="training";d.querySelectorAll("[data-kind]").forEach(b=>b.addEventListener("click",()=>{kind=b.dataset.kind;d.querySelectorAll("[data-kind]").forEach(x=>x.setAttribute("aria-pressed",x===b));
-      const t=d.querySelector("[data-f=title]");if(t.dataset.def){t.value=kind==="spiel"?"Spiel gegen …":"Zusatztraining"}}));
-    d.querySelector("[data-f=title]").addEventListener("input",e=>delete e.target.dataset.def);
-    d.querySelector("[data-ok]").addEventListener("click",()=>{const v=k=>d.querySelector(`[data-f=${k}]`);const tid=v("team").value;if(!v("date").value)return;
+    const v=k=>d.querySelector(`[data-f=${k}]`);const up=bindRep(d);let kind="training";
+    const defTitle=()=>{const t=v("title");if(t.dataset.def)t.value=kind==="spiel"?"Spiel gegen …":v("rep").value==="once"?"Zusatztraining":"Training"};
+    d.querySelectorAll("[data-kind]").forEach(b=>b.addEventListener("click",()=>{kind=b.dataset.kind;d.querySelectorAll("[data-kind]").forEach(x=>x.setAttribute("aria-pressed",x===b));
+      /* Spiele sind immer einmalig */
+      if(kind==="spiel")v("rep").value="once";v("rep").disabled=kind==="spiel";up();defTitle()}));
+    v("rep").addEventListener("change",defTitle);
+    v("title").addEventListener("input",e=>delete e.target.dataset.def);
+    d.querySelector("[data-ok]").addEventListener("click",async()=>{const tid=v("team").value;if(!v("date").value){v("date").focus();return}
+      const players=v("all").checked?teamPlayers(tid):[],rep=v("rep").value;
+      if(rep!=="once"){const f={rep,date:v("date").value,dateTouched:true,until:v("until")?v("until").value:"",title:v("title").value.trim()||"Training",start:v("start").value,end:v("end").value,place:v("place").value.trim(),players,active:true};
+        if(f.until&&f.until<f.date){alert("«bis» liegt vor dem ersten Training.");return}
+        if(await storeSlot(null,tid,f)){d.close();toast("Wiederkehrendes Training angelegt ✓");render()}return}
       const s={virtual:true,kind,team_id:tid,slot_id:null,date:v("date").value,start_time:v("start").value,end_time:v("end").value,title:v("title").value.trim()||"Training",place:v("place").value.trim(),
-        players:v("all").checked?teamPlayers(tid):[],guests:[],plan:[],notes:"",planned_rpe:null,cancelled:false};
+        players,guests:[],plan:[],notes:"",planned_rpe:null,cancelled:false};
       saveSession(s);d.close();location.hash="#s/"+s.id})})}
 
 /* ---------- Team-Übersicht Belastung: Spieler × Tag ---------- */
@@ -177,6 +188,28 @@ const OPEN=(()=>{try{return new Set(JSON.parse(localStorage.getItem("cz-planung-
 const saveOpen=()=>{try{localStorage.setItem("cz-planung-open",JSON.stringify([...OPEN]))}catch(e){}};
 const slotsOf=tid=>D.slots.filter(s=>s.team_id===tid).sort((a,b)=>((a.weekday+6)%7)-((b.weekday+6)%7)||String(a.start_time).localeCompare(String(b.start_time)));
 const slotLabel=s=>`${DAYN[s.weekday]} ${s.start_time}${s.end_time?"–"+s.end_time:""}`;
+/* Wiederholung (SQL-Teil 15): w1 jede Woche, w2 alle 2 Wochen, m monatlich (gleicher Wochentag wie das erste Datum); «einmalig» = Einheit ohne Slot */
+const REPN={once:"einmalig",w1:"wöchentlich",w2:"alle 2 Wochen",m:"monatlich"},ORDN=["ersten","zweiten","dritten","vierten","letzten"];
+const repShort=s=>{const r=s.repeat||"w1";return r==="w1"?"":REPN[r]||""};
+function repText(r,date){if(!date)return "";const d=CZW.parseDk(date),wd=DAYL[d.getDay()];
+  if(r==="once")return `nur am ${fmtD(d)}`;if(r==="w2")return `alle 2 Wochen am ${wd}`;if(r==="m")return `jeden ${ORDN[Math.min(4,Math.ceil(d.getDate()/7)-1)]} ${wd} im Monat`;return `jeden ${wd}`}
+/* Felder «Wiederholung, Datum, bis» für beide Dialoge */
+function repFieldsHTML(r,date,until){const lock=SQLV<15&&!DEMO;
+  return `<div class="row2"><label>Wiederholung<select data-f="rep">${["once","w1","w2","m"].map(k=>`<option value="${k}" ${k===r?"selected":""} ${lock&&(k==="w2"||k==="m")?"disabled":""}>${esc(REPN[k])}</option>`).join("")}</select></label>
+    <label><span data-dl="once">Datum</span><span data-dl="rep">Erstes Training</span><input type="date" data-f="date" value="${esc(date||"")}"></label></div>
+    <p class="hint reptxt" data-reptxt></p>
+    ${lock?`<p class="hint">«Alle 2 Wochen», «monatlich» und «bis» brauchen den SQL-Teil 15 (Planung → Trainings, oben).</p>`:`<label data-until>bis (optional, z. B. Saisonende)<input type="date" data-f="until" value="${esc(until||"")}"></label>`}`}
+function bindRep(d){const v=k=>d.querySelector(`[data-f=${k}]`);const up=()=>{const r=v("rep").value,once=r==="once";
+    d.querySelectorAll("[data-dl]").forEach(x=>x.hidden=(x.dataset.dl==="once")!==once);const u=d.querySelector("[data-until]");if(u)u.hidden=once;
+    d.querySelectorAll("[data-only-rep]").forEach(x=>x.hidden=once);d.querySelector("[data-reptxt]").textContent=repText(r,v("date").value)};
+  v("rep").addEventListener("change",up);v("date").addEventListener("input",up);v("date").addEventListener("change",up);up();return up}
+/* Slot aus den Dialogfeldern bauen und speichern */
+async function storeSlot(old,tid,f){const row={id:old?old.id:uid(),team_id:tid,title:f.title,weekday:CZW.parseDk(f.date).getDay(),start_time:f.start||"17:30",end_time:f.end||null,place:f.place||null,players:f.players,active:old?f.active:true};
+  if(SQLV>=15||DEMO){row.repeat=f.rep;row.start_date=old&&!old.start_date&&f.rep==="w1"&&!f.dateTouched?null:f.date;row.end_date=f.until||null}
+  const r=await sb.from("slots").upsert(row);if(r.error){alert("Nicht gespeichert: "+r.error.message);return null}
+  if(old)Object.assign(old,row);else D.slots.push(row);return row}
+/* Datum, an dem ein bestehender Slot in der angezeigten Woche liegt (für Slots ohne erstes Datum) */
+const slotDateInWeek=x=>CZW.dk(CZW.addDays(UI.week,(x.weekday+6)%7));
 const teamsOfPlayer=pid=>myTeams().filter(t=>D.tp.some(x=>x.team_id===t.id&&x.player_id===pid));
 async function addPlayer(tid,pid){if(D.tp.some(x=>x.team_id===tid&&x.player_id===pid))return true;const r=await sb.from("team_players").insert({team_id:tid,player_id:pid});
   if(r.error){alert("Konnte den Spieler nicht hinzufügen: "+r.error.message);return false}D.tp.push({team_id:tid,player_id:pid});if(!D.wel[pid])await loadWellness();toast(first(pname(pid))+" → "+teamById(tid).name);return true}
@@ -199,7 +232,7 @@ function teamHTML(t){const ps=teamPlayers(t.id).sort((a,b)=>ZORD[stOf(a).z]-ZORD
      <p><button type="button" class="btn sm primary" data-act="pick" data-tid="${esc(t.id)}">Spieler auswählen (${D.players.length} registriert)</button></p>
      <label class="search"><span class="sr">Spieler hinzufügen</span><input type="search" data-psearch="${esc(t.id)}" placeholder="+ Spieler hinzufügen: Name suchen …" autocomplete="off"></label><div class="hits" data-hits="${esc(t.id)}"></div></div>
     <div class="tsec"><h3>Trainings</h3>
-     <div class="slotl">${sl.map(x=>`<button type="button" class="slotb" data-act="slot" data-tid="${esc(t.id)}" data-sid="${esc(x.id)}"><b>${esc(slotLabel(x))}</b> ${esc(x.title)}<span>${(x.players||[]).length} Spieler${x.place?" · "+esc(x.place):""}</span></button>`).join("")}
+     <div class="slotl">${sl.map(x=>`<button type="button" class="slotb" data-act="slot" data-tid="${esc(t.id)}" data-sid="${esc(x.id)}"><b>${esc(slotLabel(x))}</b> ${esc(x.title)}${repShort(x)?` <i class="rep">${esc(repShort(x))}</i>`:""}<span>${(x.players||[]).length} Spieler${x.place?" · "+esc(x.place):""}</span></button>`).join("")}
       <button type="button" class="slotb add" data-act="new-slot" data-tid="${esc(t.id)}">+ Training</button></div>
      ${slotsOf(t.id).some(x=>x.active===false)?`<p class="hint">Pausiert: ${slotsOf(t.id).filter(x=>x.active===false).map(x=>`<button type="button" class="linkb" data-act="slot" data-tid="${esc(t.id)}" data-sid="${esc(x.id)}">${esc(slotLabel(x)+" "+x.title)}</button>`).join(", ")}</p>`:""}</div>
     <details class="tset"><summary>Einstellungen und Coaches</summary><div class="form">
@@ -266,9 +299,10 @@ function saveSlot(x){clearTimeout(slotSaveT[x.id]);slotSaveT[x.id]=setTimeout(as
 function viewTrainings(){const teams=myTeams().filter(t=>UI.team==="all"||t.id===UI.team);
   const up=[];for(let i=0;i<14;i++){const d=CZW.addDays(sod(new Date()),i);sessionsOn(d,UI.team).forEach(x=>up.push(x))}
   main().innerHTML=tabs("trainings")+teamChips()+
+   (!DEMO&&SQLV<15?`<section class="card sql13"><h2>Datenbank ergänzen (Teil 15)</h2><p class="hint">Für Trainings «alle 2 Wochen» und «monatlich» und ein Enddatum («bis») braucht es den SQL-Teil 15: kopieren, in Supabase im SQL Editor einfügen, «Run», Seite neu laden. Vorher Teil 13 und 14 ausführen, falls noch nicht gemacht. Wöchentlich und einmalig funktionieren auch ohne.</p><p><button type="button" class="btn primary sm" id="cp15">SQL kopieren</button> <a class="btn sm" href="https://supabase.com/dashboard/project/momvxwtwrciwrkepkeig/sql/new" target="_blank" rel="noopener">Supabase öffnen ↗</a></p></section>`:"")+
    (teams.length?teams.map(t=>{const sl=slotsOf(t.id).filter(x=>x.active!==false);const ps=[...new Set([...teamPlayers(t.id),...sl.flatMap(x=>x.players||[])])].sort(byName);
     return `<section class="card tmx" style="--tc:${esc(t.color||"var(--accent)")}"><header><h2><span class="tsw"></span>${esc(t.name)}</h2><button type="button" class="btn sm" data-act="new-slot" data-tid="${esc(t.id)}">+ Training</button></header>
-     ${sl.length&&ps.length?`<div class="mxwrap"><table class="mx"><thead><tr><th class="mxp">Spieler</th>${sl.map(x=>`<th><button type="button" class="linkb" data-act="slot" data-tid="${esc(t.id)}" data-sid="${esc(x.id)}"><b>${esc(slotLabel(x))}</b><span>${esc(x.title)}</span></button></th>`).join("")}</tr>
+     ${sl.length&&ps.length?`<div class="mxwrap"><table class="mx"><thead><tr><th class="mxp">Spieler</th>${sl.map(x=>`<th><button type="button" class="linkb" data-act="slot" data-tid="${esc(t.id)}" data-sid="${esc(x.id)}"><b>${esc(slotLabel(x))}</b><span>${esc(x.title)}</span>${repShort(x)?`<i class="rep">${esc(repShort(x))}</i>`:""}</button></th>`).join("")}</tr>
         <tr class="mxall"><th class="mxp"><span class="hint">alle / keine</span></th>${sl.map(x=>`<th><button type="button" class="mini" data-act="all" data-sid="${esc(x.id)}" aria-label="alle eintragen">✓</button><button type="button" class="mini" data-act="none" data-sid="${esc(x.id)}" aria-label="alle austragen">–</button></th>`).join("")}</tr></thead>
        <tbody>${ps.map(p=>`<tr><th class="mxp"><span class="ln">${dot(stOf(p).z)}<span>${esc(pname(p))}</span>${teamPlayers(t.id).includes(p)?"":`<span class="hint">extern</span>`}</span></th>${sl.map(x=>`<td><input type="checkbox" data-sid="${esc(x.id)}" data-pid="${esc(p)}" ${(x.players||[]).includes(p)?"checked":""} aria-label="${esc(pname(p))} – ${esc(x.title)}"></td>`).join("")}</tr>`).join("")}</tbody>
        <tfoot><tr><th class="mxp">Total</th>${sl.map(x=>`<td data-cnt="${esc(x.id)}">${(x.players||[]).length}</td>`).join("")}</tr></tfoot></table></div>`
@@ -279,6 +313,7 @@ function viewTrainings(){const teams=myTeams().filter(t=>UI.team==="all"||t.id==
        return `<li><a href="#s/${esc(skey(x))}" style="--tc:${esc((t&&t.color)||"var(--accent)")}"><span class="ud"><b>${esc(DAYN[d.getDay()])}</b> ${fmtD(d)}</span><span class="un"><b>${esc(x.title||"Training")}</b><small>${esc(t?t.name:"")} · ${esc(x.start_time||"")}</small></span>
          <span class="um">${x.players.length+(x.guests||[]).length} Spieler ${zBar(x.players)}${x.kind==="spiel"?`<span class="tag game">Spiel</span>`:""}${x.cancelled?`<span class="tag off">fällt aus</span>`:""}${R&&R.level!=null?`<span class="rc lv${R.level}">${esc(R.name)}</span>`:""}</span></a></li>`}).join("")}</ul>`:`<p class="empty">Keine Einheiten in den nächsten 14 Tagen.</p>`}</section>`;
   const m=main();bindTeamChips(viewTrainings);
+  const c15=$("#cp15");if(c15)c15.addEventListener("click",()=>fetch("../supabase/teil-15-wiederholung.sql").then(r=>r.text()).then(x=>navigator.clipboard.writeText(x)).then(()=>toast("Kopiert ✓")).catch(()=>toast("Kopieren nicht möglich")));
   m.querySelectorAll(".mx input[type=checkbox]").forEach(cb=>cb.addEventListener("change",()=>{const x=D.slots.find(y=>y.id===cb.dataset.sid);const p=cb.dataset.pid;
     x.players=cb.checked?[...new Set([...(x.players||[]),p])]:(x.players||[]).filter(y=>y!==p);m.querySelector(`[data-cnt="${x.id}"]`).textContent=x.players.length;saveSlot(x)}));
   m.onclick=e=>{const b=e.target.closest("[data-act]");if(!b||!m.contains(b))return;const a=b.dataset.act;
@@ -311,21 +346,31 @@ function viewPlayers(){const F=viewPlayers.F=viewPlayers.F||{q:"",f:"all"};const
   $("#pq").addEventListener("input",e=>{F.q=e.target.value.trim().toLowerCase();clearTimeout(viewPlayers._t);viewPlayers._t=setTimeout(()=>{viewPlayers();const q=$("#pq");q.focus();q.setSelectionRange(q.value.length,q.value.length)},250)});
   m.querySelectorAll("[data-assign]").forEach(sel=>sel.addEventListener("change",async()=>{if(!sel.value)return;if(await addPlayer(sel.value,sel.dataset.assign))viewPlayers()}))}
 
-function slotDlg(tid,s){const ps=teamPlayers(tid).sort(byName);const sel=new Set(s?s.players||[]:ps);
-  dlg(`<h2>${s?"Training bearbeiten":"Neues Training"}</h2><div class="form"><label>Titel<input data-f="title" value="${esc(s?s.title:"Montagstraining")}"></label>
-    <div class="row3"><label>Tag<select data-f="wd">${WDORDER.map(w=>`<option value="${w}" ${(s?s.weekday:1)===w?"selected":""}>${esc(DAYL[w])}</option>`).join("")}</select></label>
-    <label>Beginn<input type="time" data-f="start" value="${esc(s?s.start_time:"17:30")}"></label><label>Ende<input type="time" data-f="end" value="${esc(s?s.end_time||"":"19:00")}"></label></div>
+function slotDlg(tid,s,date0){const ps=teamPlayers(tid).sort(byName);const sel=new Set(s?s.players||[]:ps);
+  const date=s?(s.start_date||slotDateInWeek(s)):(date0||CZW.dk(new Date()));
+  dlg(`<h2>${s?"Training bearbeiten":"Neues Training"}</h2><div class="form"><label>Titel<input data-f="title" value="${esc(s?s.title:"Training")}"></label>
+    ${repFieldsHTML(s?s.repeat||"w1":"w1",date,s?s.end_date:"")}
+    <div class="row2"><label>Beginn<input type="time" data-f="start" value="${esc(s?s.start_time:"17:30")}"></label><label>Ende<input type="time" data-f="end" value="${esc(s?s.end_time||"":"19:00")}"></label></div>
     <label>Ort<input data-f="place" value="${esc(s?s.place||"":"")}" placeholder="z. B. Halle Davos"></label>
-    <fieldset><legend>Stammbesetzung <span class="hint">(${ps.length} Spieler im Team)</span></legend>${ps.length?`<div class="checks">${ps.map(p=>`<label class="chk"><input type="checkbox" data-p="${esc(p)}" ${sel.has(p)?"checked":""}> ${esc(pname(p))}</label>`).join("")}</div>`:`<p class="hint">Zuerst Spieler zum Team hinzufügen.</p>`}</fieldset>
-    ${s?`<label class="chk"><input type="checkbox" data-f="active" ${s.active!==false?"checked":""}> aktiv (in der Woche anzeigen)</label>`:""}</div>
+    <fieldset><legend><span data-dl="rep">Stammbesetzung</span><span data-dl="once">Teilnehmer</span> <span class="hint">(${ps.length} Spieler im Team)</span></legend>${ps.length?`<div class="checks">${ps.map(p=>`<label class="chk"><input type="checkbox" data-p="${esc(p)}" ${sel.has(p)?"checked":""}> ${esc(pname(p))}</label>`).join("")}</div>`:`<p class="hint">Zuerst Spieler zum Team hinzufügen.</p>`}</fieldset>
+    ${s?`<label class="chk" data-only-rep><input type="checkbox" data-f="active" ${s.active!==false?"checked":""}> aktiv (in der Woche anzeigen)</label>`:""}</div>
     <div class="acts"><button type="button" class="btn primary" data-ok>Speichern</button>${s?`<button type="button" class="btn ghost" data-del>Löschen</button>`:""}</div>`,d=>{
-    const v=k=>d.querySelector(`[data-f=${k}]`);
-    d.querySelector("[data-ok]").addEventListener("click",async()=>{const row={id:s?s.id:uid(),team_id:tid,title:v("title").value.trim()||"Training",weekday:+v("wd").value,start_time:v("start").value||"17:30",end_time:v("end").value||null,
-      place:v("place").value.trim()||null,players:[...d.querySelectorAll("[data-p]:checked")].map(x=>x.dataset.p),active:s?v("active").checked:true};
-      const r=await sb.from("slots").upsert(row);if(r.error){alert("Nicht gespeichert: "+r.error.message);return}
-      if(s)Object.assign(s,row);else D.slots.push(row);d.close();render()});
+    const v=k=>d.querySelector(`[data-f=${k}]`);bindRep(d);let touched=false;v("date").addEventListener("input",()=>touched=true);
+    d.querySelector("[data-ok]").addEventListener("click",async()=>{const f={rep:v("rep").value,date:v("date").value,dateTouched:touched,until:v("until")?v("until").value:"",title:v("title").value.trim()||"Training",
+        start:v("start").value,end:v("end").value,place:v("place").value.trim(),players:[...d.querySelectorAll("[data-p]:checked")].map(x=>x.dataset.p),active:v("active")?v("active").checked:true};
+      if(!f.date){v("date").focus();return}
+      if(f.until&&f.until<f.date){alert("«bis» liegt vor dem ersten Training.");return}
+      if(f.rep==="once"){await makeOnce(tid,f,s);d.close();render();return}
+      if(await storeSlot(s,tid,f)){d.close();render()}});
     const del=d.querySelector("[data-del]");if(del)del.addEventListener("click",async()=>{if(!confirm("Dieses wiederkehrende Training löschen? Bereits geplante Einheiten bleiben erhalten."))return;
       const r=await sb.from("slots").delete().eq("id",s.id);if(r.error){alert(r.error.message);return}D.slots=D.slots.filter(x=>x.id!==s.id);D.ses.forEach(x=>{if(x.slot_id===s.id)x.slot_id=null});d.close();render()})})}
+/* «einmalig»: eine Einheit an einem Datum; aus einem bestehenden wiederkehrenden Training wird der Slot gelöscht */
+async function makeOnce(tid,f,old){
+  if(old){if(!confirm("Das wiederkehrende Training wird gelöscht und nur noch einmal am gewählten Datum angelegt. Bereits geplante Einheiten bleiben erhalten."))return;
+    const r=await sb.from("slots").delete().eq("id",old.id);if(r.error){alert(r.error.message);return}D.slots=D.slots.filter(x=>x.id!==old.id);D.ses.forEach(x=>{if(x.slot_id===old.id)x.slot_id=null})}
+  const ex=old&&D.ses.find(x=>x.team_id===tid&&x.date===f.date&&x.title===old.title&&!x.slot_id);
+  const x=ex||{virtual:true,kind:"training",team_id:tid,slot_id:null,date:f.date,guests:[],plan:[],notes:"",planned_rpe:null,cancelled:false,extra:{}};
+  Object.assign(x,{title:f.title,start_time:f.start,end_time:f.end,place:f.place,players:f.players});saveSession(x);toast("Einmaliges Training angelegt ✓")}
 
 /* ---------- Training planen ---------- */
 function weekTrained(s,ids){const w0=wstart(CZW.parseDk(s.date)),end=CZW.parseDk(s.date);const agg={},tags={};let gym=0;
@@ -807,7 +852,8 @@ function demoData(sc){let seed=7;const R=()=>{seed=(seed*16807)%2147483647;retur
     {id:"s2",team_id:"t1",title:"Schnelligkeit",weekday:3,start_time:"17:30",end_time:"19:00",place:"Halle Davos",players:inT("t1"),active:true},
     {id:"s3",team_id:"t2",title:"Teamtraining",weekday:2,start_time:"18:30",end_time:"20:00",place:"Halle Klosters",players:inT("t2"),active:true},
     {id:"s4",team_id:"t2",title:"Teamtraining",weekday:4,start_time:"18:30",end_time:"20:00",place:"Halle Klosters",players:inT("t2"),active:true},
-    {id:"s5",team_id:"t3",title:"Goalietraining",weekday:5,start_time:"16:00",end_time:"17:00",place:"Halle Davos",players:inT("t3"),active:true}];
+    {id:"s5",team_id:"t3",title:"Goalietraining",weekday:5,start_time:"16:00",end_time:"17:00",place:"Halle Davos",players:inT("t3"),active:true,repeat:"w2",start_date:dkx(CZW.addDays(wstart(today),4))},
+    {id:"s6",team_id:"t1",title:"Leistungstest",weekday:6,start_time:"09:00",end_time:"11:00",place:"Halle Davos",players:inT("t1"),active:true,repeat:"m",start_date:dkx((()=>{const d=new Date(today.getFullYear(),today.getMonth(),1);while(d.getDay()!==6)d.setDate(d.getDate()+1);return d})())}];
   /* Spiele U16: samstags; Szenario «Spiel morgen»: Spiel für alle Teams morgen */
   const SES=[];const gameDays=new Set();
   if(sc!=="spike")for(let w=-5;w<=2;w++){const d=CZW.addDays(wstart(today),7*w+5);gameDays.add(dkx(d))}
@@ -819,7 +865,7 @@ function demoData(sc){let seed=7;const R=()=>{seed=(seed*16807)%2147483647;retur
   P.forEach((p,pi)=>{if(!p.shares)return;const base={en:ri(3,4),so:ri(3,4),mo:ri(3,5),sl:ri(450,510)};const w={v:1,days:{},rpe:{},comp:[],consent:{v:1,ok:true,t:Date.now()}};
     for(let i=35;i>=0;i--){const d=CZW.addDays(today,-i),k=dkx(d),wk=Math.floor(i/7);
       const fac=sc==="spike"?[1.35,1.2,1.05,.9,.75,.7][Math.min(5,wk)]:1;
-      if(i>0){SL.forEach(x=>{if(x.weekday===d.getDay()&&x.players.includes(p.player_id)&&R()<.9)w.rpe["t:"+x.id+":"+k]={d:k,n:x.title,src:"team",min:Math.round(90*fac/5)*5,rpe:cl(ri(4,7)+(fac>1.2?1:0),1,10),t:1,tags:[["technik","pass"],["kondi","speed"],["spielform","taktik"]][ri(0,2)]}});
+      if(i>0){SL.forEach(x=>{if(CZW.slotOn(x,d)&&x.players.includes(p.player_id)&&R()<.9)w.rpe["t:"+x.id+":"+k]={d:k,n:x.title,src:"team",min:Math.round(90*fac/5)*5,rpe:cl(ri(4,7)+(fac>1.2?1:0),1,10),t:1,tags:[["technik","pass"],["kondi","speed"],["spielform","taktik"]][ri(0,2)]}});
         SES.filter(x=>x.date===k&&x.kind==="spiel"&&x.players.includes(p.player_id)).forEach(x=>{w.rpe["t:"+x.id]={d:k,n:x.title,src:"spiel",min:tourney.includes(k)?120:60,rpe:tourney.includes(k)?9:ri(7,8),t:1,tags:["match"]}});
         if(R()<.25*fac)w.rpe["g:"+k]={d:k,n:"Gym",src:"gym",min:60,rpe:ri(5,7),t:1}}
       if(R()<(i===0?.85:.75)){const tired=(sc==="muede"&&i<=1)?-2:0,spk=sc==="spike"&&i<=7?-1:0;
@@ -832,7 +878,7 @@ function demoData(sc){let seed=7;const R=()=>{seed=(seed*16807)%2147483647;retur
   const TPI=TP.map(x=>{const i=+x.player_id.slice(1);const pref=[2,9,14].includes(i)?"G":PF[i]==="G"?"F":PF[i];const alt={V:["C"],C:["F","ST"],F:["C","ST"],ST:["F","C"],G:[]}[pref];
     return {team_id:x.team_id,player_id:x.player_id,pos:pref==="V"?"V":pref==="G"?"G":"S",lvl:1+(i*7)%3,pref,positions:[pref,...alt],stick:i%3===1?"R":"L"}});
   return {tpi:TPI,teams:T,tc:[...T.map(t=>({team_id:t.id,coach_id:"demo-coach"})),{team_id:"t2",coach_id:"demo-c2"}],tp:TP,coaches:[{coach_id:"demo-coach",name:"Du (Coach)"},{coach_id:"demo-c2",name:"Marco (Coach)"}],players:P,slots:SL,ses:SES,drills:DR,wel:W}}
-function startDemo(){SQLV=14;const sc=(/[?&]demo=(\w+)/.exec(location.search)||[,"normal"])[1];sb=demoClient();me={id:"demo-coach"};
+function startDemo(){SQLV=15;const sc=(/[?&]demo=(\w+)/.exec(location.search)||[,"normal"])[1];sb=demoClient();me={id:"demo-coach"};
   Object.assign(D,demoData(sc));D.teams.forEach(t=>t.lines=autoLines(t,linesOf(t)));D.st={};Object.entries(D.wel).forEach(([id,w])=>D.st[id]=CZW.status(w));
   const ban=document.createElement("div");ban.className="demo-ban";ban.innerHTML=`<div><b>Simulation</b> – erfundene Spieler und Daten, nichts wird gespeichert. Szenario:</div>
     <div class="chips">${SCEN.map(([k,n])=>`<a class="chip" href="?demo=${k}${location.hash}" aria-pressed="${sc===k}">${esc(n)}</a>`).join("")}</div><a class="btn sm" href="./">Simulation beenden</a>`;

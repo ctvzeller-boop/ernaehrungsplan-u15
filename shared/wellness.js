@@ -51,6 +51,15 @@ async function pull(){if(!SB||!UID||syncOff)return;
    Der Spieler liest die Trainings seiner Teams (nur solche, bei denen er eingetragen ist) und speichert sie in «cz-team-v1»:
    {t, list:[{key:"t:<id>"|"t:<slot>:<date>", d:"YYYY-MM-DD", s:"HH:MM", e, n, team, place, kind:"training"|"spiel", off, plan:[Titel]}]} */
 const TEAM_KEY="cz-team-v1";
+/* Findet ein wiederkehrendes Training (Slot) an diesem Tag statt? (SQL-Teil 15)
+   repeat: "w1" jede Woche · "w2" alle 2 Wochen ab start_date · "m" monatlich, gleicher Wochentag wie start_date
+   (z. B. 1. Montag; 5. Wochentag = letzter im Monat). start_date/end_date ("YYYY-MM-DD") begrenzen den Zeitraum. */
+function slotOn(s,day){if(!s||s.active===false)return false;const d=typeof day==="string"?parseDk(day):day;if(d.getDay()!==+s.weekday)return false;
+  const k=dk(d);if(s.start_date&&k<s.start_date)return false;if(s.end_date&&k>s.end_date)return false;
+  const r=s.repeat||"w1";if(r==="w1"||!s.start_date)return true;const a=parseDk(s.start_date);
+  if(r==="w2")return Math.round((d-a)/864e5/7)%2===0;
+  if(r==="m"){const n=Math.ceil(a.getDate()/7);return n>=5?addDays(d,7).getMonth()!==d.getMonth():Math.ceil(d.getDate()/7)===n}
+  return true}
 function teamList(){const t=read(TEAM_KEY);return (t&&t.list)||[]}
 function teamOn(day){const key=typeof day==="string"?day:dk(day);return teamList().filter(x=>x.d===key).sort((a,b)=>(a.s||"").localeCompare(b.s||""))}
 async function teamSync(){if(!SB||!UID)return;try{
@@ -62,7 +71,7 @@ async function teamSync(){if(!SB||!UID)return;try{
   const add=(x,key,isSaved)=>{const pl=x.players||[];if(!pl.includes(UID))return;
     list.push({key,d:x.date,s:x.start_time||"",e:x.end_time||"",n:x.title||"Training",team:TN[x.team_id]||"",place:x.place||"",kind:x.kind||"training",off:!!x.cancelled,plan:isSaved?(x.plan||[]).map(b=>b.t).filter(Boolean):[]})};
   saved.forEach(x=>add(x,"t:"+x.id,true));
-  (sl.data||[]).filter(x=>x.active!==false).forEach(slot=>{for(let d=parseDk(from);d<=parseDk(to);d=addDays(d,1)){if(d.getDay()!==slot.weekday)continue;const k=dk(d);
+  (sl.data||[]).filter(x=>x.active!==false).forEach(slot=>{for(let d=parseDk(from);d<=parseDk(to);d=addDays(d,1)){if(!slotOn(slot,d))continue;const k=dk(d);
     if(saved.some(x=>x.slot_id===slot.id&&x.date===k))continue;add(Object.assign({},slot,{date:k}),"t:"+slot.id+":"+k,false)}});
   localStorage.setItem(TEAM_KEY,JSON.stringify({t:Date.now(),list}));document.dispatchEvent(new CustomEvent("czw-team"))}catch(e){}}
 /* ---------- Einwilligung (Datenschutz) ----------
@@ -457,5 +466,5 @@ function status(st){st={days:(st&&st.days)||{},rpe:(st&&st.rpe)||{},comp:(st&&st
   if(ago!=null&&ago>=3)why.y.push(ago+" Tage kein Check");
   const z=why.r.length?"r":why.o.length?"o":why.y.length?"y":"g";return {z,why:[...why.r,...why.o,...why.y],last,lastK,ago,lr,open}}
 window.CZW={KEY,load,save,attach,merge,pull,status,loadRatio,dk,parseDk,addDays,fmtDur,LIK,LIKSHORT,MENT,AGREE,mentalDue,PAIN,RPE,TAGS,TAGN,REG,REGN,painZone,rpeZone,compLabel,lastScore,openComps,daysSince,advice,
-  hasConsent,openConsent,wipe,sessionsFor,unrated,loads,teamList,teamOn,teamSync,teamHTML,suSync,suGames,suParseGames,openSuSetup,gymMin,openCheck,openComplaint,openRpe,rpeBlockHTML,bindRpeBlock,cardHTML,bindCard,histHTML,setStatsHref:h=>{opts0.statsHref=h}};
+  hasConsent,openConsent,wipe,sessionsFor,unrated,loads,teamList,teamOn,teamSync,slotOn,teamHTML,suSync,suGames,suParseGames,openSuSetup,gymMin,openCheck,openComplaint,openRpe,rpeBlockHTML,bindRpeBlock,cardHTML,bindCard,histHTML,setStatsHref:h=>{opts0.statsHref=h}};
 })();

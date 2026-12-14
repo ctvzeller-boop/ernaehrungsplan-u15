@@ -353,3 +353,8 @@ details.ldet>summary{cursor:pointer;font-weight:700;padding:4px 0}details.ldet>s
 .pres .slines{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));margin:0 0 14px}
 @media print{#printArea .slines{grid-template-columns:repeat(4,1fr)}#printArea .rink{max-height:60mm}#printArea .rk-bg{fill:#fff;stroke:#000}#printArea .rk-ln,#printArea .rk-mid,#printArea .rk-goal{stroke:#000}#printArea .rk-dot{fill:#000}#printArea .rk-shape{stroke:#999}#printArea .slot .sl{fill:#000}#printArea .slot .pn{fill:#000;stroke:#fff}#printArea .slot circle{stroke:#000}}
 @media (max-width:600px){.lgrid{grid-template-columns:1fr 1fr;gap:8px}.lcard{padding:10px}.benchl{max-height:26vh}.bp{font-size:.82rem}}
+/* Wiederholung der Trainings */
+.rep{font-style:normal;font-size:.7rem;font-weight:600;color:var(--accent);border:1px solid currentColor;border-radius:999px;padding:0 6px;white-space:nowrap}
+.mx thead .linkb .rep{margin-top:2px}
+.reptxt{margin:-4px 0 0;font-weight:600;color:var(--ink)}
+.reptxt:empty{display:none}
