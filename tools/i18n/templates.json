@@ -1162,5 +1162,33 @@
  [
   "Positionen und Stock von {0}",
   "Positions and stick of {0}"
+ ],
+ [
+  "nur am {0}",
+  "only on {0}"
+ ],
+ [
+  "alle 2 Wochen am {0}",
+  "every 2 weeks on {0}"
+ ],
+ [
+  "jeden {0} {1} im Monat",
+  "every {0} {1} of the month"
+ ],
+ [
+  "jeden {0}",
+  "every {0}"
+ ],
+ [
+  "Ersatzgoalie: {0}",
+  "Backup goalie: {0}"
+ ],
+ [
+  "Linien der letzten Trainings nicht gespeichert: {0}",
+  "Lines of the last trainings not saved: {0}"
+ ],
+ [
+  "{0} · Linie {1}",
+  "{0} · Line {1}"
  ]
 ]

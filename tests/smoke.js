@@ -107,7 +107,17 @@ for(const lang of ['de','en']){
     await go(p,O+'planung/');await p.waitForTimeout(800);await snap(p,lang,'planung-leer');
     await p.evaluate(()=>location.hash='#teams');await p.waitForTimeout(300);await p.click('[data-act=new-team]');await p.fill('#dlg [data-f=name]','RLZ Davos');await p.click('#dlg [data-ok]');await p.waitForTimeout(500);
     await p.click('details.team [data-act=pick]');await p.check('#dlg [data-p=finn]');await snap(p,lang,'planung-spieler-auswahl');await p.click('#dlg [data-ok]');await p.waitForTimeout(300);await p.waitForTimeout(400);
-    await p.click('details.team [data-act=new-slot]');await p.selectOption('#dlg [data-f=wd]',String(new Date().getDay()));await p.click('#dlg [data-ok]');await p.waitForTimeout(400);await snap(p,lang,'planung-team');
+    await p.click('details.team [data-act=new-slot]');await p.fill('#dlg [data-f=title]','Montagstraining');await p.selectOption('#dlg [data-f=rep]','w1');await p.click('#dlg [data-ok]');await p.waitForTimeout(400);await snap(p,lang,'planung-team');
+    /* Wiederholung: alle 2 Wochen, monatlich, Zeitraum (CZW.slotOn) und «einmalig» aus dem Trainings-Dialog */
+    const rp=await p.evaluate(()=>{const S=(r,a,b,e)=>({weekday:1,repeat:r,start_date:a,end_date:e||null});const f=(s,k)=>CZW.slotOn(s,k);
+      return [f(S('w2','2026-12-07'),'2026-12-14')===false,f(S('w2','2026-12-07'),'2026-12-21')===true,f(S('w2','2026-12-07'),'2026-11-30')===false,
+        f(S('m','2026-12-07'),'2027-01-04')===true,f(S('m','2026-12-07'),'2027-01-11')===false,f(S('m','2026-12-28'),'2027-01-25')===true,
+        f(S('w1','2026-12-07',0,'2026-12-31'),'2027-01-04')===false,f(S('w1',null),'2026-12-14')===true].every(Boolean)});
+    if(!rp)errs.push(`[planung/${lang}] Wiederholung (alle 2 Wochen/monatlich) falsch berechnet`);
+    await p.click('details.team [data-act=new-slot]');await p.selectOption('#dlg [data-f=rep]','once');await p.fill('#dlg [data-f=title]','Testspiel-Training');await p.evaluate(()=>{const i=document.querySelector('#dlg [data-f=date]');i.value=CZW.dk(CZW.addDays(new Date(),1));i.dispatchEvent(new Event('input',{bubbles:true}))});
+    if(!await p.evaluate(()=>/nur am/.test(document.querySelector('#dlg [data-reptxt]').textContent)||/only on/.test(document.querySelector('#dlg [data-reptxt]').textContent)))errs.push(`[planung/${lang}] Hinweis zur Wiederholung fehlt`);
+    await snap(p,lang,'planung-einmalig');await p.click('#dlg [data-ok]');await p.waitForTimeout(900);
+    if(!await p.evaluate(()=>D.ses.some(x=>x.title==='Testspiel-Training'&&!x.slot_id)))errs.push(`[planung/${lang}] Einmaliges Training nicht angelegt`);
     /* Trainings: Spieler per Häkchen; Spieler-Übersicht */
     await p.evaluate(()=>location.hash='#trainings');await p.waitForTimeout(300);await snap(p,lang,'planung-trainings');
     if(!await p.evaluate(()=>document.querySelectorAll('.mx input[type=checkbox]:checked').length>=1))errs.push(`[planung/${lang}] Trainings-Übersicht ohne Spieler`);
@@ -122,7 +132,7 @@ for(const lang of ['de','en']){
       await p.click('#addFree');await p.fill('[data-bt="0"]','Einlaufen');await p.click('#addEx');await p.click('#dlg [data-pick] >> nth=0');await p.waitForTimeout(900);await snap(p,lang,'planung-training');
       if(!await p.evaluate(()=>!!document.querySelector('.pr .zd.z-o,.pr .zd.z-r')))errs.push(`[planung/${lang}] Bereitschaft des Spielers fehlt`);
       if(!await p.evaluate(()=>!!document.querySelector('#rec .rec')))errs.push(`[planung/${lang}] Belastungsempfehlung fehlt`);
-      const n=await p.evaluate(()=>(JSON.parse(localStorage.__mockdb).t.team_sessions||[]).map(x=>x.plan.length).join());if(n!=='2')errs.push(`[planung/${lang}] Ablauf nicht gespeichert (${n})`);
+      const n=await p.evaluate(()=>(JSON.parse(localStorage.__mockdb).t.team_sessions||[]).map(x=>x.plan.length).sort().join());if(!/2$/.test(n))errs.push(`[planung/${lang}] Ablauf nicht gespeichert (${n})`);
       await p.click('a[href^="#p/"]');await p.waitForTimeout(300);await snap(p,lang,'planung-praesentieren');
       if(await p.evaluate(()=>/Knie|Knee|Schlaf|Sleep/.test(document.getElementById('main').innerText)))errs.push(`[planung/${lang}] Präsentieren zeigt Gesundheitsdaten`)};
     await go(p,O+'planung/?demo=normal#woche');await p.waitForTimeout(700);await p.evaluate(()=>{const x=D.slots.find(y=>y.players.length>=8);location.hash='#s/v:'+x.id+':'+CZW.dk(CZW.addDays(wstart(new Date()),(x.weekday+6)%7))});await p.waitForTimeout(400);
@@ -130,8 +140,25 @@ for(const lang of ['de','en']){
     if(!await p.evaluate(()=>document.querySelectorAll('#main .tsplit .tgrp').length===2))errs.push(`[planung/${lang}] Teams einteilen fehlt`);
     /* Linien: Spieler antippen und auf Position setzen, System wechseln */
     await go(p,O+'planung/?demo=normal#linien');await p.waitForTimeout(700);
-    await p.click('#clearL');await p.waitForTimeout(200);await p.click('.bp b >> nth=0');await p.click('[data-line="0"][data-slot="C"] circle',{force:true});await p.waitForTimeout(200);
+    await p.click('#clearL');await p.waitForTimeout(200);await p.click('.bp b >> nth=0');await p.$eval('[data-line="0"][data-slot="C"]',e=>e.scrollIntoView({block:'center'}));await p.click('[data-line="0"][data-slot="C"] circle',{force:true});await p.waitForTimeout(200);
     await p.click('[data-sys=M]');await p.waitForTimeout(200);await snap(p,lang,'planung-linien');
+    /* Linien pro Training: ändern sich die Linien, behalten vergangene Trainings die alten */
+    await p.evaluate(()=>{const t=myTeams().find(x=>x.id===UI.team)||myTeams().sort((a,b)=>teamPlayers(b.id).length-teamPlayers(a.id).length)[0];t.lines.upd=Date.now()-10*864e5});
+    await p.click('[data-sys="2-2-1"]');await p.waitForTimeout(300);
+    if(!await p.evaluate(()=>D.ses.some(x=>x.extra&&x.extra.lines&&x.extra.lines.system==='M'&&x.date<CZW.dk(new Date()))))errs.push(`[planung/${lang}] Linien vergangener Trainings nicht festgehalten`);
+    if(!await p.evaluate(()=>!!document.getElementById('lastL')))errs.push(`[planung/${lang}] «Linien vom letzten Training übernehmen» fehlt`);
+    await p.click('#lastL');await p.waitForTimeout(300);
+    if(!await p.evaluate(()=>!document.getElementById('lastL')&&!!document.querySelector('[data-sys=M][aria-pressed=true]')))errs.push(`[planung/${lang}] Linien vom letzten Training nicht übernommen`);
+    /* Training: wer fehlt, ist grau und lässt sich ersetzen */
+    await p.click('#autoL');await p.waitForTimeout(300);
+    const sk=await p.evaluate(()=>{const t=myTeams().find(x=>x.id===UI.team)||myTeams().sort((a,b)=>teamPlayers(b.id).length-teamPlayers(a.id).length)[0];
+      let x=null;for(let i=1;i<14&&!x;i++)x=sessionsOn(CZW.addDays(new Date(),i),t.id).find(y=>y.team_id===t.id&&y.kind!=='spiel');
+      const miss=t.lines.lines[0].C;x.players=x.players.filter(id=>id!==miss);saveSession(x);location.hash='#s/'+skey(x);return miss});
+    await p.waitForTimeout(500);
+    if(!await p.evaluate(()=>!!document.querySelector('details.ldet [data-line="0"][data-slot="C"].absent')))errs.push(`[planung/${lang}] Fehlender Spieler in den Linien nicht ausgegraut`);
+    await p.$eval('details.ldet [data-line="0"][data-slot="C"]',e=>e.scrollIntoView({block:'center'}));await p.click('details.ldet [data-line="0"][data-slot="C"] circle',{force:true});await p.waitForTimeout(300);
+    await snap(p,lang,'planung-ersetzen');await p.click('#dlg [data-pick] >> nth=0');await p.waitForTimeout(400);
+    if(!await p.evaluate(m=>{const s=getSession(location.hash.slice(3));return !!(s&&s.extra&&s.extra.lines&&s.extra.lines.lines[0].C&&s.extra.lines.lines[0].C!==m)},sk))errs.push(`[planung/${lang}] Ersetzen in den Linien hat nicht geklappt`);
     if(!await p.evaluate(()=>{const t=myTeams().find(x=>x.id===UI.team)||myTeams().sort((a,b)=>teamPlayers(b.id).length-teamPlayers(a.id).length)[0];return t.lines.system==='M'&&!!t.lines.lines[0].C}))errs.push(`[planung/${lang}] Linien: Spieler nicht gesetzt`);
     /* Simulation: erfundene Daten, Empfehlungen für alle Szenarien */
     for(const sc of ['normal','spiel','muede','spike']){await go(p,O+'planung/?demo='+sc+'#woche');await p.waitForTimeout(700);

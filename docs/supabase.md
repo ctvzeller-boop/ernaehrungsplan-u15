@@ -25,7 +25,7 @@ Die Apps benutzen nur den **publishable** Key; was jemand lesen/schreiben darf, 
 | `teams` | `name`, `kind` (rlz/auswahl/verein/team/gruppe), `color`, `phase` (vorbereitung/saison/off), `created_by` | `id` | alle Coaches lesen; Coaches des Teams schreiben; Spieler des Teams lesen (Teil 12) |
 | `team_coaches` | `team_id`, `coach_id` (wer ein Team anlegt, wird per Trigger Coach) | beide | Coaches des Teams |
 | `team_players` | `team_id`, `player_id` | beide | Coaches des Teams; Spieler sieht eigene Zeilen |
-| `slots` | wiederkehrendes Training: `weekday` (0 = So), `start_time`, `end_time`, `place`, `players` uuid[] (Stammbesetzung), `active` | `id` | Coaches des Teams schreiben, Spieler lesen |
+| `slots` | wiederkehrendes Training: `weekday` (0 = So), `start_time`, `end_time`, `place`, `players` uuid[] (Stammbesetzung), `active`, `repeat` (w1/w2/m), `start_date`, `end_date` (Teil 15; Logik in `CZW.slotOn`) | `id` | Coaches des Teams schreiben, Spieler lesen |
 | `team_sessions` | Einheit an einem Datum: `slot_id`?, `date`, `kind` (training/spiel), `players` uuid[], `guests` jsonb, `plan` jsonb (Blöcke `{k:'drill'|'ex'|'frei',id,t,min,cat,note}`), `notes`, `planned_rpe`, `cancelled` | `id`, eindeutig `(slot_id,date)` | wie `slots` |
 | `team_player_info` | Position `pos` (S/V/G), Stärke `lvl` (1–3), `positions` (V/C/F/ST/G), `pref`, `stick` (L/R, Teil 14) pro Spieler und Team | `team_id`, `player_id` | nur Coaches des Teams (Teil 13) |
 | `drills` | Unihockey-Übungen: `title`, `data` jsonb `{cat[],pmin,pmax,gk,min,desc,video,src}` | `id` | alle lesen, Coaches schreiben |
@@ -33,13 +33,14 @@ Die Apps benutzen nur den **publishable** Key; was jemand lesen/schreiben darf, 
 ## Funktionen (RPC)
 
 `is_coach()`, `coach_players()`, `my_players()`, `is_registered_player(uuid)`, `my_groups()`, `group_feed(...)`,
-`player_shares(uuid)`, `is_team_coach(uuid)`, `is_team_player(uuid)`, `user_is_coach(uuid)`, `coach_list()`, `cz_sql_version()` (aktuell **12**; die Start-Seite zeigt eine SQL-Karte, wenn die Version zu alt ist).
+`player_shares(uuid)`, `is_team_coach(uuid)`, `is_team_player(uuid)`, `user_is_coach(uuid)`, `coach_list()`, `cz_sql_version()` (aktuell **15**; die Start-Seite zeigt eine SQL-Karte, wenn die Version zu alt ist).
 
 ## SQL-Dateien
 
 - `supabase/teil-08-09-coach-sieht-alle-spieler.sql`
 - `supabase/teil-10-gruppen.sql`
 - `supabase/teil-11-wellness.sql` (die Start-Seite lädt diese Datei für die SQL-Karte)
+- `supabase/teil-15-wiederholung.sql` (Planung → Trainings zeigt die Karte zum Kopieren, solange die Version < 15 ist; `slots.repeat`, `start_date`, `end_date`; setzt 13 und 14 voraus)
 - `supabase/teil-14-linien.sql` (Planung → Linien zeigt die Karte zum Kopieren, solange die Version < 14 ist; `teams.lines`)
 - `supabase/teil-13-teams-einteilen.sql` (Planung → Woche zeigt die Karte zum Kopieren, solange die Version 12 ist; `team_sessions.extra`)
 - `supabase/teil-12-teams-planung.sql` (die Planung zeigt diese Datei an, wenn die Version < 12 ist). Lokal geprüft mit Postgres 16 und Test-Rollen.
