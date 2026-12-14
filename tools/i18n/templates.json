@@ -1254,5 +1254,57 @@
  [
   "{0} · {1}",
   "{0} · {1}"
+ ],
+ [
+  "Spiel {0}/{1}",
+  "Game {0}/{1}"
+ ],
+ [
+  "Training {0}/{1}",
+  "Training {0}/{1}"
+ ],
+ [
+  "{0}/{1} verwandelt",
+  "{0}/{1} scored"
+ ],
+ [
+  "Penaltyschützen: {0}",
+  "Penalty takers: {0}"
+ ],
+ [
+  "Penalty verwandelt: {0}",
+  "Penalty scored: {0}"
+ ],
+ [
+  "Penalty verschossen: {0}",
+  "Penalty missed: {0}"
+ ],
+ [
+  "{0}: Tor ✓",
+  "{0}: goal ✓"
+ ],
+ [
+  "{0}: kein Tor",
+  "{0}: no goal"
+ ],
+ [
+  "{0} – Aufstellung",
+  "{0} – Lineup"
+ ],
+ [
+  "{0} – Ergänzung: {1}",
+  "{0} – extra: {1}"
+ ],
+ [
+  "Team A · Linie {0}",
+  "Team A · Line {0}"
+ ],
+ [
+  "Team B · Linie {0}",
+  "Team B · Line {0}"
+ ],
+ [
+  "Team C · Linie {0}",
+  "Team C · Line {0}"
  ]
 ]

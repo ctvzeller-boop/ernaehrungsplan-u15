@@ -375,3 +375,21 @@ details.ldet .slot{cursor:pointer}
 .rink.moving .slot.mv{cursor:move}.rink.moving .slot.mv circle{stroke:#ffd34d;stroke-width:2.5}
 .gkslots.ext{margin-top:8px}.gkslots.ext .gks{padding:8px 12px}
 @media (max-width:600px){.lteams{gap:8px}.lteam .lgrid{grid-template-columns:1fr}}
+.stctl{display:flex;flex-direction:column;gap:10px}.strow{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 12px;padding-top:10px;border-top:1px solid var(--line)}
+.strow .btnrow{margin:0}
+.slot.dragging circle{stroke:#ffd34d;stroke-width:3}.slot.dragging{opacity:.9}
+/* Penaltyschützen und Penaltys in der Einheit */
+.penl .gks{display:flex;align-items:center;gap:8px;padding:8px 10px}.penl .gks small{color:var(--muted);font-weight:500;margin-left:auto}
+.pnr{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--surface);font-size:.8rem}
+.penrows{list-style:none;margin:6px 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.penrows li{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.pnm{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.pnm small{color:var(--muted);font-size:.78rem;width:100%}
+.pres{font-weight:700;letter-spacing:2px;color:var(--muted)}.pbt{display:flex;gap:6px}
+.pbt .mini{width:40px;height:40px;font-size:1.1rem}.pbt .mini.ok{color:#2f9e5b}.pbt .mini.ko{color:#d93b3b}
+/* Tageskopf: «+» bleibt rechts in der ersten Zeile, Datum darf umbrechen */
+.day header{flex-wrap:nowrap;align-items:flex-start}
+.day .dh{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;min-width:0}
+.day .add{flex:none}
+.repbox{margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.repbox .btnrow{margin-top:6px}
+.upl.past a{opacity:.85}
