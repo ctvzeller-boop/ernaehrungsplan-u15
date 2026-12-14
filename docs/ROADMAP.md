@@ -115,6 +115,7 @@ Off-Season mit 3 Wochen Steigerung. Trainings in 2+ Tagen bekommen eine Prognose
 |---|---|---|
 | 20 | Trainings-Generator (`genDlg`, `generate`, `genTemplate` in planung.js): Aufbau nach Empfehlungsstufe, Schwerpunkt = wenig trainierte Inhalte der Woche, Teilnehmer/Goalies, ohne Übungen der letzten 14 Tage, 🎲 tauschen. Basis-Bibliothek `planung/basis-uebungen.js` (35 Übungen, nur lesen) | ✅ |
 | 21 | Teams einteilen und Goalie-Rotation (`splitDlg`, `balance`, `goalieCount`): Position S/V/G und Stärke 1–3 in `team_player_info` (nur Coaches), Einteilung in `team_sessions.extra.teams` (SQL-Teil 13) | ✅ |
+| 21b | Linien (Planung → Linien): Spielsystem 2:1:2, M-System, 2:2:1, 1:2:2 auf dem Feld (`SYSTEMS`), Spieler ziehen oder antippen, Vorschlag aus Positionen (`autoLines`), pro Spieler mögliche/bevorzugte Position und Stockauslage (`team_player_info`, SQL-Teil 14), Linien in Einheit, Präsentieren und Druck (fehlende Spieler durchgestrichen) | ✅ |
 | 22 | Taktiktafel mit Animation | offen |
 | 23 | Saisonplanung (Phasen, Blöcke, Wochenschwerpunkt) | offen |
 | 24 | Rollen im Staff | offen |

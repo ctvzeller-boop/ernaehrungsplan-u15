@@ -110,7 +110,7 @@ function toast(t){let el=$("#toast");if(!el){el=document.createElement("div");el
 const dot=z=>`<span class="zd z-${z}" title="${esc(ZT[z])}"></span>`;
 function zCounts(ids){const c={r:0,o:0,y:0,g:0,n:0,x:0};ids.forEach(id=>c[stOf(id).z]++);return c}
 function zBar(ids){const c=zCounts(ids);return `<span class="zbar">${["r","o","y","g","n"].map(z=>c[z]+(z==="n"?c.x:0)?`<span class="zc z-${z}" title="${esc(ZT[z])}">${c[z]+(z==="n"?c.x:0)}</span>`:"").join("")}</span>`}
-function tabs(cur){return `<nav class="tabs" aria-label="Bereiche">${[["woche","Woche"],["trainings","Trainings"],["teams","Teams"],["spieler","Spieler"],["belastung","Belastung"],["uebungen","Übungen"]].map(([k,n])=>`<a href="#${k}" ${cur===k?'aria-current="page"':""}>${n}</a>`).join("")}</nav>`}
+function tabs(cur){return `<nav class="tabs" aria-label="Bereiche">${[["woche","Woche"],["trainings","Trainings"],["teams","Teams"],["linien","Linien"],["spieler","Spieler"],["belastung","Belastung"],["uebungen","Übungen"]].map(([k,n])=>`<a href="#${k}" ${cur===k?'aria-current="page"':""}>${n}</a>`).join("")}</nav>`}
 
 /* ---------- Woche ---------- */
 function viewWeek(){const teams=myTeams();if(UI.team!=="all"&&!teams.some(t=>t.id===UI.team))UI.team="all";
@@ -363,6 +363,7 @@ function viewSession(k){const s=getSession(k);if(!s){main().innerHTML=`<p><a cla
   <div class="cols"><div class="col">
   <section class="card"><header><h2>Teilnehmer <span class="cnt">${s.players.length+s.guests.length}</span></h2>${zBar(s.players)}<button type="button" class="btn sm" id="teamsBtn">Teams einteilen</button></header>
     ${teamsHTML(s)}
+    ${(()=>{const h=sessionLinesHTML(s,false);return h?`<details class="ldet" open><summary>Linien <a href="#linien" class="hint">bearbeiten</a></summary>${h}</details>`:""})()}
     ${s.players.length?`<div class="sum">${c.r?`<span class="sumi z-r">${c.r} kritisch</span>`:""}${c.o?`<span class="sumi z-o">${c.o} Achtung</span>`:""}${c.y?`<span class="sumi z-y">${c.y} beobachten</span>`:""}${c.g?`<span class="sumi z-g">${c.g} gut</span>`:""}${c.n+c.x?`<span class="sumi z-n">${c.n+c.x} ohne Daten</span>`:""}</div>
       <p class="hint">${["en","so","mo"].map(k=>{const v=avgK(k);return v==null?"":`<span>Ø ${esc(CZW.LIKSHORT[k])} <b>${v}/5</b></span>`}).filter(Boolean).join("<span> · </span>")}${lrs.length?`<span> · </span><span>Ø Belastung 7 Tage <b>${Math.round(avg(lrs)*100)} %</b> vom Schnitt</span>`:""}</p>`:""}
     <ul class="plist big">${on.map(id=>pRowHTML(id,true)).join("")}</ul>
@@ -489,12 +490,121 @@ function bindBlocks(s){const B=$("#blocks");if(B._b)return;B._b=1;
     else if(el.dataset.bmin!=null){s.plan[+el.dataset.bmin].min=Math.max(0,+el.value||0);const T=blockTimes(s);B.querySelectorAll(".bt").forEach((x,i)=>x.textContent=T[i]!=null?hm(T[i]):"");const dur=durOf(s);$("#pmin").textContent=planMin(s)+" "+(dur?`von ${dur} Min.`:"Min.");$("#pmin").classList.toggle("over",!!dur&&planMin(s)>dur)}
     else return;saveSession(s);$("#printArea").innerHTML=printHTML(s)})}
 
+/* ---------- Linien: Spielsystem auf dem Unihockeyfeld, Spieler auf Positionen ziehen ----------
+   Pro Spieler und Team (team_player_info, nur Coaches): mögliche Positionen, bevorzugte Position, Stockseite.
+   Aufstellung pro Team in teams.lines = {system:'2-1-2'|'M'|'2-2-1'|'1-2-2', n, lines:[{<Slot>:spielerId}], gk:[spielerId], upd} (SQL-Teil 14).
+   Feld: eigene Hälfte, Angriff nach oben, links = links aus Sicht des Teams. */
+const POS=[["V","Verteidigung"],["C","Center"],["F","Flügel"],["ST","Stürmer"],["G","Goalie"]];
+const POSN=Object.fromEntries(POS);
+const SYSTEMS={
+  "2-1-2":{n:"2:1:2",d:"2 Verteidiger, 1 Center, 2 Flügel",slots:[["FL","F",42,52],["FR","F",158,52],["C","C",100,98],["VL","V",64,146],["VR","V",136,146]],shape:["FL","VL","VR","FR"]},
+  "M":{n:"M-System",d:"wie 2:1:2, linker Flügel tiefer, linker Verteidiger höher – verbunden ein W",slots:[["FL","F",42,80],["FR","F",158,46],["C","C",100,100],["VL","V",64,128],["VR","V",136,156]],shape:["FL","VL","C","VR","FR"]},
+  "2-2-1":{n:"2:2:1",d:"2 Verteidiger, 2 Center, 1 Stürmer",slots:[["ST","ST",100,46],["CL","C",64,96],["CR","C",136,96],["VL","V",64,146],["VR","V",136,146]],shape:["VL","CL","ST","CR","VR"]},
+  "1-2-2":{n:"1:2:2",d:"1 Point-Verteidiger, 2 Center, 2 Flügel",slots:[["FL","F",42,52],["FR","F",158,52],["CL","C",66,104],["CR","C",134,104],["V","V",100,150]],shape:["FL","CL","V","CR","FR"]}};
+const SLOTN={FL:"Flügel links",FR:"Flügel rechts",C:"Center",CL:"Center links",CR:"Center rechts",VL:"Verteidiger links",VR:"Verteidiger rechts",V:"Point-Verteidiger",ST:"Stürmer"};
+function linesOf(t){const L=Object.assign({system:"2-1-2",n:3,lines:[],gk:[]},t.lines||{});while(L.lines.length<L.n)L.lines.push({});L.lines=L.lines.slice(0,L.n);L.gk=(L.gk||[]).slice(0,2);return L}
+let linesT=null;
+function saveLines(t,L){t.lines=Object.assign({},L,{upd:Date.now()});clearTimeout(linesT);linesT=setTimeout(async()=>{if(SQLV<14||DEMO)return;
+  const r=await sb.from("teams").update({lines:t.lines}).eq("id",t.id);if(r.error)toast("Nicht gespeichert: "+r.error.message)},500)}
+const fitOf=(tid,pid,type)=>{const x=infoOf(tid,pid);if(!x.pref&&!(x.positions||[]).length)return "n";return x.pref===type?"g":(x.positions||[]).includes(type)?"y":"r"};
+function rinkSVG(inner,cls){return `<svg class="rink ${cls||""}" viewBox="0 0 200 212" role="img" aria-label="Unihockeyfeld, eigene Hälfte">
+  <rect x="2" y="2" width="196" height="208" rx="22" class="rk-bg"/><line x1="2" y1="4" x2="198" y2="4" class="rk-mid"/><circle cx="100" cy="4" r="3" class="rk-dot"/>
+  <rect x="75" y="160" width="50" height="40" class="rk-ln"/><rect x="88" y="178" width="24" height="10" class="rk-ln"/><rect x="92" y="186" width="16" height="6" class="rk-goal"/>
+  <circle cx="38" cy="186" r="2" class="rk-dot"/><circle cx="162" cy="186" r="2" class="rk-dot"/>${inner}</svg>`}
+function lineFieldHTML(t,L,li,o){o=o||{};const S=SYSTEMS[L.system]||SYSTEMS["2-1-2"],line=L.lines[li]||{};const P=Object.fromEntries(S.slots.map(x=>[x[0],x]));
+  const shape=S.shape.map(k=>P[k]).filter(Boolean).map(x=>x[2]+","+x[3]).join(" ");
+  const dots=S.slots.map(([k,type,x,y])=>{const pid=line[k];const absent=o.present&&pid&&!o.present.includes(pid);const fit=pid&&!o.readonly?fitOf(t.id,pid,type):"";const inf=pid?infoOf(t.id,pid):{};
+    const nm=pid?first(pname(pid)):"";return `<g class="slot${pid?" on":""}${absent?" absent":""}${fit?" fit-"+fit:""}" data-line="${li}" data-slot="${k}" ${o.readonly?"":`tabindex="0" role="button" aria-label="${esc(SLOTN[k])}${pid?": "+esc(pname(pid)):""}"`}>
+      <circle cx="${x}" cy="${y}" r="15"/><text x="${x}" y="${y+4}" class="sl">${esc(k)}</text>${pid?`<text x="${x}" y="${y+28}" class="pn">${esc(nm)}${inf.stick?` (${esc(inf.stick)})`:""}</text>`:""}</g>`}).join("");
+  return rinkSVG(`<polyline points="${shape}" class="rk-shape"/>${dots}`)}
+function playerInfoDlg(tid,pid,done){const x=Object.assign({positions:[],pref:"",stick:"",lvl:2},infoOf(tid,pid));const sel=new Set(x.positions||[]);
+  dlg(`<h2>${esc(pname(pid))}</h2><p class="hint">Nur für Coaches sichtbar.</p><div class="form">
+    <fieldset><legend>Mögliche Positionen</legend><div class="chips" data-ps>${POS.map(([k,n])=>`<button type="button" class="chip" data-p="${k}" aria-pressed="${sel.has(k)}">${esc(n)}</button>`).join("")}</div></fieldset>
+    <fieldset><legend>Bevorzugte Position</legend><div class="chips" data-pf>${POS.map(([k,n])=>`<button type="button" class="chip" data-f="${k}" aria-pressed="${x.pref===k}">${esc(n)}</button>`).join("")}</div></fieldset>
+    <fieldset><legend>Stockauslage</legend><div class="chips">${[["L","Links"],["R","Rechts"]].map(([k,n])=>`<button type="button" class="chip" data-st="${k}" aria-pressed="${x.stick===k}">${esc(n)}</button>`).join("")}</div></fieldset>
+    <fieldset><legend>Stärke (für ausgeglichene Teams)</legend><div class="chips">${[1,2,3].map(l=>`<button type="button" class="chip" data-l="${l}" aria-pressed="${(x.lvl||2)===l}">${l}</button>`).join("")}</div></fieldset></div>
+    ${SQLV<14&&!DEMO?`<p class="hint">Zum Speichern braucht es den SQL-Teil 14 (Planung → Linien, oben).</p>`:""}
+    <div class="acts"><button type="button" class="btn primary" data-ok>Speichern</button></div>`,d=>{
+    const press=(sel2,attr,val)=>d.querySelectorAll(sel2).forEach(b=>b.setAttribute("aria-pressed",b.dataset[attr]===String(val)));
+    d.querySelectorAll("[data-p]").forEach(b=>b.addEventListener("click",()=>{const k=b.dataset.p;sel.has(k)?sel.delete(k):sel.add(k);b.setAttribute("aria-pressed",sel.has(k))}));
+    d.querySelectorAll("[data-f]").forEach(b=>b.addEventListener("click",()=>{x.pref=x.pref===b.dataset.f?"":b.dataset.f;if(x.pref){sel.add(x.pref);press("[data-p]","p",null);d.querySelectorAll("[data-p]").forEach(c=>c.setAttribute("aria-pressed",sel.has(c.dataset.p)))}press("[data-f]","f",x.pref)}));
+    d.querySelectorAll("[data-st]").forEach(b=>b.addEventListener("click",()=>{x.stick=x.stick===b.dataset.st?"":b.dataset.st;press("[data-st]","st",x.stick)}));
+    d.querySelectorAll("[data-l]").forEach(b=>b.addEventListener("click",()=>{x.lvl=+b.dataset.l;press("[data-l]","l",x.lvl)}));
+    d.querySelector("[data-ok]").addEventListener("click",async()=>{const row={team_id:tid,player_id:pid,lvl:x.lvl||2,pos:x.pref==="V"?"V":x.pref==="G"?"G":"S",positions:POS.map(p=>p[0]).filter(k=>sel.has(k)),pref:x.pref||null,stick:x.stick||null};
+      let cur=D.tpi.find(y=>y.team_id===tid&&y.player_id===pid);if(cur)Object.assign(cur,row);else D.tpi.push(row);
+      if(!DEMO&&SQLV>=13){const send=SQLV>=14?row:{team_id:tid,player_id:pid,lvl:row.lvl,pos:row.pos};const r=await sb.from("team_player_info").upsert(send);if(r.error){alert("Nicht gespeichert: "+r.error.message);return}}
+      d.close();done&&done()})})}
+/* Vorschlag: Linie 1 mit den stärksten Spielern, bevorzugte Position vor möglicher Position */
+function autoLines(t,L){const S=SYSTEMS[L.system];const ps=teamPlayers(t.id);const used=new Set();
+  const gk=ps.filter(id=>infoOf(t.id,id).pref==="G").sort((a,b)=>(infoOf(t.id,b).lvl||2)-(infoOf(t.id,a).lvl||2));gk.forEach(id=>used.add(id));
+  const order=S.slots.slice().sort((a,b)=>ps.filter(id=>fitOf(t.id,id,a[1])!=="r").length-ps.filter(id=>fitOf(t.id,id,b[1])!=="r").length);
+  const lines=L.lines.map(()=>({}));
+  lines.forEach(line=>order.forEach(([k,type])=>{const c=ps.filter(id=>!used.has(id)).map(id=>{const f=fitOf(t.id,id,type);const x=infoOf(t.id,id);
+      return {id,v:(f==="g"?4:f==="y"?2:f==="n"?1:0)+(x.lvl||2)*.8+((k.endsWith("L")&&x.stick==="R")||(k.endsWith("R")&&x.stick==="L")?.3:0)}}).sort((a,b)=>b.v-a.v)[0];
+    if(c){line[k]=c.id;used.add(c.id)}}));
+  return Object.assign({},L,{lines,gk:gk.slice(0,2)})}
+let linePick=null;
+function viewLines(){const teams=myTeams();if(!teams.length){main().innerHTML=tabs("linien")+`<section class="card"><p class="empty">Noch kein Team. <a href="#teams">Team anlegen</a></p></section>`;return}
+  const t=teams.find(x=>x.id===UI.team)||teams.slice().sort((a,b)=>teamPlayers(b.id).length-teamPlayers(a.id).length)[0];const L=linesOf(t),S=SYSTEMS[L.system]||SYSTEMS["2-1-2"];const ps=teamPlayers(t.id).sort(byName);
+  const placed={};L.lines.forEach((ln,i)=>Object.values(ln).forEach(id=>{(placed[id]=placed[id]||[]).push(i+1)}));L.gk.forEach(id=>{(placed[id]=placed[id]||[]).push("G")});
+  main().innerHTML=tabs("linien")+`<div class="bar"><div class="chips" role="group" aria-label="Team">${teams.map(x=>`<button type="button" class="chip" data-team="${esc(x.id)}" aria-pressed="${x.id===t.id}">${esc(x.name)}</button>`).join("")}</div></div>
+   ${SQLV<14&&!DEMO?`<section class="card sql13"><h2>Datenbank ergänzen (Teil 14)</h2><p class="hint">Damit Linien, Positionen und Stockauslage gespeichert werden, braucht es den SQL-Teil 14: kopieren, in Supabase im SQL Editor einfügen, «Run», Seite neu laden.</p><p><button type="button" class="btn primary sm" id="cp14">SQL kopieren</button> <a class="btn sm" href="https://supabase.com/dashboard/project/momvxwtwrciwrkepkeig/sql/new" target="_blank" rel="noopener">Supabase öffnen ↗</a></p></section>`:""}
+   <section class="card"><header><h2>Spielsystem</h2><span class="hint">${esc(S.d)}</span></header>
+    <div class="chips" role="radiogroup" aria-label="Spielsystem">${Object.entries(SYSTEMS).map(([k,x])=>`<button type="button" class="chip" data-sys="${k}" aria-pressed="${L.system===k}">${esc(x.n)}</button>`).join("")}</div>
+    <div class="btnrow"><span class="hint">Linien</span><button type="button" class="mini" data-n="-1" aria-label="eine Linie weniger">−</button><b>${L.n}</b><button type="button" class="mini" data-n="1" aria-label="eine Linie mehr">+</button>
+      <button type="button" class="btn sm" id="autoL">Vorschlag aus Positionen</button><button type="button" class="btn sm ghost" id="clearL">Leeren</button></div></section>
+   <div class="lgrid">${L.lines.map((_,i)=>`<section class="card lcard"><header><h3>Linie ${i+1}</h3></header>${lineFieldHTML(t,L,i)}</section>`).join("")}
+    <section class="card lcard"><header><h3>Goalies</h3></header><div class="gkslots">${[0,1].map(i=>{const pid=L.gk[i];return `<button type="button" class="gks${pid?" on":""}" data-gk="${i}">${pid?`🥅 ${esc(pname(pid))}`:"+ Goalie"}</button>`}).join("")}</div>
+     <p class="hint lleg"><span class="lg fit-g"></span>bevorzugt <span class="lg fit-y"></span>möglich <span class="lg fit-r"></span>nicht erfasst als Position · (L)/(R) = Stockauslage</p></section></div>
+   <section class="card bench"><header><h2>Spieler <span class="cnt">${ps.length}</span></h2><span class="hint">Auf eine Position ziehen – oder antippen und dann die Position antippen. ✎ = Positionen und Stock</span></header>
+    <div class="benchl" data-bench>${ps.map(id=>{const x=infoOf(t.id,id);return `<span class="bp${linePick===id?" sel":""}" data-pid="${esc(id)}" tabindex="0" role="button" aria-pressed="${linePick===id}">${dot(stOf(id).z)}<b>${esc(pname(id))}</b>
+      <small>${x.pref?esc(x.pref):"–"}${(x.positions||[]).filter(p=>p!==x.pref).length?"/"+(x.positions||[]).filter(p=>p!==x.pref).join("/"):""}${x.stick?" · "+esc(x.stick):""}</small>${placed[id]?`<span class="bpl">${placed[id].map(v=>v==="G"?"G":"L"+v).join(" ")}</span>`:""}
+      <button type="button" class="bpe" data-edit="${esc(id)}" aria-label="Positionen und Stock von ${esc(pname(id))}">✎</button></span>`}).join("")||`<span class="hint">Noch keine Spieler im Team.</span>`}</div></section>`;
+  const m=main();const upd=nl=>{saveLines(t,nl);viewLines()};
+  m.querySelectorAll("[data-team]").forEach(b=>b.addEventListener("click",()=>{UI.team=b.dataset.team;saveUI();linePick=null;viewLines()}));
+  m.querySelectorAll("[data-sys]").forEach(b=>b.addEventListener("click",()=>{const ns=SYSTEMS[b.dataset.sys];
+    /* Spieler behalten, wenn der Positionstyp im neuen System vorkommt */
+    const lines=L.lines.map(ln=>{const out={},left=Object.entries(ln).map(([k,id])=>({id,type:(S.slots.find(x=>x[0]===k)||[])[1],k}));
+      ns.slots.forEach(([k,type])=>{const i=left.findIndex(x=>x.k===k)>=0?left.findIndex(x=>x.k===k):left.findIndex(x=>x.type===type);if(i>=0){out[k]=left[i].id;left.splice(i,1)}});
+      ns.slots.forEach(([k])=>{if(!out[k]&&left.length)out[k]=left.shift().id});return out});
+    upd(Object.assign({},L,{system:b.dataset.sys,lines}))}));
+  m.querySelectorAll("[data-n]").forEach(b=>b.addEventListener("click",()=>upd(Object.assign({},L,{n:Math.max(1,Math.min(5,L.n+ +b.dataset.n))}))));
+  $("#autoL").addEventListener("click",()=>{if(L.lines.some(x=>Object.keys(x).length)&&!confirm("Aktuelle Linien durch einen Vorschlag ersetzen?"))return;upd(autoLines(t,L))});
+  $("#clearL").addEventListener("click",()=>{if(!confirm("Alle Linien leeren?"))return;upd(Object.assign({},L,{lines:L.lines.map(()=>({})),gk:[]}))});
+  const c14=$("#cp14");if(c14)c14.addEventListener("click",()=>fetch("../supabase/teil-14-linien.sql").then(r=>r.text()).then(x=>navigator.clipboard.writeText(x)).then(()=>toast("Kopiert ✓")).catch(()=>toast("Kopieren nicht möglich")));
+  /* Platzieren: Spieler (oder belegte Position) auf Position, Goalie-Feld oder zurück auf die Bank */
+  const put=(pid,from,to)=>{const nl=JSON.parse(JSON.stringify(L));nl.gk=[nl.gk[0]||null,nl.gk[1]||null];const del=f=>{if(!f)return;if(f.gk!=null)nl.gk[f.gk]=null;else delete nl.lines[f.line][f.slot]};
+    const occ=to&&(to.gk!=null?nl.gk[to.gk]:nl.lines[to.line][to.slot]);
+    del(from);if(to){if(occ&&from){if(from.gk!=null)nl.gk[from.gk]=occ;else nl.lines[from.line][from.slot]=occ}
+      if(to.gk!=null)nl.gk[to.gk]=pid;else nl.lines[to.line][to.slot]=pid}
+    nl.gk=nl.gk.filter(Boolean);linePick=null;upd(nl)};
+  const target=el=>{const sl=el&&el.closest("[data-slot]");if(sl&&m.contains(sl))return {line:+sl.dataset.line,slot:sl.dataset.slot};const g=el&&el.closest("[data-gk]");if(g)return {gk:+g.dataset.gk};if(el&&el.closest("[data-bench]"))return "bench";return null};
+  const pidAt=tg=>tg&&tg!=="bench"?(tg.gk!=null?L.gk[tg.gk]:L.lines[tg.line][tg.slot]):null;
+  m.querySelectorAll("[data-edit]").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();playerInfoDlg(t.id,b.dataset.edit,viewLines)}));
+  /* Ziehen mit Finger oder Maus */
+  let drag=null;
+  m.onpointerdown=e=>{if(e.target.closest("[data-edit]"))return;const bp=e.target.closest(".bp");const tg=target(e.target);const src=bp?{pid:bp.dataset.pid,from:null}:(tg&&tg!=="bench"&&pidAt(tg)?{pid:pidAt(tg),from:tg}:null);
+    if(!src)return;drag=Object.assign(src,{x:e.clientX,y:e.clientY,moved:false,ghost:null})};
+  m.onpointermove=e=>{if(!drag)return;if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<8)return;
+    if(!drag.moved){drag.moved=true;const g=document.createElement("div");g.className="dragghost";g.textContent=first(pname(drag.pid));document.body.appendChild(g);drag.ghost=g;try{m.setPointerCapture(e.pointerId)}catch(_){}}
+    e.preventDefault();drag.ghost.style.left=e.clientX+"px";drag.ghost.style.top=e.clientY+"px"};
+  m.onpointerup=e=>{if(!drag)return;const d=drag;drag=null;if(d.ghost)d.ghost.remove();
+    if(d.moved){const tg=target(document.elementFromPoint(e.clientX,e.clientY));if(tg==="bench"){if(d.from)put(d.pid,d.from,null)}else if(tg)put(d.pid,d.from,tg);return}
+    /* Tippen: Spieler wählen, dann Position tippen */
+    if(!d.from){linePick=linePick===d.pid?null:d.pid;viewLines()}};
+  m.onclick=e=>{if(!linePick)return;const tg=target(e.target);if(tg&&tg!=="bench"){put(linePick,null,tg)}}}
+/* Linien in der Einheit: wer heute fehlt, ist durchgestrichen */
+function sessionLinesHTML(s,readonly){const t=teamById(s.team_id);if(!t||!t.lines||!(t.lines.lines||[]).some(x=>Object.keys(x).length))return "";const L=linesOf(t);
+  return `<div class="slines">${L.lines.map((ln,i)=>Object.keys(ln).length?`<div><b>Linie ${i+1}</b>${lineFieldHTML(t,L,i,{present:s.players,readonly})}</div>`:"").join("")}</div>${L.gk.length?`<p class="hint">Goalies: ${L.gk.map(id=>esc(pname(id))+(s.players.includes(id)?"":" (fehlt)")).join(", ")}</p>`:""}`}
+
 /* ---------- Teams einteilen und Goalie-Rotation ----------
    Position (S/V/G) und Stärke 1–3 pro Spieler und Team (team_player_info, nur Coaches). Ausgeglichen: Goalies je ein Team,
    dann Verteidiger und Stürmer nach Stärke abwechselnd verteilt (immer ans schwächste Team). Rotation (Junioren):
    wer in dieser Saison am wenigsten im Tor stand, ist als Nächster dran. Gespeichert in team_sessions.extra.teams. */
 const BIBS=["Weiss","Schwarz","Rot","Blau"];
 const infoOf=(tid,pid)=>D.tpi.find(x=>x.team_id===tid&&x.player_id===pid)||{};
+/* S/V/G für «Teams einteilen»: aus bevorzugter Position (Linien) oder direkt gesetzt */
+const posOf=(tid,pid)=>{const x=infoOf(tid,pid);return x.pref==="V"?"V":x.pref==="G"?"G":x.pref?"S":(x.pos||"S")};
 const pkey=x=>typeof x==="string"?x:"g:"+x;   /* Spieler-ID oder Gast «g:<Index>» */
 const nameOfKey=(s,k)=>k.startsWith("g:")?((s.guests[+k.slice(2)]||{}).name||"Gast"):pname(k);
 const seasonStart=d=>{const x=CZW.parseDk(d);return CZW.dk(new Date(x.getMonth()>=7?x.getFullYear():x.getFullYear()-1,7,1))};
@@ -502,17 +612,17 @@ function goalieCount(s){const from=seasonStart(s.date),c={},last={};D.ses.filter
 function balance(s,nT,gks){let seed=Date.now()%2147483646+1;const rand=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646};
   const keys=[...s.players,...s.guests.map((_,i)=>"g:"+i)].filter(k=>!gks.includes(k));const G=[...Array(nT)].map(()=>({p:[],sum:0}));
   gks.slice(0,nT).forEach((k,i)=>G[i].p.push(k));
-  const lv=k=>k.startsWith("g:")?2:(infoOf(s.team_id,k).lvl||2),pos=k=>k.startsWith("g:")?"S":(infoOf(s.team_id,k).pos||"S");
+  const lv=k=>k.startsWith("g:")?2:(infoOf(s.team_id,k).lvl||2),pos=k=>k.startsWith("g:")?"S":posOf(s.team_id,k);
   ["V","S","G"].forEach(ps=>keys.filter(k=>pos(k)===ps).map(k=>({k,v:lv(k)+rand()*.5})).sort((a,b)=>b.v-a.v).forEach(({k})=>{
     const t=G.slice().sort((a,b)=>a.p.length-b.p.length||a.sum-b.sum)[0];t.p.push(k);t.sum+=lv(k)}));
   return G.map(g=>g.p)}
 function teamsHTML(s){const T=s.extra&&s.extra.teams;if(!T||!T.groups)return "";
   return `<div class="tsplit">${T.groups.map((g,i)=>`<div class="tgrp b${i}"><b>${esc(BIBS[i]||"Team "+(i+1))}</b><ul>${g.map(k=>`<li>${(T.gk||[]).includes(k)?"🥅 ":""}${esc(nameOfKey(s,k))}</li>`).join("")}</ul></div>`).join("")}</div>`}
 function splitDlg(s){const keys=[...s.players,...s.guests.map((_,i)=>"g:"+i)];if(keys.length<4){toast("Zu wenige Teilnehmer");return}
-  const cur=(s.extra&&s.extra.teams)||{};const st={n:cur.n||2,mode:cur.mode||(D.tpi.some(x=>x.team_id===s.team_id&&x.pos==="G"&&s.players.includes(x.player_id))?"fix":"rot")};
+  const cur=(s.extra&&s.extra.teams)||{};const st={n:cur.n||2,mode:cur.mode||(D.tpi.some(x=>x.team_id===s.team_id&&posOf(x.team_id,x.player_id)==="G"&&s.players.includes(x.player_id))?"fix":"rot")};
   const GC=goalieCount(s);const rotOrder=s.players.slice().sort((a,b)=>(GC.c[a]||0)-(GC.c[b]||0)||String(GC.last[a]||"").localeCompare(String(GC.last[b]||""))||byName(a,b));
   let res=cur.groups?{groups:cur.groups,gk:cur.gk||[]}:null;
-  const gksFor=()=>st.mode==="fix"?s.players.filter(id=>infoOf(s.team_id,id).pos==="G").slice(0,st.n):st.mode==="rot"?rotOrder.slice(0,st.n):[];
+  const gksFor=()=>st.mode==="fix"?s.players.filter(id=>posOf(s.team_id,id)==="G").slice(0,st.n):st.mode==="rot"?rotOrder.slice(0,st.n):[];
   dlg(`<h2>Teams einteilen</h2>
     <div class="row2"><label>Anzahl Teams<select data-n>${[2,3,4].map(n=>`<option ${n===st.n?"selected":""}>${n}</option>`).join("")}</select></label>
       <label>Goalies<select data-mode><option value="fix" ${st.mode==="fix"?"selected":""}>feste Goalies (Position G)</option><option value="rot" ${st.mode==="rot"?"selected":""}>Rotation (Junioren)</option><option value="none" ${st.mode==="none"?"selected":""}>ohne Goalie</option></select></label></div>
@@ -562,7 +672,7 @@ function blockFor(dr,slot){return {k:"drill",id:dr.id,t:dr.title,min:slot.min,ca
 function swapDrill(s,i){const b=s.plan[i];const n=s.players.length+s.guests.length,gk=genGk(s);const used=new Set(s.plan.map(x=>x.id));
   const L=allDrills().filter(dr=>!used.has(dr.id)&&(dr.data.cat||[]).includes(b.slot.cat)&&(dr.data.int||2)>=b.slot.int[0]&&(dr.data.int||2)<=b.slot.int[1]&&(!dr.data.pmin||n>=dr.data.pmin)&&(dr.data.gk==null||+dr.data.gk<=gk));
   if(!L.length)return null;const dr=L[Math.floor(Math.random()*L.length)];return Object.assign(blockFor(dr,{cat:b.slot.cat,int:b.slot.int,min:b.min}),{note:b.note||""})}
-function genGk(s){const tp=D.tp.filter(x=>x.team_id===s.team_id&&s.players.includes(x.player_id)&&x.pos==="G").length;return tp||(s.players.length+s.guests.length>=10?2:1)}
+function genGk(s){const tp=s.players.filter(id=>posOf(s.team_id,id)==="G").length;return tp||(s.players.length+s.guests.length>=10?2:1)}
 function generate(s,opt){let seed=opt.seed||Date.now();const rand=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646};
   const n=s.players.length+s.guests.length,avoid=recentDrillIds(s),used=new Set();
   return genTemplate(opt.lv,opt.focus,opt.min).map(slot=>{if(slot.cat==="frei")return {k:"frei",t:slot.name,min:slot.min};
@@ -657,7 +767,7 @@ function viewPresent(k){const s=getSession(k);if(!s){location.hash="#woche";retu
   main().innerHTML=`<div class="pres"><header><div><div class="eyebrow">${esc(t?t.name:"")} · <span>${esc(DAYL[d.getDay()])}</span> ${fmtD(d)} · ${esc(s.start_time||"")}${s.end_time?"–"+esc(s.end_time):""}${s.place?" · "+esc(s.place):""}</div><h1>${esc(s.title||"Training")}</h1></div>
     <div class="pact"><button type="button" class="btn" id="pPrint">Drucken</button><a class="btn primary" href="#s/${esc(skey(s))}">Fertig</a></div></header>
     <p class="pplayers"><b>${s.players.length+s.guests.length} Spieler:</b> ${[...s.players.slice().sort(byName).map(pname),...s.guests.map(g=>g.name)].map(n=>esc(n)).join(", ")}</p>
-    ${s.notes?`<p class="pnotes">${esc(s.notes)}</p>`:""}${teamsHTML(s)}
+    ${s.notes?`<p class="pnotes">${esc(s.notes)}</p>`:""}${teamsHTML(s)}${sessionLinesHTML(s,true)}
     <ol class="pblocks">${s.plan.map((b,i)=>{const dr=b.k==="drill"?drillById(b.id):null;const x=dr&&dr.data||{};
       return `<li tabindex="0" data-i="${i}"><span class="pt">${T[i]!=null?hm(T[i]):""}</span><div><b>${esc(b.t||"Block")}</b><span class="pmn">${esc(b.min)} Min.</span>${b.note?`<p>${esc(b.note)}</p>`:""}${x.desc?`<p class="pd">${esc(x.desc)}</p>`:""}${x.video?`<a href="${esc(x.video)}" target="_blank" rel="noopener">Video ↗</a>`:""}</div></li>`}).join("")||`<li class="empty">Noch kein Ablauf geplant.</li>`}</ol></div>`;
   $("#printArea").innerHTML=printHTML(s);
@@ -669,14 +779,14 @@ function printHTML(s){const t=teamById(s.team_id),d=CZW.parseDk(s.date),T=blockT
      return `<tr><td>${T[i]!=null?hm(T[i]):""}</td><td>${esc(b.min)}</td><td><b>${esc(b.t||"Block")}</b>${x.desc?`<div class="pd">${esc(x.desc)}</div>`:""}</td><td>${esc(b.note||"")}</td></tr>`}).join("")||`<tr><td colspan="4">Noch kein Ablauf.</td></tr>`}</tbody></table>
    <p class="pr-sum">Total ${planMin(s)} Min.${s.planned_rpe!=null?` · geplante Intensität ${s.planned_rpe}/10`:""}</p>
    ${s.notes?`<h2>Notizen</h2><p>${esc(s.notes)}</p>`:""}
-   ${s.extra&&s.extra.teams?`<h2>Teams</h2>${teamsHTML(s)}`:""}
+   ${s.extra&&s.extra.teams?`<h2>Teams</h2>${teamsHTML(s)}`:""}${(()=>{const h=sessionLinesHTML(s,true);return h?`<h2>Linien</h2>${h}`:""})()}
    <h2>Teilnehmer (${names.length})</h2><ol class="pr-names">${names.map(n=>`<li>${esc(n)}</li>`).join("")}</ol>`}
 
 /* ---------- Router ---------- */
 let READY=false;
 function render(){if(!READY)return;document.body.classList.remove("present");main().onclick=null;const h=location.hash.slice(1);
   if(h.startsWith("s/"))viewSession(decodeURIComponent(h.slice(2)));else if(h.startsWith("p/"))viewPresent(decodeURIComponent(h.slice(2)));
-  else if(h.startsWith("t/"))viewTeams(h.slice(2));else if(h==="teams")viewTeams();else if(h==="trainings")viewTrainings();else if(h==="spieler")viewPlayers();else if(h==="belastung")viewLoad();else if(h==="uebungen")viewDrills();else{$("#printArea").innerHTML="";viewWeek()}
+  else if(h.startsWith("t/"))viewTeams(h.slice(2));else if(h==="teams")viewTeams();else if(h==="trainings")viewTrainings();else if(h==="linien")viewLines();else if(h==="spieler")viewPlayers();else if(h==="belastung")viewLoad();else if(h==="uebungen")viewDrills();else{$("#printArea").innerHTML="";viewWeek()}
   if(!h.startsWith("s/")&&!h.startsWith("p/"))$("#printArea").innerHTML="";window.scrollTo(0,0)}
 window.addEventListener("hashchange",()=>{if(saveS)flushSave();render()});
 
@@ -718,10 +828,12 @@ function demoData(sc){let seed=7;const R=()=>{seed=(seed*16807)%2147483647;retur
     if(pi===7&&w.days[dkx(today)])Object.assign(w.days[dkx(today)],{ill:"ja",en:1,mo:2});
     W[p.player_id]=w});
   const DR=[];/* Bibliothek: Basis-Übungen (basis-uebungen.js) */
-  const TPI=TP.map(x=>{const i=+x.player_id.slice(1);return {team_id:x.team_id,player_id:x.player_id,pos:[2,9,14].includes(i)?"G":i%3===0?"V":"S",lvl:1+(i*7)%3}});
+  const PF=["V","C","F","F","V","ST","C","F","V","G","F","C","V","F","G","C"];
+  const TPI=TP.map(x=>{const i=+x.player_id.slice(1);const pref=[2,9,14].includes(i)?"G":PF[i]==="G"?"F":PF[i];const alt={V:["C"],C:["F","ST"],F:["C","ST"],ST:["F","C"],G:[]}[pref];
+    return {team_id:x.team_id,player_id:x.player_id,pos:pref==="V"?"V":pref==="G"?"G":"S",lvl:1+(i*7)%3,pref,positions:[pref,...alt],stick:i%3===1?"R":"L"}});
   return {tpi:TPI,teams:T,tc:[...T.map(t=>({team_id:t.id,coach_id:"demo-coach"})),{team_id:"t2",coach_id:"demo-c2"}],tp:TP,coaches:[{coach_id:"demo-coach",name:"Du (Coach)"},{coach_id:"demo-c2",name:"Marco (Coach)"}],players:P,slots:SL,ses:SES,drills:DR,wel:W}}
-function startDemo(){SQLV=13;const sc=(/[?&]demo=(\w+)/.exec(location.search)||[,"normal"])[1];sb=demoClient();me={id:"demo-coach"};
-  Object.assign(D,demoData(sc));D.st={};Object.entries(D.wel).forEach(([id,w])=>D.st[id]=CZW.status(w));
+function startDemo(){SQLV=14;const sc=(/[?&]demo=(\w+)/.exec(location.search)||[,"normal"])[1];sb=demoClient();me={id:"demo-coach"};
+  Object.assign(D,demoData(sc));D.teams.forEach(t=>t.lines=autoLines(t,linesOf(t)));D.st={};Object.entries(D.wel).forEach(([id,w])=>D.st[id]=CZW.status(w));
   const ban=document.createElement("div");ban.className="demo-ban";ban.innerHTML=`<div><b>Simulation</b> – erfundene Spieler und Daten, nichts wird gespeichert. Szenario:</div>
     <div class="chips">${SCEN.map(([k,n])=>`<a class="chip" href="?demo=${k}${location.hash}" aria-pressed="${sc===k}">${esc(n)}</a>`).join("")}</div><a class="btn sm" href="./">Simulation beenden</a>`;
   document.querySelector(".wrap").insertBefore(ban,main());READY=true;render()}

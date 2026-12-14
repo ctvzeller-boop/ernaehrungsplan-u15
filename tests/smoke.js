@@ -128,6 +128,11 @@ for(const lang of ['de','en']){
     await go(p,O+'planung/?demo=normal#woche');await p.waitForTimeout(700);await p.evaluate(()=>{const x=D.slots.find(y=>y.players.length>=8);location.hash='#s/v:'+x.id+':'+CZW.dk(CZW.addDays(wstart(new Date()),(x.weekday+6)%7))});await p.waitForTimeout(400);
     await p.click('#teamsBtn');await p.waitForTimeout(200);await p.click('#dlg [data-ok]');await p.waitForTimeout(300);await snap(p,lang,'planung-teams-einteilen');
     if(!await p.evaluate(()=>document.querySelectorAll('#main .tsplit .tgrp').length===2))errs.push(`[planung/${lang}] Teams einteilen fehlt`);
+    /* Linien: Spieler antippen und auf Position setzen, System wechseln */
+    await go(p,O+'planung/?demo=normal#linien');await p.waitForTimeout(700);
+    await p.click('#clearL');await p.waitForTimeout(200);await p.click('.bp b >> nth=0');await p.click('[data-line="0"][data-slot="C"] circle',{force:true});await p.waitForTimeout(200);
+    await p.click('[data-sys=M]');await p.waitForTimeout(200);await snap(p,lang,'planung-linien');
+    if(!await p.evaluate(()=>{const t=myTeams().find(x=>x.id===UI.team)||myTeams().sort((a,b)=>teamPlayers(b.id).length-teamPlayers(a.id).length)[0];return t.lines.system==='M'&&!!t.lines.lines[0].C}))errs.push(`[planung/${lang}] Linien: Spieler nicht gesetzt`);
     /* Simulation: erfundene Daten, Empfehlungen für alle Szenarien */
     for(const sc of ['normal','spiel','muede','spike']){await go(p,O+'planung/?demo='+sc+'#woche');await p.waitForTimeout(700);
       if(!await p.evaluate(()=>!!document.querySelector('.demo-ban')&&document.querySelectorAll('.ses').length>=5))errs.push(`[planung/${lang}] Simulation ${sc} leer`)}
