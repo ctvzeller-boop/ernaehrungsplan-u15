@@ -137,7 +137,7 @@ function viewWeek(){const teams=myTeams();if(UI.team!=="all"&&!teams.some(t=>t.i
       ${list.length?list.map(s=>{const t=teamById(s.team_id),n=s.players.length+(s.guests||[]).length,pm=planMin(s);
         return `<a class="ses${s.cancelled?" off":""}${s.kind==="spiel"?" game":""}" href="#s/${esc(skey(s))}" style="--tc:${esc((t&&t.color)||"var(--accent)")}"><span class="tm">${esc(s.start_time||"")}${s.end_time?"–"+esc(s.end_time):""}</span>
           <b class="tt">${esc(s.title||"Training")}</b><span class="tn">${esc(t?t.name:"")}${s.place?" · "+esc(s.place):""}</span>
-          <span class="meta"><span class="np">${n} Spieler</span>${zBar(s.players)}${s.kind==="spiel"?`<span class="tag game">Spiel</span>`:""}${(()=>{if(s.cancelled||s.kind==="spiel"||s.date<CZW.dk(new Date()))return "";const R=recommend(s);return R.level!=null?`<span class="rc lv${R.level}" title="Empfehlung">${esc(R.name)}</span>`:""})()}${s.cancelled?`<span class="tag off">fällt aus</span>`:s.kind==="spiel"?"":pm?`<span class="tag">Ablauf ${pm} Min.</span>`:`<span class="tag empty">kein Ablauf</span>`}</span></a>`}).join(""):`<p class="none">–</p>`}</section>`});
+          <span class="meta"><span class="np">${n} Spieler</span>${zBar(s.players)}${s.kind==="spiel"?(gameRes(s)||`<span class="tag game">Spiel</span>`):""}${(()=>{if(s.cancelled||s.kind==="spiel"||s.date<CZW.dk(new Date()))return "";const R=recommend(s);return R.level!=null?`<span class="rc lv${R.level}" title="Empfehlung">${esc(R.name)}</span>`:""})()}${s.cancelled?`<span class="tag off">fällt aus</span>`:s.kind==="spiel"?"":pm?`<span class="tag">Ablauf ${pm} Min.</span>`:`<span class="tag empty">kein Ablauf</span>`}</span></a>`}).join(""):`<p class="none">–</p>`}</section>`});
   main().innerHTML=h+`</div>${seasonHTML(UI.team)}${sqlBanner(15)}`;
   main().querySelectorAll("[data-team]").forEach(b=>b.addEventListener("click",()=>{UI.team=b.dataset.team;saveUI();viewWeek()}));
   main().querySelectorAll("[data-w]").forEach(b=>b.addEventListener("click",()=>{const v=+b.dataset.w;UI.week=v?CZW.addDays(UI.week,7*v):wstart(new Date());viewWeek()}));
@@ -231,8 +231,9 @@ function viewLoad(){const teams=myTeams();if(UI.team!=="all"&&!teams.some(t=>t.i
 /* ---------- Teams ---------- */
 /* ---------- Teams: alle Teams auf einer Seite, auf- und zuklappbar; Spieler zuweisen ---------- */
 const COLORS=["#1D63C9","#2E8B57","#C2412D","#B7791F","#7A4FC2","#0E7C86","#5A6A73"];
-const OPEN=(()=>{try{return new Set(JSON.parse(localStorage.getItem("cz-planung-open")||"[]"))}catch(e){return new Set()}})();
-const saveOpen=()=>{try{localStorage.setItem("cz-planung-open",JSON.stringify([...OPEN]))}catch(e){}};
+/* Teams beim Öffnen immer zugeklappt; Vereine aufgeklappt (Zustand nur bis zum Neuladen) */
+const OPEN=new Set(),CLUBX=new Set();const saveOpen=()=>{};
+const clubOf=t=>String(((t.lines||{}).club)||(((t.lines||{}).su||{}).club)||"").trim();
 const slotsOf=tid=>D.slots.filter(s=>s.team_id===tid).sort((a,b)=>((a.weekday+6)%7)-((b.weekday+6)%7)||String(a.start_time).localeCompare(String(b.start_time)));
 const slotLabel=s=>`${DAYN[s.weekday]} ${s.start_time}${s.end_time?"–"+s.end_time:""}`;
 /* Wiederholung (SQL-Teil 15): w1 jede Woche, w2 alle 2 Wochen, m monatlich (gleicher Wochentag wie das erste Datum); «einmalig» = Einheit ohne Slot */
@@ -279,23 +280,60 @@ async function importGames(t,silent){const su=t&&(t.lines||{}).su;if(!su)return;
   const out=[];const end=s=>{const m=toMin(s);if(m==null)return null;const e=m+120;return String(Math.floor(e/60)%24).padStart(2,"0")+":"+String(e%60).padStart(2,"0")};
   games.forEach(g=>{let x=D.ses.find(y=>y.team_id===t.id&&y.extra&&y.extra.su===g.id);const title=g.opp?"Spiel gegen "+g.opp:(g.home+" – "+g.away);
     if(!x){x={id:uid(),team_id:t.id,slot_id:null,players:teamPlayers(t.id),guests:[],plan:[],notes:"",planned_rpe:null,cancelled:false,kind:"spiel",extra:{}};D.ses.push(x)}
-    Object.assign(x,{date:g.d,start_time:g.s||null,end_time:g.s?end(g.s):null,title,place:g.place||null,kind:"spiel"});x.extra=Object.assign({},x.extra,{su:g.id,home:g.home,away:g.away,league:g.league||""});out.push(x)});
-  t.lines=Object.assign({},t.lines,{su:Object.assign({},su,{t:Date.now()})});
+    Object.assign(x,{date:g.d,start_time:g.s||null,end_time:g.s?end(g.s):null,title,place:g.place||null,kind:"spiel"});x.extra=Object.assign({},x.extra,{su:g.id,home:g.home,away:g.away,league:g.league||"",res:g.res||"",gf:g.gf,ga:g.ga});out.push(x)});
+  /* Liga/Gruppe für die Tabelle: die häufigste aus den Spielen */
+  const cnt=new Map();games.forEach(g=>{if(g.lg){const k=JSON.stringify(g.lg);cnt.set(k,(cnt.get(k)||0)+1)}});const best=[...cnt.entries()].sort((a,b)=>b[1]-a[1])[0];
+  const lgName=(games.find(g=>g.league)||{}).league||"";
+  t.lines=Object.assign({},t.lines,{su:Object.assign({},su,{t:Date.now(),lg:best?JSON.parse(best[0]):su.lg||null,league:lgName||su.league||""})});
   if(!DEMO){if(out.length){const r=await sb.from("team_sessions").upsert(out.map(sesRow));if(r.error){toast("Spiele nicht gespeichert: "+r.error.message);return}}
     await sb.from("teams").update({lines:t.lines}).eq("id",t.id)}
   if(!silent)toast(out.length?out.length+" Spiele geladen ✓":"Keine Spiele gefunden")}
 /* beim Öffnen: verbundene Teams höchstens alle 12 h still aktualisieren */
 async function autoImportGames(){for(const t of myTeams()){const su=(t.lines||{}).su;if(su&&(!su.t||Date.now()-su.t>12*36e5))await importGames(t,true)}}
+/* Teams nach Verein gruppiert (Verein auf- und zuklappbar); ohne Vereine eine einfache Liste */
+function clubsHTML(teams){const by=new Map();teams.forEach(t=>{const c=clubOf(t);if(!by.has(c))by.set(c,[]);by.get(c).push(t)});
+  const keys=[...by.keys()].sort((a,b)=>!a?1:!b?-1:a.localeCompare(b,"de"));
+  if(keys.length===1&&!keys[0])return `<p class="hint">Tipp: Teamnamen antippen, um das Team zu bearbeiten und einem Verein zuzuordnen.</p><div class="teams">${teams.map(teamHTML).join("")}</div>`;
+  return keys.map(k=>`<details class="club" data-club="${esc(k)}" ${CLUBX.has(k)?"":"open"}><summary><b>${esc(k||"Ohne Verein")}</b><span class="hint">${by.get(k).length} ${by.get(k).length===1?"Team":"Teams"}</span><span class="chev" aria-hidden="true">›</span></summary><div class="teams">${by.get(k).map(teamHTML).join("")}</div></details>`).join("")}
+/* Team bearbeiten: Name, Verein, Art, Saisonphase, Farbe */
+function teamEditDlg(tid){const t=teamById(tid);if(!t)return;const clubs=[...new Set(myTeams().map(clubOf).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"de"));let color=t.color||COLORS[0];
+  dlg(`<h2>Team bearbeiten</h2><div class="form"><label>Name<input data-f="name" value="${esc(t.name)}"></label>
+    <label>Verein<input data-f="club" list="clubList" value="${esc(clubOf(t))}" placeholder="z. B. HC Rychenberg Winterthur"></label><datalist id="clubList">${clubs.map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
+    <div class="row2"><label>Art<select data-f="kind">${KINDS.map(([k,n])=>`<option value="${k}" ${t.kind===k?"selected":""}>${esc(n)}</option>`).join("")}</select></label>
+    <label>Saisonphase<select data-f="phase">${PHASES.map(([k,n])=>`<option value="${k}" ${(t.phase||"saison")===k?"selected":""}>${esc(n)}</option>`).join("")}</select></label></div>
+    <fieldset><legend>Farbe</legend><div class="colors">${COLORS.map(c=>`<button type="button" class="cbtn" data-c="${c}" style="background:${c}" aria-pressed="${color===c}" aria-label="Farbe ${c}"></button>`).join("")}</div></fieldset></div>
+    ${SQLV<14&&!DEMO?`<p class="hint">Der Verein wird erst mit SQL-Teil 14 gespeichert (⚙ Einstellungen).</p>`:""}
+    <div class="acts"><button type="button" class="btn primary" data-ok>Speichern</button></div>`,d=>{const v=k=>d.querySelector(`[data-f=${k}]`);
+    d.querySelectorAll("[data-c]").forEach(b=>b.addEventListener("click",()=>{color=b.dataset.c;d.querySelectorAll("[data-c]").forEach(x=>x.setAttribute("aria-pressed",x===b))}));
+    d.querySelector("[data-ok]").addEventListener("click",async()=>{const name=v("name").value.trim()||t.name;const club=v("club").value.trim();
+      const patch={name,kind:v("kind").value,phase:v("phase").value,color};if(SQLV>=14||DEMO)patch.lines=Object.assign({},t.lines||{},{club});
+      if(DEMO)Object.assign(t,patch);else await updTeam(tid,patch);d.close();viewTeams()})})}
+/* Resultate: die letzten 5 Spiele mit Resultat, dazu das nächste Spiel */
+function gameRes(x){const e=x.extra||{};if(!e.res)return "";const w=e.gf!=null&&e.ga!=null?(e.gf>e.ga?"win":e.gf<e.ga?"loss":"draw"):"";return `<span class="tag res ${w}">${esc(e.res)}</span>`}
+function resultsHTML(t){const g=D.ses.filter(x=>x.team_id===t.id&&x.kind==="spiel"&&x.extra&&x.extra.su).sort((a,b)=>(a.date+(a.start_time||"")).localeCompare(b.date+(b.start_time||"")));
+  const today=CZW.dk(new Date()),done=g.filter(x=>x.extra.res).slice(-5).reverse(),next=g.find(x=>x.date>=today&&!x.extra.res);
+  const row=x=>{const d=CZW.parseDk(x.date);return `<li><a href="#s/${esc(x.id)}"><span class="ud">${esc(DAYN[d.getDay()])} ${fmtD(d)}</span><span class="un">${esc(x.title||"Spiel")}</span>${gameRes(x)}</a></li>`};
+  return done.length||next?`<ul class="resl">${next?`<li class="next"><a href="#s/${esc(next.id)}"><span class="ud">${esc(DAYN[CZW.parseDk(next.date).getDay()])} ${fmtD(CZW.parseDk(next.date))}</span><span class="un">${esc(next.title||"Spiel")}</span><span class="tag">${esc(next.start_time||"")}</span></a></li>`:""}${done.map(row).join("")}</ul>`:""}
+/* Tabelle der Gruppe von swissunihockey.ch (Liga/Gruppe aus den Spielen) */
+async function tableDlg(t){const su=(t.lines||{}).su||{};const lg=su.lg;
+  if(!lg){alert("Für dieses Team ist noch keine Liga bekannt. Bitte zuerst «Spiele neu laden».");return}
+  dlg(`<h2>Tabelle</h2><p class="hint">${esc(su.club+" – "+su.name)}${su.league?" · "+esc(su.league):""}</p><div data-tb><p class="hint">Tabelle wird geladen …</p></div>`,async d=>{const box=d.querySelector("[data-tb]");
+    try{const j=await CZW.suGet(`rankings?season=${encodeURIComponent(lg.season)}&league=${encodeURIComponent(lg.league)}&game_class=${encodeURIComponent(lg.game_class)}&group=${encodeURIComponent(lg.group)}`);
+      const data=(j&&j.data)||{};const H=(data.headers||[]).map(h=>h.text||"");const rows=[];(data.regions||[]).forEach(r=>(r.rows||[]).forEach(x=>rows.push(x)));(data.rows||[]).forEach(x=>rows.push(x));
+      const txt=c=>c==null?"":Array.isArray(c.text)?c.text.filter(x=>x!=null).join(" "):typeof c.text==="string"?c.text:"";const words=(su.club+" "+su.name).toLowerCase().split(/\s+/).filter(w=>w.length>2);
+      box.innerHTML=rows.length?`<div class="mxwrap"><table class="mx rank">${H.length?`<thead><tr>${H.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead>`:""}<tbody>${rows.map(r=>{const T=(r.cells||[]).map(txt);const me2=words.filter(w=>T.join(" ").toLowerCase().includes(w)).length>=Math.min(2,words.length);
+        return `<tr class="${me2?"me":""}">${T.map(x=>`<td>${esc(x)}</td>`).join("")}</tr>`}).join("")}</tbody></table></div>`:`<p class="empty">Keine Tabelle gefunden.</p>`}
+    catch(e){box.innerHTML=`<p class="empty">Die Tabelle ist gerade nicht erreichbar (${esc(String(e&&e.message||e))}). Falls das so bleibt: Die Supabase-Funktion «swissunihockey» muss neu bereitgestellt werden (siehe Einstellungen).</p>`}})}
 function teamHTML(t){const ps=teamPlayers(t.id).sort((a,b)=>ZORD[stOf(a).z]-ZORD[stOf(b).z]||byName(a,b)),cs=teamCoaches(t.id),sl=slotsOf(t.id).filter(x=>x.active!==false);
   return `<details class="team" data-tid="${esc(t.id)}" style="--tc:${esc(t.color||"var(--accent)")}" ${OPEN.has(t.id)?"open":""}>
-   <summary><span class="tsw"></span><span class="tsm"><b>${esc(t.name)}</b><span>${esc(KINDN[t.kind]||"Team")} · ${esc((PHASES.find(x=>x[0]===(t.phase||"saison"))||[,""])[1])} · ${ps.length} Spieler · ${sl.length} Trainings/Woche</span></span>${zBar(ps)}<span class="chev" aria-hidden="true">›</span></summary>
+   <summary><span class="tsw"></span><span class="tsm"><b class="tnm" role="button" tabindex="0" data-act="edit-team" data-tid="${esc(t.id)}" title="Team bearbeiten">${esc(t.name)} <span class="ed" aria-hidden="true">✎</span></b><span>${esc(KINDN[t.kind]||"Team")} · ${esc((PHASES.find(x=>x[0]===(t.phase||"saison"))||[,""])[1])} · ${ps.length} Spieler · ${sl.length} Trainings/Woche</span></span>${zBar(ps)}<span class="chev" aria-hidden="true">›</span></summary>
    <div class="tbody">
     <div class="tsec"><h3>Spieler <span class="cnt">${ps.length}</span></h3>
      <div class="pchips2">${ps.map(p=>`<span class="pc">${dot(stOf(p).z)}<span>${esc(pname(p))}</span><button type="button" data-act="rmp" data-tid="${esc(t.id)}" data-pid="${esc(p)}" aria-label="${esc(pname(p))} entfernen">✕</button></span>`).join("")||`<span class="hint">Noch keine Spieler.</span>`}</div>
      <p><button type="button" class="btn sm primary" data-act="pick" data-tid="${esc(t.id)}">Spieler auswählen (${D.players.length} registriert)</button></p>
      <label class="search"><span class="sr">Spieler hinzufügen</span><input type="search" data-psearch="${esc(t.id)}" placeholder="+ Spieler hinzufügen: Name suchen …" autocomplete="off"></label><div class="hits" data-hits="${esc(t.id)}"></div></div>
     <div class="tsec"><h3>Spiele <span class="hint">swissunihockey.ch</span></h3>${(()=>{const su=(t.lines||{}).su;const n=D.ses.filter(x=>x.team_id===t.id&&x.kind==="spiel"&&x.extra&&x.extra.su).length;
-      return su?`<p><b>${esc(su.club+" – "+su.name)}</b> · ${n} Spiele${su.t?` · geladen ${esc(new Date(su.t).toLocaleDateString("de-CH"))}`:""}</p><p><button type="button" class="btn sm primary" data-act="su-load" data-tid="${esc(t.id)}">Spiele neu laden</button> <button type="button" class="btn sm ghost" data-act="su-link" data-tid="${esc(t.id)}">Andere Mannschaft</button></p>`
+      return su?`<p><b>${esc(su.club+" – "+su.name)}</b> · ${n} Spiele${su.t?` · geladen ${esc(new Date(su.t).toLocaleDateString("de-CH"))}`:""}</p>${resultsHTML(t)}<p><button type="button" class="btn sm primary" data-act="su-load" data-tid="${esc(t.id)}">Spiele neu laden</button> <button type="button" class="btn sm" data-act="su-table" data-tid="${esc(t.id)}">Tabelle</button> <button type="button" class="btn sm ghost" data-act="su-link" data-tid="${esc(t.id)}">Andere Mannschaft</button></p>`
         :`<p class="hint">Verbinde das Team mit seiner Mannschaft bei swissunihockey.ch: Alle Spiele der Saison (Anpfiff, Halle, Gegner) kommen dann automatisch als Spiele in die Planung – auch in den Plan der Spieler.</p><p><button type="button" class="btn sm primary" data-act="su-link" data-tid="${esc(t.id)}"${SQLV<14&&!DEMO?" disabled":""}>Mit swissunihockey.ch verbinden</button></p>`})()}</div>
     <div class="tsec"><h3>Trainings</h3>
      <div class="slotl">${sl.map(x=>`<button type="button" class="slotb" data-act="slot" data-tid="${esc(t.id)}" data-sid="${esc(x.id)}"><b>${esc(slotLabel(x))}</b> ${esc(x.title)}${repShort(x)?` <i class="rep">${esc(repShort(x))}</i>`:""}<span>${(x.players||[]).length} Spieler${x.place?" · "+esc(x.place):""}</span></button>`).join("")}
@@ -332,13 +370,15 @@ function pickPlayersDlg(tid){const t=teamById(tid),cur=new Set(teamPlayers(tid))
 function viewTeams(openId){if(openId){OPEN.add(openId);saveOpen()}const teams=myTeams(),mine=myTeamIds();const other=D.teams.filter(t=>!mine.has(t.id));
   const assigned=new Set(D.tp.filter(x=>mine.has(x.team_id)).map(x=>x.player_id));const free=D.players.filter(p=>!assigned.has(p.player_id)).sort((a,b)=>(a.name||"").localeCompare(b.name||"","de"));
   main().innerHTML=tabs("teams")+`<div class="bar"><div class="btnrow"><button type="button" class="btn primary sm" data-act="new-team">+ Team</button>${teams.length?`<button type="button" class="btn sm" data-act="open-all">Alle aufklappen</button><button type="button" class="btn sm" data-act="close-all">Alle zuklappen</button>`:""}</div></div>
-   ${teams.length?`<div class="teams">${teams.map(teamHTML).join("")}</div>`:`<section class="card"><p class="empty">Noch kein Team. Ein Team kann ein Leistungszentrum, ein Vereinsteam oder eine Trainingsgruppe sein. Mehrere Coaches können dasselbe Team planen.</p></section>`}
+   ${teams.length?clubsHTML(teams):`<section class="card"><p class="empty">Noch kein Team. Ein Team kann ein Leistungszentrum, ein Vereinsteam oder eine Trainingsgruppe sein. Mehrere Coaches können dasselbe Team planen.</p></section>`}
    ${teams.length&&free.length?`<section class="card"><header><h2>Ohne Team <span class="cnt">${free.length}</span></h2><span class="hint">Registrierte Spieler, die in keinem deiner Teams sind</span></header>
      <ul class="freel">${free.map(p=>`<li>${dot(stOf(p.player_id).z)}<span class="pn">${esc(p.name||p.email)}</span><select data-assign="${esc(p.player_id)}" aria-label="Team zuweisen"><option value="">Team zuweisen …</option>${teams.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select></li>`).join("")}</ul></section>`:""}
    ${other.length?`<section class="card"><header><h2>Andere Teams</h2></header><p class="hint">Teams anderer Coaches. Möchtest du mitplanen? Ein Coach des Teams kann dich hinzufügen.</p>
       <ul class="plain">${other.map(t=>`<li><b>${esc(t.name)}</b> <span class="hint">${teamCoaches(t.id).map(c=>esc(cname(c))).join(", ")}</span></li>`).join("")}</ul></section>`:""}`;
   const m=main();
   m.querySelectorAll("details.team").forEach(d=>d.addEventListener("toggle",()=>{d.open?OPEN.add(d.dataset.tid):OPEN.delete(d.dataset.tid);saveOpen()}));
+  m.querySelectorAll("details.club").forEach(d=>d.addEventListener("toggle",()=>{d.open?CLUBX.delete(d.dataset.club):CLUBX.add(d.dataset.club)}));
+  m.querySelectorAll(".tnm").forEach(el=>el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();teamEditDlg(el.dataset.tid)}}));
   m.querySelectorAll("[data-tf]").forEach(el=>el.addEventListener("change",()=>{const v=el.value.trim();if(!v)return;updTeam(el.dataset.tid,{[el.dataset.tf]:v}).then(()=>{if(el.dataset.tf!=="name")viewTeams()})}));
   m.querySelectorAll("[data-psearch]").forEach(inp=>inp.addEventListener("input",()=>{const tid=inp.dataset.psearch,hits=m.querySelector(`[data-hits="${tid}"]`),q=inp.value.trim().toLowerCase();if(!q){hits.innerHTML="";return}
     const ps=teamPlayers(tid);const L=D.players.filter(p=>!ps.includes(p.player_id)&&((p.name||"")+" "+(p.email||"")).toLowerCase().includes(q)).slice(0,8);
@@ -348,11 +388,13 @@ function viewTeams(openId){if(openId){OPEN.add(openId);saveOpen()}const teams=my
     if(r.error){alert("Konnte den Coach nicht hinzufügen: "+r.error.message);return}D.tc.push({team_id:tid,coach_id:cid});viewTeams()}));
   m.onclick=async e=>{const b=e.target.closest("[data-act]");if(!b||!m.contains(b))return;const a=b.dataset.act,tid=b.dataset.tid;
     if(a==="new-team")newTeamDlg();
-    else if(a==="open-all"){teams.forEach(t=>OPEN.add(t.id));saveOpen();viewTeams()}else if(a==="close-all"){OPEN.clear();saveOpen();viewTeams()}
+    else if(a==="open-all"){teams.forEach(t=>OPEN.add(t.id));CLUBX.clear();saveOpen();viewTeams()}else if(a==="close-all"){OPEN.clear();saveOpen();viewTeams()}
     else if(a==="pick")pickPlayersDlg(tid);
     else if(a==="addp"){if(await addPlayer(tid,b.dataset.pid)){viewTeams();const i=main().querySelector(`[data-psearch="${tid}"]`);i&&i.focus()}}
     else if(a==="rmp"){if(await removePlayer(tid,b.dataset.pid))viewTeams()}
     else if(a==="slot")slotDlg(tid,D.slots.find(x=>x.id===b.dataset.sid));else if(a==="new-slot")slotDlg(tid,null);
+    else if(a==="edit-team"){e.preventDefault();teamEditDlg(tid);return}
+    else if(a==="su-table")tableDlg(teamById(tid));
     else if(a==="su-link"){const t=teamById(tid),su=(t.lines||{}).su;CZW.openSuSetup(null,{cur:su?[su]:[],onPick:async arr=>{const pick=arr[arr.length-1];if(!pick)return;await setTeamSu(t,pick);await importGames(t);viewTeams()}})}
     else if(a==="su-load"){b.disabled=true;importGames(teamById(tid)).then(()=>viewTeams())}
     else if(a==="color"){await updTeam(tid,{color:b.dataset.color});viewTeams()}

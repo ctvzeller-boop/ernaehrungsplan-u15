@@ -211,6 +211,17 @@ for(const lang of ['de','en']){
         CZW.suTeamGames=async()=>g;await setTeamSu(t,{id:1,name:'U16',club:'Davos'});await importGames(t,true);g=[Object.assign({},g[0],{s:'20:00'})];await importGames(t,true);
         const L=D.ses.filter(x=>x.extra&&x.extra.su==='g1');return [L.length,L[0]&&L[0].kind,L[0]&&L[0].start_time].join()});
       if(r!=='1,spiel,20:00')errs.push(`[planung/${lang}] Spiele von swissunihockey.ch nicht übernommen (${r})`)}
+    /* Resultate aus der Spielliste lesen (Spalte «Resultat») */
+    {const r=await p.evaluate(()=>{const j={data:{headers:[{text:'Datum'},{text:'Ort'},{text:'Heim'},{text:'Gast'},{text:'Resultat'}],regions:[{rows:[{link:{ids:[77]},cells:[{text:['12.12.2026','19:00']},{text:'Davos'},{text:'UHC Davos U16'},{text:'Chur'},{text:'5:3',link:{ids:[2026,2,11,4]}}]}]}]}};
+      const g=CZW.suParseGames(j,{name:'U16',club:'UHC Davos'})[0];return g?[g.res,g.gf,g.ga,g.lg&&g.lg.group].join():''});
+      if(r!=='5:3,5,3,4')errs.push(`[planung/${lang}] Resultat nicht gelesen (${r})`)}
+    /* Teams: zugeklappt, Teamname öffnet «Team bearbeiten», Verein gruppiert */
+    await p.evaluate(()=>location.hash='#teams');await p.waitForTimeout(400);
+    if(await p.evaluate(()=>!!document.querySelector('details.team[open]')))errs.push(`[planung/${lang}] Teams nicht zugeklappt`);
+    await p.click('details.team .tnm >> nth=0');await p.waitForTimeout(200);
+    if(!await p.evaluate(()=>!!document.querySelector('#dlg [data-f=club]')))errs.push(`[planung/${lang}] Team bearbeiten fehlt`);
+    else{await p.fill('#dlg [data-f=club]','UHC Davos');await p.click('#dlg [data-ok]');await p.waitForTimeout(300);
+      if(!await p.evaluate(()=>!!document.querySelector('details.club[data-club="UHC Davos"]')))errs.push(`[planung/${lang}] Verein-Gruppe fehlt`)}
     await p.evaluate(()=>location.hash='#woche');await p.waitForTimeout(400);await snap(p,lang,'planung-saison');
     if(!await p.evaluate(()=>document.querySelectorAll('.tl .tlw').length>30&&!!document.querySelector('.tl .tlw.now')&&!!document.querySelector('.tl .tld.d-g')))errs.push(`[planung/${lang}] Saison-Zeitstrahl fehlt`);
     /* Simulation: erfundene Daten, Empfehlungen für alle Szenarien */

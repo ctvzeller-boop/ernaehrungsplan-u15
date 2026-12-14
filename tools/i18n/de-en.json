@@ -2496,5 +2496,14 @@
  "nicht verbunden": "not connected",
  "Neu laden": "Reload",
  "Verbinden": "Connect",
- "Belastungsempfehlung, Linien und Generator mit erfundenen Spielern ausprobieren – nichts wird gespeichert.": "Try the load recommendation, lines and generator with made-up players – nothing is saved."
+ "Belastungsempfehlung, Linien und Generator mit erfundenen Spielern ausprobieren – nichts wird gespeichert.": "Try the load recommendation, lines and generator with made-up players – nothing is saved.",
+ "Team bearbeiten": "Edit team",
+ "z. B. HC Rychenberg Winterthur": "e.g. HC Rychenberg Winterthur",
+ "Ohne Verein": "No club",
+ "Tipp: Teamnamen antippen, um das Team zu bearbeiten und einem Verein zuzuordnen.": "Tip: tap a team name to edit the team and assign it to a club.",
+ "Der Verein wird erst mit SQL-Teil 14 gespeichert (⚙ Einstellungen).": "The club is only saved with SQL part 14 (⚙ Settings).",
+ "Tabelle": "Table",
+ "Tabelle wird geladen …": "Loading table …",
+ "Keine Tabelle gefunden.": "No table found.",
+ "Für dieses Team ist noch keine Liga bekannt. Bitte zuerst «Spiele neu laden».": "No league known for this team yet. Please “Reload games” first."
 }

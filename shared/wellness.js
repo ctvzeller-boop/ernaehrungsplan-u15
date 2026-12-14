@@ -122,7 +122,7 @@ const suTxt=c=>c==null?"":Array.isArray(c.text)?c.text.filter(x=>x!=null).join("
 const suNorm=x=>String(x||"").toLowerCase().replace(/[^a-z0-9äöü]+/g," ").trim();
 function suParseGames(j,team){const data=(j&&j.data)||j||{};const H=(data.headers||[]).map(h=>suNorm(h.text||h.key||""));const rows=[];
   (data.regions||[]).forEach(r=>(r.rows||[]).forEach(x=>rows.push(x)));(data.rows||[]).forEach(x=>rows.push(x));
-  const hi=re=>H.findIndex(h=>re.test(h));const iH=hi(/heim|home/),iA=hi(/gast|away|guest/),iP=hi(/ort|halle|location|venue|place/),iL=hi(/liga|league/);
+  const hi=re=>H.findIndex(h=>re.test(h));const iH=hi(/heim|home/),iA=hi(/gast|away|guest/),iP=hi(/ort|halle|location|venue|place/),iL=hi(/liga|league/),iR=hi(/result|resultat|ergebnis|score/);
   const out=[];rows.forEach(r=>{const cells=r.cells||[],T=cells.map(suTxt);let d=null,s="",di=-1;
     T.forEach((t,i)=>{const m=/(\d{1,2})\.(\d{1,2})\.(\d{2,4})/.exec(t);if(m&&!d){const y=m[3].length===2?"20"+m[3]:m[3];d=`${y}-${pad(m[2])}-${pad(m[1])}`;di=i;const tm=/\b(\d{1,2}):(\d{2})\b/.exec(t.slice(m.index+m[0].length));if(tm)s=pad(tm[1])+":"+tm[2]}});
     if(!d&&T[0]){const l=T[0].toLowerCase();const base=/heute|today/.test(l)?new Date():/gestern|yesterday/.test(l)?addDays(new Date(),-1):/morgen|tomorrow/.test(l)?addDays(new Date(),1):null;
@@ -135,7 +135,12 @@ function suParseGames(j,team){const data=(j&&j.data)||j||{};const H=(data.header
     const words=suNorm(team.club+" "+team.name).split(" ").filter(w=>w.length>2);const score=x=>words.filter(w=>suNorm(x).includes(w)).length;
     const opp=home&&away?(score(home)>=score(away)?away:home):"";
     const link=r.link||{};const id=String((link.ids&&link.ids[0])||link.id||(d+s+home+away));
-    out.push({id,d,s,place:(T[ip]||"").trim(),home,away,opp,team:team.name,league:iL>=0?T[iL]:""})});return out}
+    /* Resultat (z. B. «5:3» oder «4:5 n.V.»): Spalte «Resultat» oder eine Zelle nach Datum/Zeit mit Toren */
+    let res="";const rx=/^\s*(\d{1,3})\s*:\s*(\d{1,3})(.*)$/;if(iR>=0&&rx.test(T[iR]||""))res=T[iR].trim();else T.forEach((t,i)=>{if(!res&&i>di+1&&i!==ip&&rx.test(t))res=t.trim()});
+    let gf=null,ga=null;const mm=rx.exec(res);if(mm&&home&&away){const us=score(home)>=score(away)?"h":"a";gf=+(us==="h"?mm[1]:mm[2]);ga=+(us==="h"?mm[2]:mm[1])}
+    /* Liga/Gruppe für die Tabelle: Link mit 4 Ids (Saison, Liga, Spielklasse, Gruppe) */
+    let lg=null;cells.forEach(c=>{const l=c&&c.link;if(!lg&&l&&Array.isArray(l.ids)&&l.ids.length===4)lg={season:l.ids[0],league:l.ids[1],game_class:l.ids[2],group:l.ids[3]}});
+    out.push({id,d,s,place:(T[ip]||"").trim(),home,away,opp,team:team.name,league:iL>=0?T[iL]:"",res,gf,ga,lg})});return out}
 let suBusy=false;
 async function suSync(force){const st=load();const su=st.su;if(!su||!(su.teams||[]).length||suBusy)return;if(!force&&su.t&&Date.now()-su.t<6*36e5)return;suBusy=true;
   try{const all=[];for(const tm of su.teams)all.push(...await suTeamGames(tm));
@@ -470,5 +475,5 @@ function status(st){st={days:(st&&st.days)||{},rpe:(st&&st.rpe)||{},comp:(st&&st
   if(ago!=null&&ago>=3)why.y.push(ago+" Tage kein Check");
   const z=why.r.length?"r":why.o.length?"o":why.y.length?"y":"g";return {z,why:[...why.r,...why.o,...why.y],last,lastK,ago,lr,open}}
 window.CZW={KEY,load,save,attach,merge,pull,status,loadRatio,dk,parseDk,addDays,fmtDur,LIK,LIKSHORT,MENT,AGREE,mentalDue,PAIN,RPE,TAGS,TAGN,REG,REGN,painZone,rpeZone,compLabel,lastScore,openComps,daysSince,advice,
-  hasConsent,openConsent,wipe,sessionsFor,unrated,loads,teamList,teamOn,teamSync,slotOn,suTeamGames,teamHTML,suSync,suGames,suParseGames,openSuSetup,gymMin,openCheck,openComplaint,openRpe,rpeBlockHTML,bindRpeBlock,cardHTML,bindCard,histHTML,setStatsHref:h=>{opts0.statsHref=h}};
+  hasConsent,openConsent,wipe,sessionsFor,unrated,loads,teamList,teamOn,teamSync,slotOn,suTeamGames,suGet,suSeason:()=>suSeason(),teamHTML,suSync,suGames,suParseGames,openSuSetup,gymMin,openCheck,openComplaint,openRpe,rpeBlockHTML,bindRpeBlock,cardHTML,bindCard,histHTML,setStatsHref:h=>{opts0.statsHref=h}};
 })();
