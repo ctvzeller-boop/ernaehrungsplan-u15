@@ -63,7 +63,7 @@ async function loadAll(){
   if([t,tc,tp,sl].some(r=>r.error&&missing(r.error)))return "sql";
   D.teams=t.data||[];D.tc=tc.data||[];D.tp=tp.data||[];D.coaches=cl.data||[];D.players=pls.data||[];D.slots=sl.data||[];D.drills=dr.data||[];
   const mine=[...myTeamIds()];
-  const ts=mine.length?await q(sb.from("team_sessions").select("*").in("team_id",mine).gte("date",CZW.dk(CZW.addDays(new Date(),-70)))):{data:[]};
+  const ts=mine.length?await q(sb.from("team_sessions").select("*").in("team_id",mine).gte("date",(()=>{const a=CZW.dk(CZW.addDays(new Date(),-70)),b=seasonStart(CZW.dk(new Date()));return a<b?a:b})())):{data:[]}; /* ganze Saison (Goalie-Rotation, Penalty-Statistik) */
   D.ses=(ts.data||[]).map(s=>Object.assign(s,{players:s.players||[],guests:s.guests||[],plan:s.plan||[],extra:s.extra||{}}));
   if(SQLV>=13){const ti=await q(sb.from("team_player_info").select("*"));D.tpi=ti.data||[]}
   await loadWellness();return "ok"}
@@ -124,7 +124,7 @@ function viewWeek(){const teams=myTeams();if(UI.team!=="all"&&!teams.some(t=>t.i
     <div class="wnav"><button type="button" class="btn icon" data-w="-1" aria-label="Woche zurück">‹</button><span class="wlab"><b>KW ${isoWeek(w0)}</b> <span>${fmtD(w0)}–${fmtD(CZW.addDays(w0,6))}</span></span><button type="button" class="btn icon" data-w="1" aria-label="Woche vor">›</button><button type="button" class="btn sm" data-w="0">Heute</button></div></div>
     <div class="week">`;
   days.forEach(d=>{const k=CZW.dk(d),list=sessionsOn(d,UI.team);
-    h+=`<section class="day${k===today?" today":""}" aria-label="${esc(DAYL[d.getDay()])}"><header><span class="dn"><span class="lg">${esc(DAYL[d.getDay()])}</span><span class="sh">${esc(DAYN[d.getDay()])}</span></span> <span class="dd">${fmtD(d)}</span><button type="button" class="add" data-add="${k}" aria-label="Training hinzufügen">+</button></header>
+    h+=`<section class="day${k===today?" today":""}" aria-label="${esc(DAYL[d.getDay()])}"><header><span class="dh"><span class="dn"><span class="lg">${esc(DAYL[d.getDay()])}</span><span class="sh">${esc(DAYN[d.getDay()])}</span></span> <span class="dd">${fmtD(d)}</span></span><button type="button" class="add" data-add="${k}" aria-label="Training hinzufügen">+</button></header>
       ${list.length?list.map(s=>{const t=teamById(s.team_id),n=s.players.length+(s.guests||[]).length,pm=planMin(s);
         return `<a class="ses${s.cancelled?" off":""}${s.kind==="spiel"?" game":""}" href="#s/${esc(skey(s))}" style="--tc:${esc((t&&t.color)||"var(--accent)")}"><span class="tm">${esc(s.start_time||"")}${s.end_time?"–"+esc(s.end_time):""}</span>
           <b class="tt">${esc(s.title||"Training")}</b><span class="tn">${esc(t?t.name:"")}${s.place?" · "+esc(s.place):""}</span>
@@ -297,8 +297,14 @@ function viewTeams(openId){if(openId){OPEN.add(openId);saveOpen()}const teams=my
 /* ---------- Trainings: alle wiederkehrenden Trainings, Spieler per Häkchen zuweisen ---------- */
 let slotSaveT={};
 function saveSlot(x){clearTimeout(slotSaveT[x.id]);slotSaveT[x.id]=setTimeout(async()=>{const r=await sb.from("slots").upsert(x);if(r.error)toast("Nicht gespeichert: "+r.error.message)},500)}
+let pastDays=28;
 function viewTrainings(){const teams=myTeams().filter(t=>UI.team==="all"||t.id===UI.team);
   const up=[];for(let i=0;i<14;i++){const d=CZW.addDays(sod(new Date()),i);sessionsOn(d,UI.team).forEach(x=>up.push(x))}
+  /* vergangene Einheiten: neueste zuerst, «Ältere anzeigen» bis Saisonbeginn */
+  const past=[],ss=seasonStart(CZW.dk(new Date()));for(let i=1;i<=pastDays;i++){const d=CZW.addDays(sod(new Date()),-i);if(CZW.dk(d)<ss&&i>28)break;sessionsOn(d,UI.team).slice().reverse().forEach(x=>past.push(x))}
+  const upItem=x=>{const d=CZW.parseDk(x.date),R=x.kind==="spiel"||x.cancelled||x.date<CZW.dk(new Date())?null:recommend(x),t=teamById(x.team_id);
+       return `<li><a href="#s/${esc(skey(x))}" style="--tc:${esc((t&&t.color)||"var(--accent)")}"><span class="ud"><b>${esc(DAYN[d.getDay()])}</b> ${fmtD(d)}</span><span class="un"><b>${esc(x.title||"Training")}</b><small>${esc(t?t.name:"")} · ${esc(x.start_time||"")}</small></span>
+         <span class="um">${x.players.length+(x.guests||[]).length} Spieler ${zBar(x.players)}${x.kind==="spiel"?`<span class="tag game">Spiel</span>`:""}${x.cancelled?`<span class="tag off">fällt aus</span>`:""}${R&&R.level!=null?`<span class="rc lv${R.level}">${esc(R.name)}</span>`:""}${R==null&&(x.plan||[]).length?`<span class="tag">Ablauf ✓</span>`:""}</span></a></li>`};
   main().innerHTML=tabs("trainings")+teamChips()+
    (!DEMO&&SQLV<15?`<section class="card sql13"><h2>Datenbank ergänzen (Teil 15)</h2><p class="hint">Für Trainings «alle 2 Wochen» und «monatlich» und ein Enddatum («bis») braucht es den SQL-Teil 15: kopieren, in Supabase im SQL Editor einfügen, «Run», Seite neu laden. Vorher Teil 13 und 14 ausführen, falls noch nicht gemacht. Wöchentlich und einmalig funktionieren auch ohne.</p><p><button type="button" class="btn primary sm" id="cp15">SQL kopieren</button> <a class="btn sm" href="https://supabase.com/dashboard/project/momvxwtwrciwrkepkeig/sql/new" target="_blank" rel="noopener">Supabase öffnen ↗</a></p></section>`:"")+
    (teams.length?teams.map(t=>{const sl=slotsOf(t.id).filter(x=>x.active!==false);const ps=[...new Set([...teamPlayers(t.id),...sl.flatMap(x=>x.players||[])])].sort(byName);
@@ -310,10 +316,12 @@ function viewTrainings(){const teams=myTeams().filter(t=>UI.team==="all"||t.id==
       :`<p class="empty">${sl.length?"Noch keine Spieler im Team – unter «Teams» zuweisen.":"Noch keine Trainings. Zum Beispiel «Montagstraining», Montag 17:30–19:00."}</p>`}</section>`}).join("")
     :`<section class="card"><p class="empty">Noch kein Team. <a href="#teams">Team anlegen</a></p></section>`)+
    `<section class="card"><header><h2>Nächste 14 Tage</h2><span class="hint">Pro Datum ein- und austragen: Einheit antippen</span></header>
-     ${up.length?`<ul class="upl">${up.map(x=>{const d=CZW.parseDk(x.date),R=x.kind==="spiel"||x.cancelled||x.date<CZW.dk(new Date())?null:recommend(x),t=teamById(x.team_id);
-       return `<li><a href="#s/${esc(skey(x))}" style="--tc:${esc((t&&t.color)||"var(--accent)")}"><span class="ud"><b>${esc(DAYN[d.getDay()])}</b> ${fmtD(d)}</span><span class="un"><b>${esc(x.title||"Training")}</b><small>${esc(t?t.name:"")} · ${esc(x.start_time||"")}</small></span>
-         <span class="um">${x.players.length+(x.guests||[]).length} Spieler ${zBar(x.players)}${x.kind==="spiel"?`<span class="tag game">Spiel</span>`:""}${x.cancelled?`<span class="tag off">fällt aus</span>`:""}${R&&R.level!=null?`<span class="rc lv${R.level}">${esc(R.name)}</span>`:""}</span></a></li>`}).join("")}</ul>`:`<p class="empty">Keine Einheiten in den nächsten 14 Tagen.</p>`}</section>`;
+     ${up.length?`<ul class="upl">${up.map(upItem).join("")}</ul>`:`<p class="empty">Keine Einheiten in den nächsten 14 Tagen.</p>`}</section>
+   <section class="card"><header><h2>Vergangene Trainings</h2><span class="hint">Neueste zuerst</span></header>
+     ${past.length?`<ul class="upl past">${past.map(upItem).join("")}</ul>`:`<p class="empty">Keine vergangenen Einheiten in dieser Zeit.</p>`}
+     ${CZW.dk(CZW.addDays(new Date(),-pastDays))>ss?`<p><button type="button" class="btn sm" id="morePast">Ältere anzeigen</button></p>`:""}</section>`;
   const m=main();bindTeamChips(viewTrainings);
+  const mp=$("#morePast");if(mp)mp.addEventListener("click",()=>{pastDays+=28;viewTrainings()});
   const c15=$("#cp15");if(c15)c15.addEventListener("click",()=>fetch("../supabase/teil-15-wiederholung.sql").then(r=>r.text()).then(x=>navigator.clipboard.writeText(x)).then(()=>toast("Kopiert ✓")).catch(()=>toast("Kopieren nicht möglich")));
   m.querySelectorAll(".mx input[type=checkbox]").forEach(cb=>cb.addEventListener("change",()=>{const x=D.slots.find(y=>y.id===cb.dataset.sid);const p=cb.dataset.pid;
     x.players=cb.checked?[...new Set([...(x.players||[]),p])]:(x.players||[]).filter(y=>y!==p);m.querySelector(`[data-cnt="${x.id}"]`).textContent=x.players.length;saveSlot(x)}));
@@ -403,14 +411,17 @@ function viewSession(k){const s=getSession(k);if(!s){main().innerHTML=`<p><a cla
     <div class="eyebrow">${esc(t?t.name:"")} · <span>${esc(DAYL[d.getDay()])}</span> ${fmtD(d)}${s.kind==="spiel"?" · Spiel":s.slot_id?"":" · Einzeltraining"}${(()=>{const md=mdInfo(s);return md.label?" · "+esc(md.label):""})()}</div>
     <input class="ttl" data-s="title" value="${esc(s.title||"Training")}" aria-label="Titel">
     <div class="row3"><label>Beginn<input type="time" data-s="start_time" value="${esc(s.start_time||"")}"></label><label>Ende<input type="time" data-s="end_time" value="${esc(s.end_time||"")}"></label><label>Ort<input data-s="place" value="${esc(s.place||"")}"></label></div>
-    ${s.slot_id?"":`<label class="dl">Datum<input type="date" data-s="date" value="${esc(s.date)}"></label>`}
+    ${s.kind==="spiel"?`<label class="dl">Datum<input type="date" data-s="date" value="${esc(s.date)}"></label>`:(()=>{const sl=s.slot_id&&D.slots.find(x=>x.id===s.slot_id);
+      return `<div class="repbox" id="repBox">${repFieldsHTML(sl?sl.repeat||"w1":"once",sl?(sl.start_date||s.date):s.date,sl?sl.end_date||"":"")}
+        <div class="btnrow"><button type="button" class="btn primary sm" id="repSave">Speichern</button><span class="hint">${sl?"Wiederholung, Zeit und Ort gelten für alle Termine dieser Serie.":"Wird es wiederkehrend, ist dieses Training der erste Termin."}</span></div></div>`})()}
     <div class="acts"><a class="btn primary" href="#p/${esc(skey(s))}">Präsentieren (iPad)</a><button type="button" class="btn" id="print">Drucken (A4)</button>
       <label class="chk"><input type="checkbox" data-s="cancelled" ${s.cancelled?"checked":""}> fällt aus</label>${s.slot_id?"":`<button type="button" class="btn ghost" id="delSes">Löschen</button>`}</div></section>
   <div class="cols"><div class="col">
   <section class="card"><header><h2>Teilnehmer <span class="cnt">${s.players.length+s.guests.length}</span></h2>${zBar(s.players)}<button type="button" class="btn sm" id="teamsBtn">Teams einteilen</button></header>
     ${teamsHTML(s)}
     ${(()=>{const h=sessionLinesHTML(s,false);if(!h)return "";const own=s.extra&&hasLines(s.extra.lines),t=teamById(s.team_id);
-      return `<details class="ldet" open><summary>${own?`Linien dieses Trainings${t&&!sameLines(linesFrom(s.extra.lines),linesOf(t))?` <button type="button" class="btn sm" id="takeL">fürs Team übernehmen</button>`:""}`:`Linien <a href="#linien" class="hint">bearbeiten</a>`}</summary><p class="hint">Linien vom letzten Training. Grau = nicht im Training. Position antippen zum Ersetzen.</p>${h}</details>`})()}
+      return `<details class="ldet" open><summary>${own?`Linien dieses Trainings${t&&!sameLines(linesFrom(s.extra.lines),linesOf(t))?` <button type="button" class="btn sm" id="takeL">fürs Team übernehmen</button>`:""}`:`Linien <a href="#linien" class="hint">bearbeiten</a>`} <button type="button" class="btn sm" id="pdfS">📄 PDF</button></summary><p class="hint">Linien vom letzten Training. Grau = nicht im Training. Position antippen zum Ersetzen.</p>${h}</details>`})()}
+    ${penRecHTML(s)}
     ${s.players.length?`<div class="sum">${c.r?`<span class="sumi z-r">${c.r} kritisch</span>`:""}${c.o?`<span class="sumi z-o">${c.o} Achtung</span>`:""}${c.y?`<span class="sumi z-y">${c.y} beobachten</span>`:""}${c.g?`<span class="sumi z-g">${c.g} gut</span>`:""}${c.n+c.x?`<span class="sumi z-n">${c.n+c.x} ohne Daten</span>`:""}</div>
       <p class="hint">${["en","so","mo"].map(k=>{const v=avgK(k);return v==null?"":`<span>Ø ${esc(CZW.LIKSHORT[k])} <b>${v}/5</b></span>`}).filter(Boolean).join("<span> · </span>")}${lrs.length?`<span> · </span><span>Ø Belastung 7 Tage <b>${Math.round(avg(lrs)*100)} %</b> vom Schnitt</span>`:""}</p>`:""}
     <ul class="plist big">${on.map(id=>pRowHTML(id,true)).join("")}</ul>
@@ -436,6 +447,8 @@ function viewSession(k){const s=getSession(k);if(!s){main().innerHTML=`<p><a cla
   m.querySelectorAll("[data-s]").forEach(el=>{const f=el.dataset.s;const ev=el.type==="checkbox"||el.type==="date"?"change":"input";el.addEventListener(ev,()=>{
     let v=el.type==="checkbox"?el.checked:el.value;if(f==="planned_rpe"){v=+v;$("#rpeOut").textContent=v+" · "+CZW.RPE[v]}if(f==="title"||f==="place")v=String(v);
     if(f==="date"&&!v)return;s[f]=v;saveSession(s);if(f==="planned_rpe"||f==="end_time"||f==="start_time")updRec(s);if(f==="start_time")$("#blocks").innerHTML=blocksHTML(s);if(f==="cancelled"||f==="date")viewSession(skey(s))})});
+  bindPenRec(s);bindRepBox(s);
+  const ps2=$("#pdfS");if(ps2)ps2.addEventListener("click",e=>{e.preventDefault();const t=teamById(s.team_id),L=sesLines(s);if(t&&L){const d=CZW.parseDk(s.date);linesPDF(t,L,{present:s.players,sub:`${s.title||"Training"} · ${DAYL[d.getDay()]} ${fmtD(d)}${d.getFullYear()}`})}});
   const tl=$("#takeL");if(tl)tl.addEventListener("click",e=>{e.preventDefault();takeLines(s);viewSession(skey(s))});
   const ld=m.querySelector("details.ldet");if(ld){const go=e=>{const g=e.target.closest("[data-slot]");if(!g||!ld.contains(g)||g.dataset.st)return;e.preventDefault();replaceDlg(s,+g.dataset.line,g.dataset.slot)};
     ld.addEventListener("click",go);ld.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" ")go(e)})}
@@ -545,7 +558,7 @@ function bindBlocks(s){const B=$("#blocks");if(B._b)return;B._b=1;
    Aufstellung pro Team in teams.lines (SQL-Teil 14), v3:
      {v:3, system:'2-1-2'|'M'|'2-2-1'|'1-2-2'|'custom', custom:[[Slot,Typ,x,y]] (eigene Formation), nt (Anzahl Teams), n (Linien pro Team),
       lines:[{<Slot>:spielerId}] (nt × n, Team A zuerst), gk:[Ersatzgoalie],
-      st:{pp|six|bp:{n, pos:{<Slot>:[x,y]}, u:[{sl:{<Slot>:spielerId}, ext:[spielerId]}]}} (Special Teams), upd}
+      st:{pp|six|bp:{n, pos:{<Slot>:[x,y]}, u:[{sl:{<Slot>:spielerId}, ext:[spielerId]}]}} (Special Teams), pen:[5 Penaltyschützen in Reihenfolge], upd}
    Der Goalie ist eine Position jeder Linie (Slot «G» im eigenen Tor). Alte Daten (v fehlt: gk[0] = Goalie) werden beim Lesen umgestellt.
    Feld: ganzes Feld, Angriff nach oben, links = links aus Sicht des Teams. Rechtsausleger (Stock R) passen links, Linksausleger rechts. */
 const POS=[["V","Verteidigung"],["C","Center"],["F","Flügel"],["ST","Stürmer"],["G","Goalie"]];
@@ -558,8 +571,8 @@ const SYSTEMS={
 /* Special Teams: Positionen frei verschiebbar (pos), ext = Ergänzungsspieler (nicht auf dem Feld) */
 const STS={
   pp:{n:"Powerplay 5:4",d:"Wir sind 5, der Gegner 4. Dazu 2 Ergänzungsspieler.",ext:2,slots:[["P1","*",65,78],["P2","*",135,78],["P3","*",100,120],["P4","*",50,165],["P5","*",150,165],["G","G",100,316]]},
-  six:{n:"6:5 ohne Goalie",d:"Goalie raus: 6 Feldspieler gegen 5.",ext:0,slots:[["P1","*",60,80],["P2","*",140,80],["P3","*",100,112],["P4","*",40,160],["P5","*",100,168],["P6","*",160,160]]},
-  bp:{n:"Boxplay 4:5",d:"Wir sind 4, der Gegner 5: Box vor dem eigenen Tor.",ext:0,slots:[["P1","*",62,212],["P2","*",138,212],["P3","*",62,270],["P4","*",138,270],["G","G",100,316]]}};
+  bp:{n:"Boxplay 4:5",d:"Wir sind 4, der Gegner 5: Box vor dem eigenen Tor.",ext:0,def:2,slots:[["P1","*",62,212],["P2","*",138,212],["P3","*",62,270],["P4","*",138,270],["G","G",100,316]]},
+  six:{n:"6:5 ohne Goalie",d:"Goalie raus: 6 Feldspieler gegen 5.",ext:0,slots:[["P1","*",60,80],["P2","*",140,80],["P3","*",100,112],["P4","*",40,160],["P5","*",100,168],["P6","*",160,160]]}};
 const SLOTN={G:"Goalie",FL:"Flügel links",FR:"Flügel rechts",C:"Center",CL:"Center links",CR:"Center rechts",VL:"Verteidiger links",VR:"Verteidiger rechts",V:"Point-Verteidiger",ST:"Stürmer",
   P1:"Position 1",P2:"Position 2",P3:"Position 3",P4:"Position 4",P5:"Position 5",P6:"Position 6"};
 const TEAMN=["Team A","Team B","Team C"];
@@ -568,9 +581,12 @@ function linesFrom(src){const L=JSON.parse(JSON.stringify(Object.assign({system:
   if(!L.v){const g=(L.gk||[])[0];L.lines=L.lines.slice(0,L.n);if(g&&!L.lines.some(x=>x.G))L.lines.forEach(x=>{x.G=g});L.gk=g?(L.gk||[]).slice(1):(L.gk||[])}
   L.nt=Math.max(1,Math.min(3,+L.nt||1));L.n=Math.max(1,Math.min(5,+L.n||3));while(L.lines.length<L.nt*L.n)L.lines.push({});L.lines=L.lines.slice(0,L.nt*L.n);
   if(L.system==="custom"&&!(L.custom||[]).length)L.system="2-1-2";
-  L.gk=(L.gk||[]).filter(Boolean).slice(0,1);L.st=L.st||{};
-  Object.keys(STS).forEach(k=>{const x=L.st[k]=Object.assign({n:1,pos:{},u:[]},L.st[k]);x.n=Math.max(1,Math.min(3,+x.n||1));while(x.u.length<x.n)x.u.push({});x.u=x.u.slice(0,x.n).map(u=>({sl:u.sl||{},ext:(u.ext||[]).slice(0,STS[k].ext)}))});
-  L.v=3;return L}
+  L.gk=(L.gk||[]).filter(Boolean).slice(0,1);L.pen=[0,1,2,3,4].map(i=>(L.pen||[])[i]||null);L.st=L.st||{};
+  Object.keys(STS).forEach(k=>{const old=L.st[k];const x=L.st[k]=Object.assign({n:STS[k].def||1,pos:{},u:[]},old);
+    /* v4: Boxplay standardmässig mit 2 Formationen, wenn noch niemand eingeteilt ist */
+    if((L.v||0)<4&&STS[k].def&&x.n<STS[k].def&&!Object.keys(x.pos||{}).length&&!(x.u||[]).some(u=>Object.keys(u.sl||{}).length||(u.ext||[]).some(Boolean)))x.n=STS[k].def;
+    x.n=Math.max(1,Math.min(3,+x.n||1));while(x.u.length<x.n)x.u.push({});x.u=x.u.slice(0,x.n).map(u=>({sl:u.sl||{},ext:(u.ext||[]).slice(0,STS[k].ext)}))});
+  L.v=4;return L}
 /* Positionen der Linien (Spielsystem oder eigene Formation) und der Special Teams */
 const posSlots=L=>L.system==="custom"&&(L.custom||[]).length?L.custom:(SYSTEMS[L.system]||SYSTEMS["2-1-2"]).slots;
 const stSlots=(L,k)=>STS[k].slots.map(([key,type,x,y])=>{const p=((L.st[k]||{}).pos||{})[key];return [key,type,p?p[0]:x,p?p[1]:y]});
@@ -581,11 +597,11 @@ function saveLines(t,L){freezeLines(t);t.lines=Object.assign({},L,{upd:Date.now(
   const r=await sb.from("teams").update({lines:t.lines}).eq("id",t.id);if(r.error)toast("Nicht gespeichert: "+r.error.message)},500)}
 /* Linien pro Training festhalten: Bevor sich die Team-Linien ändern, bekommen alle vergangenen Trainings seit der letzten Änderung
    (und das heutige, wenn es schon vorbei ist) die bisherigen Linien in extra.lines. So zeigt jedes Training seine eigenen Linien. */
-const sameLines=(A,B)=>{const f=x=>JSON.stringify([x.system,x.system==="custom"?x.custom:null,x.nt,x.lines,x.gk,x.st]);return f(linesFrom(A))===f(linesFrom(B))};
+const sameLines=(A,B)=>{const f=x=>JSON.stringify([x.system,x.system==="custom"?x.custom:null,x.nt,x.lines,x.gk,x.st,x.pen]);return f(linesFrom(A))===f(linesFrom(B))};
 function takeLines(s){const t=teamById(s.team_id);if(!t)return;saveLines(t,linesFrom(s.extra.lines));toast("Linien übernommen ✓")}
 const lineUsed=x=>Object.keys(x||{}).some(k=>k!=="G");
 const stUsed=L=>Object.values(L.st||{}).some(x=>(x.u||[]).some(u=>Object.keys(u.sl||{}).some(k=>k!=="G")||(u.ext||[]).some(Boolean)));
-const hasLines=L=>!!(L&&((L.lines||[]).some(lineUsed)||stUsed(L)));
+const hasLines=L=>!!(L&&((L.lines||[]).some(lineUsed)||stUsed(L)||(L.pen||[]).some(Boolean)));
 const sesLines=s=>{const t=teamById(s.team_id);return s.extra&&hasLines(s.extra.lines)?linesFrom(s.extra.lines):t&&hasLines(t.lines)?linesOf(t):null};
 function sesOver(s){const now=new Date(),today=CZW.dk(now);if(s.date<today)return true;if(s.date>today)return false;const e=toMin(s.end_time||s.start_time);return e!=null&&e<=now.getHours()*60+now.getMinutes()}
 function freezeLines(t){const old=t.lines;if(!hasLines(old)||!old.upd||(SQLV<14&&!DEMO))return;
@@ -600,8 +616,41 @@ function setSesLines(s,L){const t=teamById(s.team_id);L=Object.assign(L,{v:3,upd
 /* Wo spielt ein Spieler? L1 / A2 (Linien), G, E (Ersatzgoalie), PP/6:5/BP (Special Teams) */
 function whereIn(L,id,withSt){const a=[];const add=v=>{if(!a.includes(v))a.push(v)};
   L.lines.forEach((ln,i)=>Object.entries(ln).forEach(([k,v])=>{if(v===id)add(k==="G"?"G":(L.nt>1?"":"L")+lineLabel(L,i))}));if((L.gk||[]).includes(id))add("E");
+  if(withSt)(L.pen||[]).forEach((v,i)=>{if(v===id)add("P"+(i+1))});
   if(withSt)Object.entries(L.st||{}).forEach(([k,x])=>(x.u||[]).forEach(u=>{if(Object.values(u.sl||{}).includes(id)||(u.ext||[]).includes(id))add(STAB[k])}));return a}
 const STAB={pp:"PP",six:"6:5",bp:"BP"};
+/* Penaltys: pro Einheit in extra.pens = [{p:spielerId, ok:true|false}]. Statistik: letzte 10 Versuche im Spiel und im Training */
+function penStats(tid,pid){const g=[],tr=[];D.ses.filter(x=>x.team_id===tid&&x.extra&&(x.extra.pens||[]).length).sort((a,b)=>(b.date+(b.start_time||"")).localeCompare(a.date+(a.start_time||"")))
+    .forEach(x=>x.extra.pens.slice().reverse().forEach(a=>{if(a.p===pid)(x.kind==="spiel"?g:tr).push(!!a.ok)}));
+  const f=a=>{const l=a.slice(0,10);return l.length?{ok:l.filter(Boolean).length,n:l.length}:null};return {g:f(g),t:f(tr)}}
+function penTxt(st){const p=[];if(st.g)p.push(`Spiel ${st.g.ok}/${st.g.n}`);if(st.t)p.push(`Training ${st.t.ok}/${st.t.n}`);return p.join(" · ")}
+/* Wiederholung direkt im Training einstellen und speichern */
+function bindRepBox(s){const box=$("#repBox");if(!box)return;bindRep(box);const v=k=>box.querySelector(`[data-f=${k}]`);let touched=false;v("date").addEventListener("input",()=>touched=true);
+  $("#repSave").addEventListener("click",async()=>{const hd=main().querySelector(".card.head");const g=k=>hd.querySelector(`[data-s=${k}]`).value;
+    const f={rep:v("rep").value,date:v("date").value,until:v("until")?v("until").value:"",dateTouched:touched,title:(g("title")||"").trim()||"Training",start:g("start_time"),end:g("end_time"),place:(g("place")||"").trim(),active:true};
+    if(!f.date){v("date").focus();return}if(f.until&&f.until<f.date){alert("«bis» liegt vor dem ersten Training.");return}
+    const sl=s.slot_id&&D.slots.find(x=>x.id===s.slot_id);let go=null;
+    if(sl){if(f.rep==="once"){f.players=s.players.slice();await makeOnce(s.team_id,f,sl);if(D.slots.includes(sl))return;const n=D.ses.find(x=>x.team_id===s.team_id&&x.date===f.date&&!x.slot_id&&x.title===f.title);go=n&&n.id}
+      else{f.players=sl.players||[];f.active=sl.active!==false;const row=await storeSlot(sl,s.team_id,f);if(!row)return;
+        if(!s.virtual){Object.assign(s,{title:f.title,start_time:f.start,end_time:f.end,place:f.place});saveSession(s);go=s.id}
+        else{let d=CZW.parseDk(f.date>s.date?f.date:s.date);for(let i=0;i<70&&!CZW.slotOn(row,d);i++)d=CZW.addDays(d,1);go=CZW.slotOn(row,d)?"v:"+row.id+":"+CZW.dk(d):null}
+        toast("Gespeichert ✓")}}
+    else{if(f.rep==="once"){Object.assign(s,{date:f.date,title:f.title,start_time:f.start,end_time:f.end,place:f.place});saveSession(s);go=s.id;toast("Gespeichert ✓")}
+      else{const row=await storeSlot(null,s.team_id,Object.assign(f,{players:s.players.slice()}));if(!row)return;Object.assign(s,{slot_id:row.id,date:f.date,title:f.title,start_time:f.start,end_time:f.end,place:f.place});saveSession(s);go=s.id;toast("Wiederkehrendes Training angelegt ✓")}}
+    if(go){if(location.hash==="#s/"+go)viewSession(go);else location.hash="#s/"+go}else location.hash="#trainings"})}
+function penRecHTML(s){if(s.virtual&&!s.players.length)return "";const L=sesLines(s);const list=(s.extra&&s.extra.pens)||[];
+  const takers=((L&&L.pen)||[]).filter(Boolean);const order=[...takers.filter(id=>s.players.includes(id)),...s.players.filter(id=>!takers.includes(id)).sort(byName)];
+  const row=id=>{const st=penStats(s.team_id,id);const r=list.filter(a=>a.p===id);return `<li><span class="pnm">${takers.includes(id)?`<b class="pnr">${takers.indexOf(id)+1}</b>`:""}<b>${esc(pname(id))}</b><small>${esc(penTxt(st))}</small></span>
+    <span class="pres">${r.map(a=>a.ok?"✓":"✗").join(" ")}</span><span class="pbt"><button type="button" class="mini ok" data-penok="${esc(id)}" aria-label="Penalty verwandelt: ${esc(pname(id))}">✓</button><button type="button" class="mini ko" data-penko="${esc(id)}" aria-label="Penalty verschossen: ${esc(pname(id))}">✗</button></span></li>`};
+  return `<details class="ldet penrec"${list.length||s.kind==="spiel"?" open":""}><summary>Penaltys ${list.length?`<span class="hint">${list.filter(a=>a.ok).length}/${list.length} verwandelt</span>`:""}</summary>
+    <p class="hint">Nach jedem Penalty ✓ (Tor) oder ✗ antippen. Die Statistik zählt die letzten 10 Versuche im Spiel und im Training.</p>
+    <ul class="penrows">${order.slice(0,takers.length?Math.max(takers.length,5):order.length).map(row).join("")}</ul>
+    ${takers.length&&order.length>takers.length?`<details class="penmore"><summary>Weitere Spieler</summary><ul class="penrows">${order.slice(Math.max(takers.length,5)).map(row).join("")}</ul></details>`:""}
+    ${list.length?`<p><button type="button" class="btn sm ghost" id="penUndo">Letzten Penalty löschen</button></p>`:""}</details>`}
+function bindPenRec(s){const m=main();const add=(pid,ok)=>{s.extra=Object.assign({},s.extra,{pens:[...((s.extra&&s.extra.pens)||[]),{p:pid,ok}]});saveSession(s);const y=scrollY;viewSession(skey(s));scrollTo(0,y);toast(first(pname(pid))+(ok?": Tor ✓":": kein Tor"))};
+  m.querySelectorAll("[data-penok]").forEach(b=>b.addEventListener("click",()=>add(b.dataset.penok,true)));
+  m.querySelectorAll("[data-penko]").forEach(b=>b.addEventListener("click",()=>add(b.dataset.penko,false)));
+  const u=$("#penUndo");if(u)u.addEventListener("click",()=>{s.extra=Object.assign({},s.extra,{pens:((s.extra&&s.extra.pens)||[]).slice(0,-1)});saveSession(s);viewSession(skey(s))})}
 function replaceDlg(s,li,k){const t=teamById(s.team_id),L=sesLines(s);if(!t||!L)return;const sl=posSlots(L).find(x=>x[0]===k)||[];const type=sl[1],xpos=sl[2];const cur=(L.lines[li]||{})[k];
   const where=id=>whereIn(L,id).join(" ");
   const FO={g:0,y:1,n:2,r:3};const cand=s.players.filter(id=>id!==cur).sort((a,b)=>(!!where(a))-(!!where(b))||FO[fitAt(t.id,a,type,xpos)]-FO[fitAt(t.id,b,type,xpos)]||byName(a,b));
@@ -666,12 +715,11 @@ function autoLines(t,L){const slots=posSlots(L);const ps=teamPlayers(t.id);const
   return Object.assign({},L,{lines,gk:gk.slice(L.nt,L.nt+1)})}
 /* Anzahl Teams oder Linien ändern: Linien pro Team behalten */
 function resizeLines(L,nt,n){const out=[];for(let ti=0;ti<nt;ti++)for(let j=0;j<n;j++)out.push(ti<L.nt&&j<L.n?L.lines[ti*L.n+j]||{}:{});return Object.assign({},L,{nt,n,lines:out})}
-let linePick=null,posMove=null,stTab="pp";
+let linePick=null;
 function viewLines(){const teams=myTeams();if(!teams.length){main().innerHTML=tabs("linien")+`<section class="card"><p class="empty">Noch kein Team. <a href="#teams">Team anlegen</a></p></section>`;return}
   const t=teams.find(x=>x.id===UI.team)||teams.slice().sort((a,b)=>teamPlayers(b.id).length-teamPlayers(a.id).length)[0];const L=linesOf(t);const ps=teamPlayers(t.id).sort(byName);
-  const desc=L.system==="custom"?"Eigene Formation: Positionen frei verschoben":(SYSTEMS[L.system]||SYSTEMS["2-1-2"]).d;const S2=STS[stTab],SX=L.st[stTab];
-  const mvL=posMove==="lines",mvS=posMove===stTab;
-  const lineCard=i=>`<section class="card lcard"><header><h3>Linie ${i%L.n+1}</h3></header>${lineFieldHTML(t,L,i,{move:mvL})}</section>`;
+  const desc=L.system==="custom"?"Eigene Formation: Positionen frei verschoben":(SYSTEMS[L.system]||SYSTEMS["2-1-2"]).d;
+  const lineCard=i=>`<section class="card lcard"><header><h3>Linie ${i%L.n+1}</h3></header>${lineFieldHTML(t,L,i)}</section>`;
   main().innerHTML=tabs("linien")+`<div class="bar"><div class="chips" role="group" aria-label="Team">${teams.map(x=>`<button type="button" class="chip" data-team="${esc(x.id)}" aria-pressed="${x.id===t.id}">${esc(x.name)}</button>`).join("")}</div></div>
    ${SQLV<14&&!DEMO?`<section class="card sql13"><h2>Datenbank ergänzen (Teil 14)</h2><p class="hint">Damit Linien, Positionen und Stockauslage gespeichert werden, braucht es den SQL-Teil 14: kopieren, in Supabase im SQL Editor einfügen, «Run», Seite neu laden.</p><p><button type="button" class="btn primary sm" id="cp14">SQL kopieren</button> <a class="btn sm" href="https://supabase.com/dashboard/project/momvxwtwrciwrkepkeig/sql/new" target="_blank" rel="noopener">Supabase öffnen ↗</a></p></section>`:""}
    ${(()=>{const ls=lastLinesSession(t);if(!ls||sameLines(ls.extra.lines,L))return "";const d=CZW.parseDk(ls.date);
@@ -680,25 +728,25 @@ function viewLines(){const teams=myTeams();if(!teams.length){main().innerHTML=ta
     <div class="chips" role="radiogroup" aria-label="Spielsystem">${Object.entries(SYSTEMS).map(([k,x])=>`<button type="button" class="chip" data-sys="${k}" aria-pressed="${L.system===k}">${esc(x.n)}</button>`).join("")}${(L.custom||[]).length?`<button type="button" class="chip" data-sys="custom" aria-pressed="${L.system==="custom"}">Eigene Formation</button>`:""}</div>
     <div class="btnrow"><span class="hint">Teams</span><button type="button" class="mini" data-nt="-1" aria-label="ein Team weniger">−</button><b>${L.nt}</b><button type="button" class="mini" data-nt="1" aria-label="ein Team mehr">+</button>
       <span class="hint">Linien${L.nt>1?" pro Team":""}</span><button type="button" class="mini" data-n="-1" aria-label="eine Linie weniger">−</button><b>${L.n}</b><button type="button" class="mini" data-n="1" aria-label="eine Linie mehr">+</button></div>
-    <div class="btnrow"><button type="button" class="btn sm${mvL?" primary":""}" id="moveL" aria-pressed="${mvL}">${mvL?"✓ Fertig verschoben":"✥ Eigene Formation: Positionen verschieben"}</button>
-      <button type="button" class="btn sm" id="autoL">Vorschlag aus Positionen</button><button type="button" class="btn sm ghost" id="clearL">Leeren</button></div>
-    ${mvL?`<p class="hint">Positionen auf dem Feld ziehen. Gilt für alle Linien.</p>`:""}</section>
+    <div class="btnrow">      <button type="button" class="btn sm" id="autoL">Vorschlag aus Positionen</button><button type="button" class="btn sm" id="pdfL">📄 Aufstellung als PDF</button><button type="button" class="btn sm ghost" id="clearL">Leeren</button></div>
+    <p class="hint">✥ Eigene Formation: einen Kreis aufs freie Feld ziehen – die Position wandert mit, in allen Linien. Auf eine andere Position oder die Spielerliste gezogen, wechselt der Spieler.</p></section>
    ${L.nt>1?`<div class="lteams" style="--nt:${L.nt}">${[...Array(L.nt)].map((_,ti)=>`<div class="lteam"><h3 class="lth b${ti}">${esc(TEAMN[ti])}</h3><div class="lgrid">${[...Array(L.n)].map((_,j)=>lineCard(ti*L.n+j)).join("")}</div></div>`).join("")}</div>`
      :`<div class="lgrid">${L.lines.map((_,i)=>lineCard(i)).join("")}</div>`}
    <div class="lgrid"><section class="card lcard"><header><h3>Ersatzgoalie</h3></header><p class="hint">Der Goalie steht in jeder Linie unten im Tor (G).</p><div class="gkslots">${[0].map(i=>{const pid=L.gk[i];return `<button type="button" class="gks${pid?" on":""}" data-gk="${i}">${pid?`🥅 ${esc(pname(pid))}`:"+ Ersatzgoalie"}</button>`}).join("")}</div></section>
+    <section class="card lcard"><header><h3>Penaltyschützen</h3></header><p class="hint">Reihenfolge 1–5, vor jedem Spiel anpassen. Ziehen zum Tauschen.</p><div class="gkslots penl">${L.pen.map((pid,i)=>`<button type="button" class="gks pen${pid?" on":""}" data-pen="${i}"><b class="pnr">${i+1}</b>${pid?`${esc(pname(pid))}${(()=>{const x=penTxt(penStats(t.id,pid));return x?` <small>${esc(x)}</small>`:""})()}`:"+ Schütze"}</button>`).join("")}</div></section>
     <section class="card lcard"><header><h3>Farben</h3></header><p class="hint lleg"><span class="lgd fit-g"></span>passt (Position und Stockseite) <span class="lgd fit-y"></span>möglich oder falsche Seite <span class="lgd fit-r"></span>keine seiner Positionen · (L)/(R) = Stockauslage. Rechtsausleger spielen am besten links, Linksausleger rechts.</p></section></div>
-   <section class="card"><header><h2>Special Teams</h2><span class="hint">${esc(S2.d)}</span></header>
-    <div class="chips" role="radiogroup" aria-label="Special Teams">${Object.entries(STS).map(([k,x])=>`<button type="button" class="chip" data-stt="${k}" aria-pressed="${stTab===k}">${esc(x.n)}</button>`).join("")}</div>
-    <div class="btnrow"><span class="hint">Formationen</span><button type="button" class="mini" data-sn="-1" aria-label="eine Formation weniger">−</button><b>${SX.n}</b><button type="button" class="mini" data-sn="1" aria-label="eine Formation mehr">+</button>
-      <button type="button" class="btn sm${mvS?" primary":""}" id="moveS" aria-pressed="${mvS}">${mvS?"✓ Fertig verschoben":"✥ Positionen verschieben"}</button>${Object.keys(SX.pos||{}).length?`<button type="button" class="btn sm ghost" id="resetS">Positionen zurücksetzen</button>`:""}<button type="button" class="btn sm ghost" id="clearS">Leeren</button></div></section>
-   <div class="lgrid">${SX.u.map((u,ui)=>`<section class="card lcard"><header><h3>${esc(S2.n)} · ${ui+1}</h3></header>${stFieldHTML(t,L,stTab,ui,{move:mvS})}
-     ${S2.ext?`<div class="gkslots ext"><span class="hint">Ergänzung (nicht auf dem Feld)</span>${[...Array(S2.ext)].map((_,xi)=>{const pid=(u.ext||[])[xi];return `<button type="button" class="gks${pid?" on":""}" data-st="${stTab}" data-u="${ui}" data-ext="${xi}">${pid?esc(pname(pid)):"+ Ergänzung"}</button>`}).join("")}</div>`:""}</section>`).join("")}</div>
+   <section class="card"><header><h2>Special Teams</h2><span class="hint">Von links nach rechts: Powerplay, Boxplay, 6:5. Positionen frei verschiebbar.</span></header>
+    <div class="stctl">${Object.entries(STS).map(([k,S2])=>{const SX=L.st[k];return `<div class="strow"><div><b>${esc(S2.n)}</b> <span class="hint">${esc(S2.d)}</span></div>
+      <div class="btnrow"><span class="hint">Formationen</span><button type="button" class="mini" data-sn="-1" data-k="${k}" aria-label="eine Formation weniger">−</button><b>${SX.n}</b><button type="button" class="mini" data-sn="1" data-k="${k}" aria-label="eine Formation mehr">+</button>
+        ${Object.keys(SX.pos||{}).length?`<button type="button" class="btn sm ghost" data-rs="${k}">Positionen zurücksetzen</button>`:""}<button type="button" class="btn sm ghost" data-cl="${k}">Leeren</button></div></div>`}).join("")}</div></section>
+   <div class="lgrid stgrid">${Object.entries(STS).map(([k,S2])=>{const SX=L.st[k];return SX.u.map((u,ui)=>`<section class="card lcard st-${k}"><header><h3>${esc(S2.n)}${SX.n>1?" · "+(ui+1):""}</h3></header>${stFieldHTML(t,L,k,ui)}
+     ${S2.ext?`<div class="gkslots ext"><span class="hint">Ergänzung (nicht auf dem Feld)</span>${[...Array(S2.ext)].map((_,xi)=>{const pid=(u.ext||[])[xi];return `<button type="button" class="gks${pid?" on":""}" data-st="${k}" data-u="${ui}" data-ext="${xi}">${pid?esc(pname(pid)):"+ Ergänzung"}</button>`}).join("")}</div>`:""}</section>`).join("")}).join("")}</div>
    <section class="card bench"><header><h2>Spieler <span class="cnt">${ps.length}</span></h2><span class="hint">Grün = noch in keiner Linie. Auf eine Position ziehen – oder antippen und dann die Position antippen. Auch in eine zweite Linie möglich. ✎ = Positionen und Stock</span></header>
     <div class="benchl" data-bench>${ps.map(id=>{const x=infoOf(t.id,id);const w=whereIn(L,id,true);const inLine=whereIn(L,id).length>0;return `<span class="bp${inLine?" used":" free"}${linePick===id?" sel":""}" data-pid="${esc(id)}" tabindex="0" role="button" aria-pressed="${linePick===id}">${dot(stOf(id).z)}<b>${esc(pname(id))}</b>
       <small>${x.pref?esc(x.pref):"–"}${(x.positions||[]).filter(p=>p!==x.pref).length?"/"+(x.positions||[]).filter(p=>p!==x.pref).join("/"):""}${x.stick?" · "+esc(x.stick):""}</small>${w.length?`<span class="bpl">${esc(w.join(" "))}</span>`:""}
       <button type="button" class="bpe" data-edit="${esc(id)}" aria-label="Positionen und Stock von ${esc(pname(id))}">✎</button></span>`}).join("")||`<span class="hint">Noch keine Spieler im Team.</span>`}</div></section>`;
   const m=main();const upd=nl=>{saveLines(t,nl);viewLines()};
-  m.querySelectorAll("[data-team]").forEach(b=>b.addEventListener("click",()=>{UI.team=b.dataset.team;saveUI();linePick=null;posMove=null;viewLines()}));
+  m.querySelectorAll("[data-team]").forEach(b=>b.addEventListener("click",()=>{UI.team=b.dataset.team;saveUI();linePick=null;viewLines()}));
   m.querySelectorAll("[data-sys]").forEach(b=>b.addEventListener("click",()=>{const k=b.dataset.sys;if(k===L.system)return;const ns=k==="custom"?L.custom:SYSTEMS[k].slots,os=posSlots(L);
     /* Spieler behalten, wenn der Positionstyp im neuen System vorkommt */
     const lines=L.lines.map(ln=>{const out={},left=Object.entries(ln).map(([kk,id])=>({id,type:(os.find(x=>x[0]===kk)||[])[1],k:kk}));
@@ -707,57 +755,104 @@ function viewLines(){const teams=myTeams();if(!teams.length){main().innerHTML=ta
     upd(Object.assign({},L,{system:k,lines}))}));
   m.querySelectorAll("[data-n]").forEach(b=>b.addEventListener("click",()=>upd(resizeLines(L,L.nt,Math.max(1,Math.min(5,L.n+ +b.dataset.n))))));
   m.querySelectorAll("[data-nt]").forEach(b=>b.addEventListener("click",()=>upd(resizeLines(L,Math.max(1,Math.min(3,L.nt+ +b.dataset.nt)),L.n))));
-  m.querySelectorAll("[data-stt]").forEach(b=>b.addEventListener("click",()=>{stTab=b.dataset.stt;if(posMove&&posMove!=="lines")posMove=null;viewLines()}));
-  m.querySelectorAll("[data-sn]").forEach(b=>b.addEventListener("click",()=>{const nl=JSON.parse(JSON.stringify(L));const x=nl.st[stTab];x.n=Math.max(1,Math.min(3,x.n+ +b.dataset.sn));upd(linesFrom(nl))}));
-  $("#moveL").addEventListener("click",()=>{if(posMove==="lines"){posMove=null;viewLines();return}posMove="lines";
-    if(L.system!=="custom"){upd(Object.assign({},L,{custom:JSON.parse(JSON.stringify(posSlots(L))),system:"custom"}));return}viewLines()});
-  $("#moveS").addEventListener("click",()=>{posMove=posMove===stTab?null:stTab;viewLines()});
-  const rs=$("#resetS");if(rs)rs.addEventListener("click",()=>{const nl=JSON.parse(JSON.stringify(L));nl.st[stTab].pos={};upd(nl)});
-  $("#clearS").addEventListener("click",()=>{if(!confirm("Diese Special Teams leeren?"))return;const nl=JSON.parse(JSON.stringify(L));nl.st[stTab].u=nl.st[stTab].u.map(()=>({sl:{},ext:[]}));upd(nl)});
+  m.querySelectorAll("[data-sn]").forEach(b=>b.addEventListener("click",()=>{const nl=JSON.parse(JSON.stringify(L));const x=nl.st[b.dataset.k];x.n=Math.max(1,Math.min(3,x.n+ +b.dataset.sn));upd(linesFrom(nl))}));
+  m.querySelectorAll("[data-rs]").forEach(b=>b.addEventListener("click",()=>{const nl=JSON.parse(JSON.stringify(L));nl.st[b.dataset.rs].pos={};upd(nl)}));
+  m.querySelectorAll("[data-cl]").forEach(b=>b.addEventListener("click",()=>{if(!confirm("Diese Special Teams leeren?"))return;const nl=JSON.parse(JSON.stringify(L));const x=nl.st[b.dataset.cl];x.u=x.u.map(()=>({sl:{},ext:[]}));upd(nl)}));
   const ll=$("#lastL");if(ll)ll.addEventListener("click",()=>{const ls=lastLinesSession(t);if(ls){takeLines(ls);viewLines()}});
+  $("#pdfL").addEventListener("click",()=>linesPDF(t,L));
   $("#autoL").addEventListener("click",()=>{if(L.lines.some(x=>Object.keys(x).length)&&!confirm("Aktuelle Linien durch einen Vorschlag ersetzen?"))return;upd(autoLines(t,L))});
   $("#clearL").addEventListener("click",()=>{if(!confirm("Alle Linien leeren?"))return;upd(Object.assign({},L,{lines:L.lines.map(()=>({})),gk:[]}))});
   const c14=$("#cp14");if(c14)c14.addEventListener("click",()=>fetch("../supabase/teil-14-linien.sql").then(r=>r.text()).then(x=>navigator.clipboard.writeText(x)).then(()=>toast("Kopiert ✓")).catch(()=>toast("Kopieren nicht möglich")));
   /* Ziele: Linien-Position {line,slot}, Special-Team-Position {st,u,slot}, Ergänzung {st,u,ext}, Ersatzgoalie {gk}, Bank */
-  const getT=(X,tg)=>tg.gk!=null?X.gk[tg.gk]:tg.ext!=null?(X.st[tg.st].u[tg.u].ext||[])[tg.ext]:tg.st?X.st[tg.st].u[tg.u].sl[tg.slot]:X.lines[tg.line][tg.slot];
-  const setT=(X,tg,v)=>{if(tg.gk!=null){X.gk[tg.gk]=v||null;return}if(tg.ext!=null){const e=X.st[tg.st].u[tg.u].ext=X.st[tg.st].u[tg.u].ext||[];e[tg.ext]=v||null;return}
+  const getT=(X,tg)=>tg.pen!=null?X.pen[tg.pen]:tg.gk!=null?X.gk[tg.gk]:tg.ext!=null?(X.st[tg.st].u[tg.u].ext||[])[tg.ext]:tg.st?X.st[tg.st].u[tg.u].sl[tg.slot]:X.lines[tg.line][tg.slot];
+  const setT=(X,tg,v)=>{if(tg.pen!=null){X.pen[tg.pen]=v||null;return}if(tg.gk!=null){X.gk[tg.gk]=v||null;return}if(tg.ext!=null){const e=X.st[tg.st].u[tg.u].ext=X.st[tg.st].u[tg.u].ext||[];e[tg.ext]=v||null;return}
     const o=tg.st?X.st[tg.st].u[tg.u].sl:X.lines[tg.line];if(v)o[tg.slot]=v;else delete o[tg.slot]};
-  const groupOf=(X,tg)=>tg.gk!=null?null:tg.st?X.st[tg.st].u[tg.u]:{sl:X.lines[tg.line]};
+  const groupOf=(X,tg)=>tg.gk!=null||tg.pen!=null?null:tg.st?X.st[tg.st].u[tg.u]:{sl:X.lines[tg.line]};
   const put=(pid,from,to)=>{const nl=JSON.parse(JSON.stringify(L));nl.gk=[nl.gk[0]||null];const occ=to?getT(nl,to):null;
     if(from)setT(nl,from,null);
+    /* Penaltyschütze nur einmal in der Rangliste */if(to&&to.pen!=null&&!(from&&from.pen!=null))nl.pen=nl.pen.map(x=>x===pid?null:x);
     if(to){/* in derselben Linie/Formation nur einmal */const g=groupOf(nl,to);if(g&&!from){Object.keys(g.sl).forEach(k=>{if(g.sl[k]===pid&&!(to.slot===k&&!to.ext))delete g.sl[k]});if(g.ext)g.ext=g.ext.map(x=>x===pid?null:x)}
       if(occ&&from)setT(nl,from,occ);setT(nl,to,pid)}
     nl.gk=nl.gk.filter(Boolean);Object.values(nl.st).forEach(x=>x.u.forEach(u=>{u.ext=(u.ext||[]).map(v=>v||null)}));linePick=null;upd(nl)};
   const target=el=>{if(!el)return null;const sl=el.closest("[data-slot]");if(sl&&m.contains(sl))return sl.dataset.st?{st:sl.dataset.st,u:+sl.dataset.u,slot:sl.dataset.slot}:{line:+sl.dataset.line,slot:sl.dataset.slot};
-    const ex=el.closest("[data-ext]");if(ex)return {st:ex.dataset.st,u:+ex.dataset.u,ext:+ex.dataset.ext};const g=el.closest("[data-gk]");if(g)return {gk:+g.dataset.gk};if(el.closest("[data-bench]"))return "bench";return null};
+    const ex=el.closest("[data-ext]");if(ex)return {st:ex.dataset.st,u:+ex.dataset.u,ext:+ex.dataset.ext};const pn=el.closest("[data-pen]");if(pn&&m.contains(pn))return {pen:+pn.dataset.pen};const g=el.closest("[data-gk]");if(g)return {gk:+g.dataset.gk};if(el.closest("[data-bench]"))return "bench";return null};
   const pidAt=tg=>tg&&tg!=="bench"?getT(L,tg):null;
   m.querySelectorAll("[data-edit]").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();playerInfoDlg(t.id,b.dataset.edit,viewLines)}));
   /* Positionen verschieben (eigene Formation / Special Teams) */
   const svgPt=(svg,e)=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const r=p.matrixTransform(svg.getScreenCTM().inverse());return [Math.round(Math.max(16,Math.min(184,r.x))),Math.round(Math.max(16,Math.min(344,r.y)))]};
   const savePos=(tg,xy)=>{const nl=JSON.parse(JSON.stringify(L));if(tg.st){nl.st[tg.st].pos=Object.assign({},nl.st[tg.st].pos,{[tg.slot]:xy})}else{nl.custom=posSlots(nl).map(s=>s[0]===tg.slot?[s[0],s[1],xy[0],xy[1]]:s);nl.system="custom"}upd(nl)};
-  /* Ziehen mit Finger oder Maus */
+  /* Ziehen mit Finger oder Maus (Drag & Drop):
+     Spieler aus der Liste → auf eine Position. Kreis auf dem Feld → auf eine andere Position oder die Liste = Spieler wechselt;
+     aufs freie Feld = die Position wandert dorthin (eigene Formation bzw. Special-Team-Position). */
   let drag=null;
-  m.onpointerdown=e=>{if(e.target.closest("[data-edit]"))return;const mv=e.target.closest("g.slot.mv");
-    if(mv){const tg=target(mv);const svg=mv.ownerSVGElement;const c=mv.querySelector("circle");drag={pos:tg,g:mv,svg,x0:+c.getAttribute("cx"),y0:+c.getAttribute("cy"),moved:false};try{m.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault();return}
-    const bp=e.target.closest(".bp");const tg=target(e.target);const src=bp?{pid:bp.dataset.pid,from:null}:(tg&&tg!=="bench"&&pidAt(tg)?{pid:pidAt(tg),from:tg}:null);
+  m.onpointerdown=e=>{if(e.target.closest("[data-edit]"))return;const bp=e.target.closest(".bp");const slotG=e.target.closest("g.slot");
+    if(slotG&&m.contains(slotG)){const tg=target(slotG);const c=slotG.querySelector("circle");drag={from:tg,pid:pidAt(tg)||null,g:slotG,svg:slotG.ownerSVGElement,x0:+c.getAttribute("cx"),y0:+c.getAttribute("cy"),x:e.clientX,y:e.clientY,moved:false,ghost:null};e.preventDefault();return}
+    const tg=target(e.target);const src=bp?{pid:bp.dataset.pid,from:null}:(tg&&tg!=="bench"&&pidAt(tg)?{pid:pidAt(tg),from:tg}:null);
     if(!src)return;drag=Object.assign(src,{x:e.clientX,y:e.clientY,moved:false,ghost:null})};
-  m.onpointermove=e=>{if(!drag)return;
-    if(drag.pos){const [x,y]=svgPt(drag.svg,e);drag.moved=true;drag.xy=[x,y];drag.g.setAttribute("transform",`translate(${x-drag.x0} ${y-drag.y0})`);e.preventDefault();return}
-    if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<8)return;
-    if(!drag.moved){drag.moved=true;const g=document.createElement("div");g.className="dragghost";g.textContent=first(pname(drag.pid));document.body.appendChild(g);drag.ghost=g;try{m.setPointerCapture(e.pointerId)}catch(_){}}
-    e.preventDefault();drag.ghost.style.left=e.clientX+"px";drag.ghost.style.top=e.clientY+"px"};
-  m.onpointerup=e=>{if(!drag)return;const d=drag;drag=null;if(d.pos){if(d.moved&&d.xy)savePos(d.pos,d.xy);return}if(d.ghost)d.ghost.remove();
-    if(d.moved){const tg=target(document.elementFromPoint(e.clientX,e.clientY));if(tg==="bench"){if(d.from)put(d.pid,d.from,null)}else if(tg)put(d.pid,d.from,tg);return}
-    /* Tippen: Spieler wählen, dann Position tippen */
-    if(!d.from){linePick=linePick===d.pid?null:d.pid;viewLines()}};
-  m.onclick=e=>{if(!linePick||posMove)return;const tg=target(e.target);if(tg&&tg!=="bench"){put(linePick,null,tg)}}}
+  const ghostAt=(d,e,show)=>{if(!d.ghost&&show&&d.pid){d.ghost=document.createElement("div");d.ghost.className="dragghost";d.ghost.textContent=first(pname(d.pid));document.body.appendChild(d.ghost)}
+    if(d.ghost){d.ghost.hidden=!show;d.ghost.style.left=e.clientX+"px";d.ghost.style.top=e.clientY+"px"}};
+  m.onpointermove=e=>{if(!drag)return;if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;
+    if(drag.g){if(!drag.moved){drag.moved=true;drag.g.style.pointerEvents="none";drag.g.classList.add("dragging");try{m.setPointerCapture(e.pointerId)}catch(_){}}
+      const r=drag.svg.getBoundingClientRect(),inside=e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;
+      const [x,y]=svgPt(drag.svg,e);drag.xy=[x,y];drag.g.setAttribute("transform",`translate(${x-drag.x0} ${y-drag.y0})`);ghostAt(drag,e,!inside);e.preventDefault();return}
+    if(!drag.moved){drag.moved=true;try{m.setPointerCapture(e.pointerId)}catch(_){}}
+    ghostAt(drag,e,true);e.preventDefault()};
+  m.onpointerup=e=>{if(!drag)return;const d=drag;drag=null;if(d.ghost)d.ghost.remove();if(!d.moved)return;
+    const el=document.elementFromPoint(e.clientX,e.clientY);const tg=target(el);
+    if(d.g){const same=tg&&tg!=="bench"&&JSON.stringify(tg)===JSON.stringify(d.from);
+      if(d.pid&&tg==="bench"){put(d.pid,d.from,null);return}
+      if(d.pid&&tg&&tg!=="bench"&&!same){put(d.pid,d.from,tg);return}
+      if(el&&d.svg.contains(el)&&d.xy&&d.from.ext==null&&d.from.gk==null){savePos(d.from,d.xy);return}
+      viewLines();return}
+    if(tg==="bench"){if(d.from)put(d.pid,d.from,null)}else if(tg)put(d.pid,d.from,tg)};
+  /* Tippen: Spieler wählen, dann Position tippen */
+  m.querySelectorAll(".bp").forEach(bp=>bp.addEventListener("click",e=>{if(e.target.closest("[data-edit]"))return;e.stopPropagation();linePick=linePick===bp.dataset.pid?null:bp.dataset.pid;viewLines()}));
+  m.onclick=e=>{if(!linePick)return;const tg=target(e.target);if(tg&&tg!=="bench"){put(linePick,null,tg)}}}
+/* ---------- Aufstellung als PDF (zum Verschicken per Handy und zum Aufhängen in der Garderobe) ----------
+   Felder als Bilder (SVG → Canvas → JPEG), A4 hoch, 4 Felder pro Reihe. Keine Gesundheitsdaten, keine Farben der Positions-Eignung. */
+const shortN=id=>{const p=String(pname(id)||"").trim().split(/\s+/);return p.length>1?p[0]+" "+p[p.length-1][0]+".":p[0]||""};
+function printRinkSVG(tid,slots,asg,present){const A=(o)=>Object.entries(o).map(([k,v])=>`${k}="${v}"`).join(" ");const LN=A({stroke:"#444","stroke-width":1.3,fill:"none"});
+  const goal=(gl,dir)=>{const f=v=>gl+dir*v;const yr=(a,b)=>`y="${Math.min(f(a),f(b))}" height="${Math.abs(f(b)-f(a))}"`;
+    return `<rect x="75" ${yr(-4.5,36)} width="50" ${LN}/><rect x="87.5" ${yr(0,9)} width="25" ${LN}/><rect x="92" ${yr(-6,0)} width="16" stroke="#111" stroke-width="1.8" fill="none"/><line x1="92" y1="${gl}" x2="108" y2="${gl}" ${LN}/>`};
+  const dots=slots.map(([k,type,x,y])=>{const pid=asg[k];const absent=pid&&present&&!present.includes(pid);const lab=/^P\d$/.test(k)?k.slice(1):k;const inf=pid?infoOf(tid,pid):{};
+    return `<circle cx="${x}" cy="${y}" r="15" fill="${pid?(absent?"#e6e6e6":"#ffffff"):"none"}" stroke="${pid?(absent?"#aaaaaa":"#111111"):"#bbbbbb"}" stroke-width="${pid?2.2:1.4}"/>
+      <text x="${x}" y="${y+4}" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="9" font-weight="700" fill="${pid?"#333":"#999"}">${esc(lab)}</text>
+      ${pid?`<text x="${x}" y="${y+29}" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12.5" font-weight="700" fill="${absent?"#999":"#000"}" stroke="#ffffff" stroke-width="3" paint-order="stroke">${esc(shortN(pid))}${inf.stick?` (${esc(inf.stick)})`:""}</text>`:""}`}).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 360" width="400" height="720"><rect x="2" y="2" width="196" height="356" rx="26" fill="#f2f6fa" stroke="#222" stroke-width="2.5"/>${goal(31.5,1)}${goal(328.5,-1)}${dots}</svg>`}
+function svgToJpeg(svg){return new Promise((ok,ko)=>{const img=new Image();img.onload=()=>{const c=document.createElement("canvas");c.width=400;c.height=720;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,400,720);g.drawImage(img,0,0,400,720);ok(c.toDataURL("image/jpeg",.88))};img.onerror=ko;
+  img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg)})}
+async function linesPDF(t,L,o){o=o||{};const J=window.jspdf&&window.jspdf.jsPDF;if(!J){alert("Der PDF-Export ist gerade nicht geladen. Bitte Internetverbindung prüfen und die Seite neu laden.");return}
+  toast("PDF wird erstellt …");const doc=new J({unit:"mm",format:"a4"});const M=12,W=210-2*M,COLS=4,GAP=5,cw=(W-GAP*(COLS-1))/COLS,ch=cw*1.8,BOT=285;let y=M;
+  const today=new Date();doc.setFont("helvetica","bold");doc.setFontSize(17);doc.text(`${t.name} – Aufstellung`,M,y+5);
+  doc.setFont("helvetica","normal");doc.setFontSize(10);doc.text([sysName(L),o.sub||fmtD(today)+today.getFullYear()].filter(Boolean).join(" · "),M,y+11);y+=17;
+  const card=(title,svg)=>({title,svg});const sections=[];
+  const lineCard=(i,prefix)=>lineUsed(L.lines[i])||!o.present?card((prefix||"")+"Linie "+(i%L.n+1),printRinkSVG(t.id,posSlots(L),L.lines[i]||{},o.present)):null;
+  if(L.nt>1&&L.nt*L.n<=COLS)sections.push({h:"Linien",cards:[...Array(L.nt*L.n)].map((_,i)=>lineCard(i,TEAMN[Math.floor(i/L.n)]+" · ")).filter(Boolean)});
+  else if(L.nt>1)[...Array(L.nt)].forEach((_,ti)=>sections.push({h:TEAMN[ti],cards:[...Array(L.n)].map((_,j)=>lineCard(ti*L.n+j)).filter(Boolean)}));
+  else sections.push({h:"Linien",cards:L.lines.map((_,i)=>lineCard(i)).filter(Boolean)});
+  const stc=[],extra=[];Object.entries(STS).forEach(([k,S2])=>L.st[k].u.forEach((u,ui)=>{if(!Object.keys(u.sl||{}).some(x=>x!=="G"))return;const nm=S2.n+(L.st[k].n>1?" · "+(ui+1):"");stc.push(card(nm,printRinkSVG(t.id,stSlots(L,k),u.sl,o.present)));
+    const ex=(u.ext||[]).filter(Boolean);if(ex.length)extra.push(`${nm} – Ergänzung: ${ex.map(shortN).join(", ")}`)}));
+  if(stc.length)sections.push({h:"Special Teams",cards:stc});
+  for(const sec of sections){if(!sec.cards.length)continue;if(y+7+ch+6>BOT){doc.addPage();y=M}
+    doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text(sec.h,M,y+4);y+=7;
+    for(let i=0;i<sec.cards.length;i+=COLS){if(y+ch+6>BOT){doc.addPage();y=M}
+      const row=sec.cards.slice(i,i+COLS);for(let j=0;j<row.length;j++){const x=M+j*(cw+GAP);doc.setFont("helvetica","bold");doc.setFontSize(9);doc.text(row[j].title,x,y+3);
+        doc.addImage(await svgToJpeg(row[j].svg),"JPEG",x,y+5,cw,ch)}y+=ch+9}}
+  const txt=[...extra];if(L.gk.length)txt.push("Ersatzgoalie: "+L.gk.map(shortN).join(", "));
+  if(L.pen.some(Boolean))txt.push("Penaltyschützen: "+L.pen.map((id,i)=>id?`${i+1}. ${shortN(id)}`:"").filter(Boolean).join("   "));
+  if(txt.length){if(y+txt.length*6+4>BOT){doc.addPage();y=M}doc.setFont("helvetica","normal");doc.setFontSize(10.5);txt.forEach(l=>{doc.text(l,M,y+4);y+=6})}
+  doc.setFontSize(7.5);doc.setTextColor(120);doc.text("(L)/(R) = Stockauslage · G = Goalie",M,292);doc.setTextColor(0);
+  const fname=(t.name+" Aufstellung "+CZW.dk(today)).replace(/[^\wäöüÄÖÜ .-]+/g,"").replace(/\s+/g,"-")+".pdf";const blob=doc.output("blob");
+  try{const f=new File([blob],fname,{type:"application/pdf"});if(matchMedia("(pointer:coarse)").matches&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:t.name+" – Aufstellung"});return}}catch(e){if(e&&e.name==="AbortError")return}
+  doc.save(fname)}
 /* Linien in der Einheit: wer heute fehlt, ist grau; Special Teams darunter (nur ansehen) */
 function sessionLinesHTML(s,readonly){const t=teamById(s.team_id);const L=sesLines(s);if(!t||!L)return "";
   const card=i=>lineUsed(L.lines[i])?`<div><b>Linie ${esc(lineLabel(L,i))}</b>${lineFieldHTML(t,L,i,{present:s.players,readonly})}</div>`:"";
   const lines=L.nt>1?`<div class="lteams" style="--nt:${L.nt}">${[...Array(L.nt)].map((_,ti)=>`<div class="lteam"><h4 class="lth b${ti}">${esc(TEAMN[ti])}</h4><div class="slines">${[...Array(L.n)].map((_,j)=>card(ti*L.n+j)).join("")}</div></div>`).join("")}</div>`
     :`<div class="slines">${L.lines.map((_,i)=>card(i)).join("")}</div>`;
   const st=Object.keys(STS).map(k=>L.st[k].u.map((u,ui)=>Object.keys(u.sl||{}).some(x=>x!=="G")?`<div><b>${esc(STS[k].n)}${L.st[k].n>1?" · "+(ui+1):""}</b>${stFieldHTML(t,L,k,ui,{present:s.players,readonly:true})}${(u.ext||[]).filter(Boolean).length?`<small class="hint">Ergänzung: ${(u.ext||[]).filter(Boolean).map(id=>esc(first(pname(id)))).join(", ")}</small>`:""}</div>`:"").join("")).join("");
-  return lines+(st?`<h4>Special Teams</h4><div class="slines">${st}</div>`:"")+(L.gk.length?`<p class="hint">Ersatzgoalie: ${L.gk.map(id=>esc(pname(id))+(s.players.includes(id)?"":" (fehlt)")).join(", ")}</p>`:"")}
+  return lines+(st?`<h4>Special Teams</h4><div class="slines">${st}</div>`:"")+(L.gk.length?`<p class="hint">Ersatzgoalie: ${L.gk.map(id=>esc(pname(id))+(s.players.includes(id)?"":" (fehlt)")).join(", ")}</p>`:"")+
+    (L.pen.some(Boolean)?`<p class="hint">Penaltyschützen: ${L.pen.map((id,i)=>id?`${i+1}. ${esc(pname(id))}${s.players.includes(id)?"":" (fehlt)"}`:"").filter(Boolean).join(" · ")}</p>`:"")}
 
 /* ---------- Teams einteilen und Goalie-Rotation ----------
    Position (S/V/G) und Stärke 1–3 pro Spieler und Team (team_player_info, nur Coaches). Ausgeglichen: Goalies je ein Team,
