@@ -426,3 +426,12 @@ details.more .menu button:hover{background:var(--bg)}details.more .menu button.d
 .bench.min header .hint{display:none}.bench.min .benchl{flex-wrap:nowrap;overflow-x:auto;max-height:none;padding-bottom:4px}.bench.min .bp{flex:none}
 .pst td{text-align:center}
 .tabs a.gear{position:sticky;right:0;box-shadow:-8px 0 8px var(--bg)}
+/* Vereine, Teamname zum Bearbeiten, Resultate, Tabelle */
+details.club{margin-bottom:12px}details.club>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 4px;font-size:1.1rem}
+details.club>summary::-webkit-details-marker{display:none}details.club>summary .chev{margin-left:auto;transition:transform .15s}details.club[open]>summary .chev{transform:rotate(90deg)}
+.tnm{cursor:pointer;border-radius:6px}.tnm .ed{font-size:.8em;color:var(--muted);font-weight:500}.tnm:hover{text-decoration:underline}
+.tag.res{font-variant-numeric:tabular-nums}.tag.res.win{background:#dcf3e4;color:#17663a}.tag.res.loss{background:#fde2df;color:#8f1d12}.tag.res.draw{background:#fbf0d2;color:#7a5600}
+.resl{list-style:none;margin:6px 0 10px;padding:0;display:flex;flex-direction:column;gap:4px}
+.resl a{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:10px;color:var(--ink);text-decoration:none;background:var(--bg)}
+.resl .next a{border-style:dashed}.resl .ud{color:var(--muted);font-size:.85rem;white-space:nowrap}
+.rank td{text-align:center;white-space:nowrap}.rank td:nth-child(2),.rank td:nth-child(3){text-align:left}.rank tr.me td{background:var(--accent-soft);font-weight:700}

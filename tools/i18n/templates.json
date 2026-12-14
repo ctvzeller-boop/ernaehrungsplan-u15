@@ -1358,5 +1358,17 @@
  [
   "Teil {0}",
   "Part {0}"
+ ],
+ [
+  "{0} Teams",
+  "{0} teams"
+ ],
+ [
+  "{0} Team",
+  "{0} team"
+ ],
+ [
+  "Die Tabelle ist gerade nicht erreichbar ({0}). Falls das so bleibt: Die Supabase-Funktion «swissunihockey» muss neu bereitgestellt werden (siehe Einstellungen).",
+  "The table is not reachable right now ({0}). If this persists: the Supabase function “swissunihockey” needs to be redeployed (see settings)."
  ]
 ]
