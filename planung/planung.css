@@ -464,3 +464,6 @@ ul.cmts{margin:6px 0;padding-left:18px;font-size:.9rem}
 details.fbself{margin:0 0 10px;font-size:.9rem}details.fbself p{margin:4px 0}
 .card.camp header{flex-wrap:wrap}
 .cols>.col{min-width:0}
+/* «+» neben einer Gruppe: neues Team in dieser Gruppe */
+details.club>summary .grpadd{margin-left:2px;flex:none;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:1.15rem;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0}
+details.club>summary .grpadd:hover{border-color:var(--accent);color:var(--accent)}

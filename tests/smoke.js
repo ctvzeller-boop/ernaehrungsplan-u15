@@ -243,7 +243,13 @@ for(const lang of ['de','en']){
     await p.click('details.team .tnm >> nth=0');await p.waitForTimeout(200);
     if(!await p.evaluate(()=>!!document.querySelector('#dlg [data-f=club]')))errs.push(`[planung/${lang}] Team bearbeiten fehlt`);
     else{await p.fill('#dlg [data-f=club]','UHC Davos');await p.click('#dlg [data-ok]');await p.waitForTimeout(300);
-      if(!await p.evaluate(()=>!!document.querySelector('details.club[data-club="UHC Davos"]')))errs.push(`[planung/${lang}] Verein-Gruppe fehlt`)}
+      if(!await p.evaluate(()=>!!document.querySelector('details.club[data-club="UHC Davos"]')))errs.push(`[planung/${lang}] Verein-Gruppe fehlt`);
+      /* «+» neben der Gruppe: neues Team gleich in dieser Gruppe (z. B. Verband) */
+      else if(await tryClick(p,'details.club[data-club="UHC Davos"] .grpadd')){
+        if(!await p.evaluate(()=>document.querySelector('#dlg [data-f=club]').value==='UHC Davos'))errs.push(`[planung/${lang}] Gruppe beim neuen Team nicht vorausgefüllt`);
+        await p.fill('#dlg [data-f=name]','U16 Davos');await p.click('#dlg [data-ok]');await p.waitForTimeout(600);await snap(p,lang,'planung-gruppe-plus');
+        if(!await p.evaluate(()=>[...document.querySelectorAll('details.club[data-club="UHC Davos"] details.team')].length===2))errs.push(`[planung/${lang}] Neues Team nicht in der Gruppe`)}
+      else errs.push(`[planung/${lang}] «+» neben der Gruppe fehlt`)}
     await p.evaluate(()=>location.hash='#woche');await p.waitForTimeout(400);await snap(p,lang,'planung-saison');
     if(!await p.evaluate(()=>document.querySelectorAll('.tl .tlw').length>30&&!!document.querySelector('.tl .tlw.now')&&!!document.querySelector('.tl .tld.d-g')))errs.push(`[planung/${lang}] Saison-Zeitstrahl fehlt`);
     /* Simulation: erfundene Daten, Empfehlungen für alle Szenarien */
