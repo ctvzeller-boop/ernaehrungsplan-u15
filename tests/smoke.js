@@ -261,6 +261,8 @@ for(const lang of ['de','en']){
     else errs.push(`[planung/${lang}] «+ Gruppe» fehlt`);
     await p.evaluate(()=>location.hash='#woche');await p.waitForTimeout(400);await snap(p,lang,'planung-saison');
     if(!await p.evaluate(()=>document.querySelectorAll('.tl .tlw').length>30&&!!document.querySelector('.tl .tlw.now')&&!!document.querySelector('.tl .tld.d-g')))errs.push(`[planung/${lang}] Saison-Zeitstrahl fehlt`);
+    /* Zeitstrahl: Datum in jedem Feld, Wochentage links, KW oben, Symbole für Spiel / Training */
+    if(!await p.evaluate(()=>document.querySelectorAll('.tl .tlhead .tldn').length===7&&!!document.querySelector('.tl .tlw .tlkw')&&!!document.querySelector('.tl .tld .tln')&&!!document.querySelector('.tl .tld.d-g .tli.cup')&&!!document.querySelector('.tl .tld .tli.ball')))errs.push(`[planung/${lang}] Zeitstrahl: Datum, Wochentage oder Symbole fehlen`);
     /* Simulation: erfundene Daten, Empfehlungen für alle Szenarien */
     for(const sc of ['normal','spiel','muede','spike']){await go(p,O+'planung/?demo='+sc+'#woche');await p.waitForTimeout(700);
       if(!await p.evaluate(()=>!!document.querySelector('.demo-ban')&&document.querySelectorAll('.ses').length>=5))errs.push(`[planung/${lang}] Simulation ${sc} leer`)}

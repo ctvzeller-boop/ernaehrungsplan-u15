@@ -395,17 +395,35 @@ details.ldet .slot{cursor:pointer}
 .upl.past a{opacity:.85}
 /* Saison-Zeitstrahl */
 .tl header{flex-wrap:wrap}
-.tlscroll{overflow-x:auto;padding:4px 2px 8px;scrollbar-width:thin}
+.tlwrap{display:flex;align-items:flex-start;gap:3px}
+.tlscroll{overflow-x:auto;padding:4px 2px 8px;scrollbar-width:thin;min-width:0;flex:1}
 .tlgrid{display:flex;gap:3px;width:max-content}
-.tlw{display:flex;flex-direction:column;gap:2px;align-items:center;padding:2px;border:1px solid transparent;border-radius:6px;background:none;cursor:pointer;min-width:0}
+.tlw{display:flex;flex-direction:column;gap:3px;align-items:center;padding:2px;border:1px solid transparent;border-radius:8px;background:none;cursor:pointer;min-width:0;font:inherit;color:inherit}
 .tlw.now{border-color:var(--ink)}.tlw.sel{background:var(--accent-soft)}
-.tlm{font-size:.62rem;color:var(--muted);height:12px;line-height:12px;white-space:nowrap}
-.tlb{display:block;width:14px;height:6px;border-radius:3px;background:var(--line)}
+.tlhead{cursor:default;padding:6px 2px 2px;position:sticky;left:0}
+.tlm{font-size:.66rem;color:var(--muted);height:13px;line-height:13px;white-space:nowrap;font-weight:600}
+.tlkw{font-size:.62rem;color:var(--muted);height:12px;line-height:12px;font-variant-numeric:tabular-nums}
+.tlw.now .tlkw{color:var(--ink);font-weight:700}
+.tldn{height:30px;width:22px;display:flex;align-items:center;font-size:.7rem;color:var(--muted);font-weight:600}
+.tlb{display:block;width:30px;height:5px;border-radius:3px;background:var(--line)}
+.tlhead .tlb{visibility:hidden;width:22px}
 .lv-0 .tlb,.tlb.lv-0{background:var(--line)}.lv-1 .tlb,.tlb.lv-1{background:#3fae6b}.lv-2 .tlb,.tlb.lv-2{background:#d9a514}.lv-3 .tlb,.tlb.lv-3{background:#d9534a}
-.tld{display:block;width:14px;height:14px;border-radius:3px;background:var(--line)}
-.tld.d-t{background:#3b7dd8}.tld.d-g{background:#e0602f}.tld.d-f{background:color-mix(in srgb,var(--line) 60%,transparent)}.tld.d-x{background:repeating-linear-gradient(45deg,#999 0 2px,transparent 2px 4px)}
+.tld{position:relative;display:block;width:30px;height:30px;border-radius:6px;background:color-mix(in srgb,var(--line) 55%,transparent);color:var(--ink)}
+.tld.past:not(.d-g){opacity:.55}
+.tln{position:absolute;top:2px;left:3px;font-size:.58rem;line-height:1;color:var(--muted);font-variant-numeric:tabular-nums}
+.tlic{position:absolute;inset:9px 2px 2px;display:flex;align-items:center;justify-content:center;gap:1px}
+.tli{display:inline-flex;width:15px;height:15px}.tli svg{width:100%;height:100%}.tlic .tli+.tli{width:12px;height:12px}.tlic:has(.tli+.tli) .tli{width:12px;height:12px}
+.tld.d-t{background:color-mix(in srgb,#3b7dd8 22%,var(--surface))}.tld.d-t .tli.ball{color:#2f6cc2}.tld .tli.gym{color:#7A4FC2}
+.tld.d-g{background:color-mix(in srgb,#e0602f 24%,var(--surface))}.tld.d-g .tli.cup{color:#d0561f}
+.tld.r-w{background:#2f9e5b}.tld.r-l{background:#d24a3f}.tld.r-u{background:#8a97a0}.tld.r-w .tln,.tld.r-l .tln,.tld.r-u .tln{color:rgba(255,255,255,.85)}
+.tlr{font-size:.82rem;font-weight:800;color:#fff;line-height:1}
+.tld.d-x{background:repeating-linear-gradient(45deg,color-mix(in srgb,#999 55%,transparent) 0 2px,transparent 2px 5px)}
 .tld.td{outline:2px solid var(--ink);outline-offset:1px}
-.tlleg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:.78rem;color:var(--muted);margin:6px 0 0}.tlleg .tld,.tlleg .tlb{display:inline-block;vertical-align:middle;margin-right:2px}
+.tlwin{color:#2f9e5b}.tlloss{color:#d24a3f}
+.tlleg{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:.78rem;color:var(--muted);margin:8px 0 0}
+.tlleg .lg{display:inline-flex;align-items:center;gap:4px}.tlleg .tli{width:15px;height:15px}.tlleg .tli.cup{color:#d0561f}.tlleg .tli.ball{color:#2f6cc2}.tlleg .tli.gym{color:#7A4FC2}
+.tlleg .tlb{display:inline-block;width:14px;margin:0 2px 0 4px}.tlleg .tld.mini{width:14px;height:14px;border-radius:3px}
+.tlleg .tlr{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:4px;font-size:.66rem}.tlr.lgw{background:#2f9e5b}.tlr.lgl{background:#d24a3f}
 /* Bereiche: Unterbereiche, Einstellungen, «⋯»-Menü */
 .tabs a.gear{margin-left:auto;padding:7px 12px}
 .subtabs{display:flex;gap:4px;margin:-4px 0 12px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}

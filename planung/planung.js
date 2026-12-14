@@ -180,23 +180,41 @@ function viewSettings(){const teams=myTeams();const need=SQLPARTS.filter(x=>SQLV
   m.querySelectorAll("[data-sul]").forEach(b=>b.addEventListener("click",()=>{b.disabled=true;importGames(teamById(b.dataset.sul)).then(viewSettings)}));
   m.querySelectorAll("[data-suc]").forEach(b=>b.addEventListener("click",()=>{const t=teamById(b.dataset.suc),su=(t.lines||{}).su;CZW.openSuSetup(null,{cur:su?[su]:[],onPick:async arr=>{const pick=arr[arr.length-1];if(!pick)return;await setTeamSu(t,pick);await importGames(t);viewSettings()}})}))}
 /* ---------- Saison-Zeitstrahl (Woche, unten) ----------
-   Spalte = Woche (Mo–So), Feld = Tag: Spiel, Training, fällt aus, frei. Balken oben = geplante Belastung der Woche
-   (Σ Dauer × geplante Anstrengung, Spiel ohne Angabe = 8, Training = 5) im Vergleich zum Median der Saison: leicht / normal / streng. */
+   Spalte = Woche (oben Monat und Kalenderwoche), Zeile = Wochentag (links Mo–So), Feld = Tag mit Datum und Symbol:
+   Pokal = Spiel (vorbei: grün W / rot L / grau U), Ball = Unihockey-Training, Hantel = Gym/Athletik (beides: beide Symbole), schraffiert = fällt aus.
+   Balken oben = geplante Belastung der Woche (Σ Dauer × geplante Anstrengung, Spiel ohne Angabe = 8, Training = 5)
+   im Vergleich zum Median der Saison: leicht / normal / streng. */
+const TLI={
+  cup:`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V17h3v3H8v-3h3v-2.1A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V5h3V3Zm0 4H6v1a2 2 0 0 0 1 1.7V7Zm10 0v2.7A2 2 0 0 0 18 8V7h-1Z"/></svg>`,
+  ball:`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><g fill="currentColor"><circle cx="12" cy="7.6" r="1.6"/><circle cx="7.8" cy="11" r="1.6"/><circle cx="16.2" cy="11" r="1.6"/><circle cx="9.4" cy="15.8" r="1.6"/><circle cx="14.6" cy="15.8" r="1.6"/></g></svg>`,
+  gym:`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 10h2V8h3v8H4v-2H2v-4Zm20 0h-2V8h-3v8h3v-2h2v-4ZM8 6h2.5v12H8V6Zm5.5 0H16v12h-2.5V6ZM10.5 11h3v2h-3v-2Z"/></svg>`};
+const GYMRX=/gym|kraft|athletik|fitness/i;
+function sesGym(x){return GYMRX.test(x.title||"")||(x.plan||[]).some(b=>b.k==="ex"&&(b.cat||[]).some(c=>["beine","ober","rumpf","plyo"].includes(c)))}
+function sesFloor(x){if(x.kind==="spiel")return false;const P=x.plan||[];return !GYMRX.test(x.title||"")||P.some(b=>b.k!=="ex")}
 function seasonHTML(team){const today=CZW.dk(new Date()),ss=CZW.parseDk(seasonStart(today)),se=new Date(ss.getFullYear()+1,3,30);
   const weeks=[];for(let w=wstart(ss);w<=se;w=CZW.addDays(w,7)){const days=[...Array(7)].map((_,i)=>{const d=CZW.addDays(w,i),k=CZW.dk(d),L=sessionsOn(d,team).filter(x=>x.date===k);const act=L.filter(x=>!x.cancelled);
-      const ty=act.some(x=>x.kind==="spiel")?"g":act.length?"t":L.length?"x":"f";return {k,d,ty,L:act}});
+      const g=act.filter(x=>x.kind==="spiel");const ty=g.length?"g":act.length?"t":L.length?"x":"f";
+      /* Resultat des (letzten) Spiels des Tages: W / L / U aus Sicht des eigenen Teams */
+      const gr=g.map(x=>x.extra||{}).filter(e=>e.gf!=null&&e.ga!=null).pop();const res=gr?(gr.gf>gr.ga?"w":gr.gf<gr.ga?"l":"u"):"";
+      return {k,d,ty,L:act,game:g.length>0,floor:act.some(sesFloor),gym:act.some(sesGym),res,score:gr?`${gr.gf}:${gr.ga}`:""}});
     const load=days.reduce((a,x)=>a+x.L.reduce((b,y)=>b+(durOf(y)||90)*(y.planned_rpe!=null?y.planned_rpe:y.kind==="spiel"?8:5),0),0);weeks.push({w,days,load})}
   const nz=weeks.map(x=>x.load).filter(v=>v>0).sort((a,b)=>a-b);const med=nz.length?nz[Math.floor(nz.length/2)]:0;
   const cls=v=>!v?"lv-0":v<med*.75?"lv-1":v>med*1.25?"lv-3":"lv-2";const curW=CZW.dk(wstart(new Date()));
   const games=weeks.flatMap(x=>x.days).filter(x=>x.ty==="g"),gp=games.filter(x=>x.k<today).length,ws=weeks.findIndex(x=>CZW.dk(x.w)===curW);
+  const won=games.filter(x=>x.res==="w").length,lost=games.filter(x=>x.res==="l").length;
   const mon=["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];const sel=CZW.dk(UI.week);
-  const tip=x=>x.L.length?x.L.map(y=>`${y.start_time||""} ${y.title||"Training"}`).join(", "):x.ty==="x"?"fällt aus":"frei";
-  return `<section class="card tl"><header><h2>Saison ${ss.getFullYear()}/${String(ss.getFullYear()+1).slice(2)}</h2><span class="hint">${ws>=0?`Woche ${ws+1} von ${weeks.length} · `:""}${games.length?`${gp} von ${games.length} Spielen gespielt`:"noch keine Spiele"}</span></header>
-    <div class="tlscroll" id="tlScroll"><div class="tlgrid">${weeks.map(x=>{const k=CZW.dk(x.w),first=x.days.find(y=>y.d.getDate()<=7&&y.d.getDate()>=1&&y.d.getDay()===1)||x.days.find(y=>y.d.getDate()===1);
+  const tip=x=>x.L.length?x.L.map(y=>`${y.start_time||""} ${y.title||"Training"}${y.kind==="spiel"&&(y.extra||{}).res?" "+y.extra.res:""}`).join(", "):x.ty==="x"?"fällt aus":"frei";
+  const cell=y=>{const past=y.k<today;const ic=y.game?(y.res&&past?`<b class="tlr">${{w:"W",l:"L",u:"U"}[y.res]}</b>`:`<i class="tli cup">${TLI.cup}</i>`):"";
+    const ic2=(y.floor?`<i class="tli ball">${TLI.ball}</i>`:"")+(y.gym?`<i class="tli gym">${TLI.gym}</i>`:"");
+    return `<span class="tld d-${y.ty}${y.res&&past?" r-"+y.res:""}${past?" past":""}${y.k===today?" td":""}" title="${esc(DAYN[y.d.getDay()]+" "+fmtD(y.d)+": "+tip(y))}"><span class="tln">${y.d.getDate()}</span><span class="tlic${y.game&&ic2?" two":""}">${ic}${y.game?"":ic2}</span></span>`};
+  return `<section class="card tl"><header><h2>Saison ${ss.getFullYear()}/${String(ss.getFullYear()+1).slice(2)}</h2><span class="hint"><span>${ws>=0?`Woche ${ws+1} von ${weeks.length} · `:""}${games.length?`${gp} von ${games.length} Spielen gespielt`:"noch keine Spiele"}</span>${won+lost?` · <b class="tlwin">${won} W</b> <b class="tlloss">${lost} L</b>`:""}</span></header>
+    <div class="tlwrap"><div class="tlw tlhead" aria-hidden="true"><span class="tlm"></span><span class="tlkw">KW</span><span class="tlb"></span>${[1,2,3,4,5,6,0].map(i=>`<span class="tldn">${DAYN[i]}</span>`).join("")}</div>
+    <div class="tlscroll" id="tlScroll"><div class="tlgrid">${weeks.map(x=>{const k=CZW.dk(x.w);
       return `<button type="button" class="tlw ${cls(x.load)}${k===curW?" now":""}${k===sel?" sel":""}" data-tlw="${k}" title="KW ${isoWeek(x.w)} · ${fmtD(x.w)}" aria-label="KW ${isoWeek(x.w)} ab ${fmtD(x.w)}">
-        <span class="tlm">${x.days.some(y=>y.d.getDate()===1)||k===CZW.dk(wstart(ss))?esc(mon[(x.days.find(y=>y.d.getDate()===1)||x.days[0]).d.getMonth()]):""}</span><span class="tlb"></span>
-        ${x.days.map(y=>`<span class="tld d-${y.ty}${y.k===today?" td":""}" title="${esc(DAYN[y.d.getDay()]+" "+fmtD(y.d)+": "+tip(y))}"></span>`).join("")}</button>`}).join("")}</div></div>
-    <p class="tlleg"><span class="tld d-g"></span>Spiel <span class="tld d-t"></span>Training <span class="tld d-f"></span>frei <span class="tld d-x"></span>fällt aus · Woche: <span class="tlb lv-1"></span>leicht <span class="tlb lv-2"></span>normal <span class="tlb lv-3"></span>streng · Woche antippen = öffnen</p></section>`}
+        <span class="tlm">${x.days.some(y=>y.d.getDate()===1)||k===CZW.dk(wstart(ss))?esc(mon[(x.days.find(y=>y.d.getDate()===1)||x.days[0]).d.getMonth()]):""}</span><span class="tlkw">${isoWeek(x.w)}</span><span class="tlb"></span>
+        ${x.days.map(cell).join("")}</button>`}).join("")}</div></div></div>
+    <p class="tlleg"><span class="lg"><i class="tli cup">${TLI.cup}</i>Spiel</span><span class="lg"><b class="tlr lgw">W</b><b class="tlr lgl">L</b>gewonnen / verloren</span><span class="lg"><i class="tli ball">${TLI.ball}</i>Unihockey-Training</span><span class="lg"><i class="tli gym">${TLI.gym}</i>Gym / Athletik</span><span class="lg"><span class="tld d-x mini"></span>fällt aus</span>
+      <span class="lg">Woche: <span class="tlb lv-1"></span>leicht <span class="tlb lv-2"></span>normal <span class="tlb lv-3"></span>streng</span><span class="lg">Woche antippen = öffnen</span></p></section>`}
 function newSessionDlg(date){const teams=myTeams();const t0=UI.team!=="all"?UI.team:teams[0].id;
   dlg(`<h2>Training, Spiel oder Lehrgang</h2><p class="hint">Einmalig (Zusatztraining, Spiel, Lehrgang, Termin) oder wiederkehrend: wöchentlich, alle 2 Wochen oder monatlich.</p>
     <div class="form"><div class="chips" role="radiogroup" aria-label="Art"><button type="button" class="chip" data-kind="training" aria-pressed="true">Training</button><button type="button" class="chip" data-kind="spiel" aria-pressed="false">Spiel</button><button type="button" class="chip" data-kind="lehrgang" aria-pressed="false">Lehrgang</button></div><label>Team<select data-f="team">${teams.map(t=>`<option value="${esc(t.id)}" ${t.id===t0?"selected":""}>${esc(t.name)}</option>`).join("")}</select></label>
