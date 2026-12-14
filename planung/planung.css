@@ -221,8 +221,8 @@ body.present .wrap{max-width:none;padding-top:max(16px,env(safe-area-inset-top,0
 .rec ul{margin:6px 0 0;padding-left:18px;font-size:.88rem}.rec ul.warn{color:var(--warn)}
 p.over{margin:0;font-size:.88rem;font-weight:600;color:var(--warn)}
 .rec.lv4{border-color:#7A4FC2}
-.ses.game{border-left-color:#d93b3b;background:color-mix(in srgb,#d93b3b 8%,var(--bg))}
-.tag.game{background:#ffe1e1;color:#7a0d0d}
+.ses.game{border-left-color:#e0602f;background:color-mix(in srgb,#e0602f 9%,var(--bg))}
+.tag.game{background:#ffe6d9;color:#8a3500}
 .day .dn .sh{display:none}
 @media (min-width:901px) and (max-width:1280px){.day .dn .lg{display:none}.day .dn .sh{display:inline}}
 .day header{flex-wrap:wrap;min-width:0}
@@ -439,3 +439,6 @@ details.club>summary::-webkit-details-marker{display:none}details.club>summary .
 .absl{margin:6px 0 10px;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,#d9534a 10%,transparent);border:1px solid color-mix(in srgb,#d9534a 35%,transparent)}
 .absl ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
 .pr.abs{opacity:.6}
+/* Farbsprache (überall gleich): grün = gut/frei/passt, gelb = beobachten/normal, orange = Achtung/Spiel, rot = handeln/streng/fehlt, blau = Training */
+.colleg{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px 14px;margin:0;padding:0;list-style:none}
+.colleg li{display:flex;align-items:center;gap:8px}.colleg i{flex:none;width:14px;height:14px;border-radius:4px;display:inline-block}
