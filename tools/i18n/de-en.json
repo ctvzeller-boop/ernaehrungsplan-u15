@@ -2660,5 +2660,13 @@
  "Dein Feedback": "Your feedback",
  "✎ Schreiben": "✎ Write",
  "✓ Freigegeben": "✓ Released",
- "✎ Entwurf": "✎ Draft"
+ "✎ Entwurf": "✎ Draft",
+ "Noch kein Team. Ein Team kann ein Leistungszentrum, ein Vereinsteam, eine Auswahl eines Verbands oder eine Trainingsgruppe sein. Mehrere Coaches können dasselbe Team planen.": "No team yet. A team can be a performance centre, a club team, a federation selection or a training group. Several coaches can plan the same team.",
+ "Verband": "Federation",
+ "Verein, Verband oder andere Gruppe": "Club, federation or other group",
+ "z. B. UHC Davos, UVSGA, Auswahl GR": "e.g. UHC Davos, UVSGA, GR selection",
+ "Tipp: Teamnamen antippen, um das Team zu bearbeiten und einer Gruppe zuzuordnen (Verein, Verband wie UVSGA oder andere Gruppe).": "Tip: tap a team name to edit the team and assign it to a group (club, federation such as UVSGA or another group).",
+ "Die Gruppe wird erst mit SQL-Teil 14 gespeichert (⚙ Einstellungen).": "The group is only saved with SQL part 14 (⚙ Settings).",
+ "Neues Team in dieser Gruppe": "New team in this group",
+ "Neues Team ohne Gruppe": "New team without a group"
 }

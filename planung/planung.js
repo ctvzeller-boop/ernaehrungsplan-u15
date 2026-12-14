@@ -7,7 +7,7 @@ const SB_URL="https://momvxwtwrciwrkepkeig.supabase.co",SB_KEY="sb_publishable_m
 const UI_KEY="cz-planung-ui";
 const DAYN=["So","Mo","Di","Mi","Do","Fr","Sa"],DAYL=["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"];
 const WDORDER=[1,2,3,4,5,6,0];
-const KINDS=[["rlz","Leistungszentrum"],["auswahl","Auswahl"],["verein","Verein"],["team","Team"],["gruppe","Gruppe"]];
+const KINDS=[["rlz","Leistungszentrum"],["auswahl","Auswahl"],["verein","Verein"],["verband","Verband"],["team","Team"],["gruppe","Gruppe"]];
 const KINDN=Object.fromEntries(KINDS);
 const PHASES=[["vorbereitung","Vorbereitung"],["saison","Saison (Spiele)"],["off","Off-Season / Übergang"]];
 /* Kategorien der Unihockey-Übungen (Filter wie bei den Gym-Übungen) */
@@ -277,11 +277,13 @@ async function addPlayer(tid,pid){if(D.tp.some(x=>x.team_id===tid&&x.player_id==
 async function removePlayer(tid,pid){if(!confirm(pname(pid)+" aus «"+teamById(tid).name+"» entfernen?"))return false;const r=await sb.from("team_players").delete().eq("team_id",tid).eq("player_id",pid);
   if(r.error){alert(r.error.message);return false}D.tp=D.tp.filter(x=>!(x.team_id===tid&&x.player_id===pid));return true}
 async function updTeam(tid,v){const t=teamById(tid);Object.assign(t,v);const r=await sb.from("teams").update(v).eq("id",tid);if(r.error)toast("Nicht gespeichert: "+r.error.message);else toast("gespeichert ✓")}
-function newTeamDlg(){dlg(`<h2>Neues Team</h2><div class="form"><label>Name<input data-f="name" placeholder="z. B. RLZ Davos, U16, Montagsgruppe"></label>
+function newTeamDlg(group){group=group||"";dlg(`<h2>Neues Team</h2><div class="form"><label>Name<input data-f="name" placeholder="z. B. RLZ Davos, U16, Montagsgruppe"></label>
+     ${groupField(group)}
      <label>Art<select data-f="kind">${KINDS.map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join("")}</select></label></div>
      <div class="acts"><button type="button" class="btn primary" data-ok>Anlegen</button></div>`,d=>{
     d.querySelector("[data-ok]").addEventListener("click",async()=>{const name=d.querySelector("[data-f=name]").value.trim();if(!name)return;
       const t={id:uid(),name,kind:d.querySelector("[data-f=kind]").value,color:COLORS[myTeams().length%COLORS.length],phase:"saison",created_by:me.id};
+      const club=d.querySelector("[data-f=club]").value.trim();if(club&&(SQLV>=14||DEMO))t.lines={club};
       const r=await sb.from("teams").insert(t);if(r.error){alert("Konnte das Team nicht anlegen: "+r.error.message);return}
       D.teams.push(t);if(!D.tc.some(x=>x.team_id===t.id&&x.coach_id===me.id))D.tc.push({team_id:t.id,coach_id:me.id});OPEN.add(t.id);saveOpen();d.close();location.hash="#teams";render()})})}
 /* ---------- Spiele einer Mannschaft von swissunihockey.ch (Coach) ----------
@@ -303,19 +305,22 @@ async function importGames(t,silent){const su=t&&(t.lines||{}).su;if(!su)return;
   if(!silent)toast(out.length?out.length+" Spiele geladen ✓":"Keine Spiele gefunden")}
 /* beim Öffnen: verbundene Teams höchstens alle 12 h still aktualisieren */
 async function autoImportGames(){for(const t of myTeams()){const su=(t.lines||{}).su;if(su&&(!su.t||Date.now()-su.t>12*36e5))await importGames(t,true)}}
-/* Teams nach Verein gruppiert (Verein auf- und zuklappbar); ohne Vereine eine einfache Liste */
+/* Gruppe eines Teams: Verein, Verband (z. B. UVSGA), Auswahl oder jede andere Gruppe – gespeichert in teams.lines.club */
+function groupField(v){const L=[...new Set(myTeams().map(clubOf).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"de"));
+  return `<label>Gruppe <span class="hint">Verein, Verband oder andere Gruppe</span><input data-f="club" list="clubList" value="${esc(v||"")}" placeholder="z. B. UHC Davos, UVSGA, Auswahl GR"></label><datalist id="clubList">${L.map(c=>`<option value="${esc(c)}">`).join("")}</datalist>`}
+/* Teams nach Gruppe (Verein, Verband …) gruppiert, auf- und zuklappbar, mit «+» für ein neues Team der Gruppe; ohne Gruppen eine einfache Liste */
 function clubsHTML(teams){const by=new Map();teams.forEach(t=>{const c=clubOf(t);if(!by.has(c))by.set(c,[]);by.get(c).push(t)});
   const keys=[...by.keys()].sort((a,b)=>!a?1:!b?-1:a.localeCompare(b,"de"));
-  if(keys.length===1&&!keys[0])return `<p class="hint">Tipp: Teamnamen antippen, um das Team zu bearbeiten und einem Verein zuzuordnen.</p><div class="teams">${teams.map(teamHTML).join("")}</div>`;
-  return keys.map(k=>`<details class="club" data-club="${esc(k)}" ${CLUBX.has(k)?"":"open"}><summary><b>${esc(k||"Ohne Verein")}</b><span class="hint">${by.get(k).length} ${by.get(k).length===1?"Team":"Teams"}</span><span class="chev" aria-hidden="true">›</span></summary><div class="teams">${by.get(k).map(teamHTML).join("")}</div></details>`).join("")}
-/* Team bearbeiten: Name, Verein, Art, Saisonphase, Farbe */
-function teamEditDlg(tid){const t=teamById(tid);if(!t)return;const clubs=[...new Set(myTeams().map(clubOf).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"de"));let color=t.color||COLORS[0];
+  if(keys.length===1&&!keys[0])return `<p class="hint">Tipp: Teamnamen antippen, um das Team zu bearbeiten und einer Gruppe zuzuordnen (Verein, Verband wie UVSGA oder andere Gruppe).</p><div class="teams">${teams.map(teamHTML).join("")}</div>`;
+  return keys.map(k=>`<details class="club" data-club="${esc(k)}" ${CLUBX.has(k)?"":"open"}><summary><b>${esc(k||"Ohne Gruppe")}</b><span class="hint">${by.get(k).length} ${by.get(k).length===1?"Team":"Teams"}</span><button type="button" class="grpadd" data-act="new-team" data-club="${esc(k)}" aria-label="${k?"Neues Team in dieser Gruppe":"Neues Team ohne Gruppe"}" title="${k?"Neues Team in dieser Gruppe":"Neues Team ohne Gruppe"}">+</button><span class="chev" aria-hidden="true">›</span></summary><div class="teams">${by.get(k).map(teamHTML).join("")}</div></details>`).join("")}
+/* Team bearbeiten: Name, Gruppe, Art, Saisonphase, Farbe */
+function teamEditDlg(tid){const t=teamById(tid);if(!t)return;let color=t.color||COLORS[0];
   dlg(`<h2>Team bearbeiten</h2><div class="form"><label>Name<input data-f="name" value="${esc(t.name)}"></label>
-    <label>Verein<input data-f="club" list="clubList" value="${esc(clubOf(t))}" placeholder="z. B. HC Rychenberg Winterthur"></label><datalist id="clubList">${clubs.map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
+    ${groupField(clubOf(t))}
     <div class="row2"><label>Art<select data-f="kind">${KINDS.map(([k,n])=>`<option value="${k}" ${t.kind===k?"selected":""}>${esc(n)}</option>`).join("")}</select></label>
     <label>Saisonphase<select data-f="phase">${PHASES.map(([k,n])=>`<option value="${k}" ${(t.phase||"saison")===k?"selected":""}>${esc(n)}</option>`).join("")}</select></label></div>
     <fieldset><legend>Farbe</legend><div class="colors">${COLORS.map(c=>`<button type="button" class="cbtn" data-c="${c}" style="background:${c}" aria-pressed="${color===c}" aria-label="Farbe ${c}"></button>`).join("")}</div></fieldset></div>
-    ${SQLV<14&&!DEMO?`<p class="hint">Der Verein wird erst mit SQL-Teil 14 gespeichert (⚙ Einstellungen).</p>`:""}
+    ${SQLV<14&&!DEMO?`<p class="hint">Die Gruppe wird erst mit SQL-Teil 14 gespeichert (⚙ Einstellungen).</p>`:""}
     <div class="acts"><button type="button" class="btn primary" data-ok>Speichern</button></div>`,d=>{const v=k=>d.querySelector(`[data-f=${k}]`);
     d.querySelectorAll("[data-c]").forEach(b=>b.addEventListener("click",()=>{color=b.dataset.c;d.querySelectorAll("[data-c]").forEach(x=>x.setAttribute("aria-pressed",x===b))}));
     d.querySelector("[data-ok]").addEventListener("click",async()=>{const name=v("name").value.trim()||t.name;const club=v("club").value.trim();
@@ -383,7 +388,7 @@ function pickPlayersDlg(tid){const t=teamById(tid),cur=new Set(teamPlayers(tid))
 function viewTeams(openId){if(openId){OPEN.add(openId);saveOpen()}const teams=myTeams(),mine=myTeamIds();const other=D.teams.filter(t=>!mine.has(t.id));
   const assigned=new Set(D.tp.filter(x=>mine.has(x.team_id)).map(x=>x.player_id));const free=D.players.filter(p=>!assigned.has(p.player_id)).sort((a,b)=>(a.name||"").localeCompare(b.name||"","de"));
   main().innerHTML=tabs("teams")+`<div class="bar"><div class="btnrow"><button type="button" class="btn primary sm" data-act="new-team">+ Team</button>${teams.length?`<button type="button" class="btn sm" data-act="open-all">Alle aufklappen</button><button type="button" class="btn sm" data-act="close-all">Alle zuklappen</button>`:""}</div></div>
-   ${teams.length?clubsHTML(teams):`<section class="card"><p class="empty">Noch kein Team. Ein Team kann ein Leistungszentrum, ein Vereinsteam oder eine Trainingsgruppe sein. Mehrere Coaches können dasselbe Team planen.</p></section>`}
+   ${teams.length?clubsHTML(teams):`<section class="card"><p class="empty">Noch kein Team. Ein Team kann ein Leistungszentrum, ein Vereinsteam, eine Auswahl eines Verbands oder eine Trainingsgruppe sein. Mehrere Coaches können dasselbe Team planen.</p></section>`}
    ${teams.length&&free.length?`<section class="card"><header><h2>Ohne Team <span class="cnt">${free.length}</span></h2><span class="hint">Registrierte Spieler, die in keinem deiner Teams sind</span></header>
      <ul class="freel">${free.map(p=>`<li>${dot(stOf(p.player_id).z)}<span class="pn">${esc(p.name||p.email)}</span><select data-assign="${esc(p.player_id)}" aria-label="Team zuweisen"><option value="">Team zuweisen …</option>${teams.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select></li>`).join("")}</ul></section>`:""}
    ${other.length?`<section class="card"><header><h2>Andere Teams</h2></header><p class="hint">Teams anderer Coaches. Möchtest du mitplanen? Ein Coach des Teams kann dich hinzufügen.</p>
@@ -400,7 +405,7 @@ function viewTeams(openId){if(openId){OPEN.add(openId);saveOpen()}const teams=my
   m.querySelectorAll("[data-addcoach]").forEach(sel=>sel.addEventListener("change",async()=>{const tid=sel.dataset.addcoach,cid=sel.value;if(!cid)return;const r=await sb.from("team_coaches").insert({team_id:tid,coach_id:cid});
     if(r.error){alert("Konnte den Coach nicht hinzufügen: "+r.error.message);return}D.tc.push({team_id:tid,coach_id:cid});viewTeams()}));
   m.onclick=async e=>{const b=e.target.closest("[data-act]");if(!b||!m.contains(b))return;const a=b.dataset.act,tid=b.dataset.tid;
-    if(a==="new-team")newTeamDlg();
+    if(a==="new-team"){e.preventDefault();newTeamDlg(b.dataset.club)}
     else if(a==="open-all"){teams.forEach(t=>OPEN.add(t.id));CLUBX.clear();saveOpen();viewTeams()}else if(a==="close-all"){OPEN.clear();saveOpen();viewTeams()}
     else if(a==="pick")pickPlayersDlg(tid);
     else if(a==="addp"){if(await addPlayer(tid,b.dataset.pid)){viewTeams();const i=main().querySelector(`[data-psearch="${tid}"]`);i&&i.focus()}}
