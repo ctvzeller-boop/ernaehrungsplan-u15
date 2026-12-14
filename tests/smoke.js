@@ -140,7 +140,7 @@ for(const lang of ['de','en']){
     if(!await p.evaluate(()=>document.querySelectorAll('#main .tsplit .tgrp').length===2))errs.push(`[planung/${lang}] Teams einteilen fehlt`);
     /* Linien: Spieler antippen und auf Position setzen, System wechseln */
     await go(p,O+'planung/?demo=normal#linien');await p.waitForTimeout(700);
-    await p.click('#clearL');await p.waitForTimeout(200);await p.click('.bp b >> nth=0');await p.click('[data-line="0"][data-slot="C"] circle',{force:true});await p.waitForTimeout(200);
+    await p.click('#clearL');await p.waitForTimeout(200);await p.click('.bp b >> nth=0');await p.$eval('[data-line="0"][data-slot="C"]',e=>e.scrollIntoView({block:'center'}));await p.click('[data-line="0"][data-slot="C"] circle',{force:true});await p.waitForTimeout(200);
     await p.click('[data-sys=M]');await p.waitForTimeout(200);await snap(p,lang,'planung-linien');
     if(!await p.evaluate(()=>{const t=myTeams().find(x=>x.id===UI.team)||myTeams().sort((a,b)=>teamPlayers(b.id).length-teamPlayers(a.id).length)[0];return t.lines.system==='M'&&!!t.lines.lines[0].C}))errs.push(`[planung/${lang}] Linien: Spieler nicht gesetzt`);
     /* Simulation: erfundene Daten, Empfehlungen für alle Szenarien */

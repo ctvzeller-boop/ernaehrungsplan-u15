@@ -1178,5 +1178,9 @@
  [
   "jeden {0}",
   "every {0}"
+ ],
+ [
+  "Ersatzgoalie: {0}",
+  "Backup goalie: {0}"
  ]
 ]

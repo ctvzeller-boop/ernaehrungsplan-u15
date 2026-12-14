@@ -2287,7 +2287,6 @@
  "Flügel": "Wing",
  "Stürmer": "Forward",
  "2 Verteidiger, 1 Center, 2 Flügel": "2 defenders, 1 centre, 2 wings",
- "wie 2:1:2, linker Flügel tiefer, linker Verteidiger höher – verbunden ein W": "like 2:1:2, left wing deeper, left defender higher – connected they form a W",
  "2 Verteidiger, 2 Center, 1 Stürmer": "2 defenders, 2 centres, 1 forward",
  "1 Point-Verteidiger, 2 Center, 2 Flügel": "1 point defender, 2 centres, 2 wings",
  "Flügel links": "Left wing",
@@ -2297,7 +2296,6 @@
  "Verteidiger links": "Left defender",
  "Verteidiger rechts": "Right defender",
  "Point-Verteidiger": "Point defender",
- "Unihockeyfeld, eigene Hälfte": "Floorball rink, own half",
  "Nur für Coaches sichtbar.": "Only visible to coaches.",
  "Mögliche Positionen": "Possible positions",
  "Bevorzugte Position": "Preferred position",
@@ -2342,5 +2340,10 @@
  "vierten": "fourth",
  "letzten": "last",
  "Goalietraining": "Goalie training",
- "Leistungstest": "Fitness test"
+ "Leistungstest": "Fitness test",
+ "2 Verteidiger, 1 Center, 2 Flügel, versetzt: links Flügel hoch, Center und Verteidiger tief; rechts Flügel und Verteidiger dazwischen – verbunden ein M": "2 defenders, 1 centre, 2 wings, staggered: left wing high, centre and defender low; right wing and defender in between – connected they form an M",
+ "Unihockeyfeld": "Floorball rink",
+ "Ersatzgoalie": "Backup goalie",
+ "+ Ersatzgoalie": "+ Backup goalie",
+ "Der Goalie steht in jeder Linie unten im Tor (G).": "The goalie is in every line, in the goal at the bottom (G)."
 }
