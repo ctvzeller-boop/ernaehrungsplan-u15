@@ -111,7 +111,9 @@ function todayHTML(){if(!TODAY.t)return `<div class="card today"><h2>Heute</h2><
       <small>${x.players.length-x.abs.length} Spieler${x.abs.length?` · <span class="tg off">${x.abs.length} abgemeldet</span>`:""}${red.length?` · <span class="tg warn">${red.length} rot/orange</span>`:""}</small></span><span aria-hidden="true">›</span></a></li>`};
   const next=ev.slice(0,3),game=ev.find(x=>x.kind==="spiel");
   const reds=players.filter(p=>zOf(p.player_id)==="r").slice(0,6);
-  return `<div class="card today"><h2>Heute</h2>
+  /* Titel: «Heute», wenn heute etwas ansteht, sonst «Als Nächstes» (die Einträge zeigen das Datum) */
+  const hasToday=ev.some(x=>x.d===today);
+  return `<div class="card today"><h2>${hasToday?"Heute":"Als Nächstes"}</h2>${!hasToday&&next.length?`<p class="hint">Heute steht nichts an.</p>`:""}
     ${next.length?`<ul class="tdl">${next.map(row).join("")}${game&&!next.includes(game)?row(game):""}</ul>`:`<p class="hint">In den nächsten 7 Tagen sind keine Trainings geplant. <a href="../planung/#trainings">Training anlegen</a></p>`}
     ${reds.length?`<p class="tdr"><b>Handeln:</b> ${reds.map(p=>`<button type="button" class="lnk" data-pl="${esc(p.player_id)}">${esc(pname(p))}</button>`).join(", ")}</p>`:""}
     ${(()=>{const A=TODAY.ev.flatMap(x=>x.abs.map(a=>({a,x}))).slice(0,4);return A.length?`<p class="tdr"><b>Abgemeldet:</b> ${A.map(({a,x})=>`${esc(nm(a.player_id))} <span class="hint">(${esc(ABSNS[a.reason]||a.reason)}, ${esc(x.n||"Training")})</span>`).join(" · ")}</p>`:""})()}</div>`}

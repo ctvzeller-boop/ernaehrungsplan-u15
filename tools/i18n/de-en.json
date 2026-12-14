@@ -2681,5 +2681,10 @@
  "Art des neuen Teams": "Type of the new team",
  "Gruppe anlegen": "Create group",
  "Bitte einen Namen für die Gruppe eingeben.": "Please enter a name for the group.",
- "Wähle mindestens ein bestehendes Team oder gib ein neues Team ein.": "Select at least one existing team or enter a new team."
+ "Wähle mindestens ein bestehendes Team oder gib ein neues Team ein.": "Select at least one existing team or enter a new team.",
+ "Heute steht nichts an.": "Nothing on today.",
+ "gewonnen / verloren": "won / lost",
+ "KW": "Wk",
+ "Woche:": "Week:",
+ "Woche antippen = öffnen": "Tap a week = open"
 }

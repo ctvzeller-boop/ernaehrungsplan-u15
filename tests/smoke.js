@@ -259,8 +259,15 @@ for(const lang of ['de','en']){
       await p.click('#dlg [data-ok]');await p.waitForTimeout(700);
       if(!await p.evaluate(()=>document.querySelectorAll('details.club[data-club="UVSGA"] details.team').length===2))errs.push(`[planung/${lang}] Neue Gruppe nicht angelegt`)}
     else errs.push(`[planung/${lang}] «+ Gruppe» fehlt`);
+    /* Team direkt im Dialog «Team bearbeiten» löschen */
+    {const n0=await p.evaluate(()=>D.teams.length);
+      await p.click('details.club[data-club="UVSGA"] details.team:has-text("U18 Auswahl") .tnm');await p.waitForTimeout(200);
+      if(!await tryClick(p,'#dlg [data-del]'))errs.push(`[planung/${lang}] «Team löschen» fehlt im Dialog`);
+      else{await p.waitForTimeout(500);if(!await p.evaluate(n=>D.teams.length===n-1&&!D.teams.some(t=>t.name==='U18 Auswahl'),n0))errs.push(`[planung/${lang}] Team nicht gelöscht`)}}
     await p.evaluate(()=>location.hash='#woche');await p.waitForTimeout(400);await snap(p,lang,'planung-saison');
     if(!await p.evaluate(()=>document.querySelectorAll('.tl .tlw').length>30&&!!document.querySelector('.tl .tlw.now')&&!!document.querySelector('.tl .tld.d-g')))errs.push(`[planung/${lang}] Saison-Zeitstrahl fehlt`);
+    /* Zeitstrahl: Datum in jedem Feld, Wochentage links, KW oben, Symbole für Spiel / Training */
+    if(!await p.evaluate(()=>document.querySelectorAll('.tl .tlhead .tldn').length===7&&!!document.querySelector('.tl .tlw .tlkw')&&!!document.querySelector('.tl .tld .tln')&&!!document.querySelector('.tl .tld.d-g .tli.cup')&&!!document.querySelector('.tl .tld .tli.ball')))errs.push(`[planung/${lang}] Zeitstrahl: Datum, Wochentage oder Symbole fehlen`);
     /* Simulation: erfundene Daten, Empfehlungen für alle Szenarien */
     for(const sc of ['normal','spiel','muede','spike']){await go(p,O+'planung/?demo='+sc+'#woche');await p.waitForTimeout(700);
       if(!await p.evaluate(()=>!!document.querySelector('.demo-ban')&&document.querySelectorAll('.ses').length>=5))errs.push(`[planung/${lang}] Simulation ${sc} leer`)}
