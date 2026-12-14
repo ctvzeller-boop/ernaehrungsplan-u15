@@ -1398,5 +1398,9 @@
  [
   "{0} Spieler · {1}",
   "{0} players · {1}"
+ ],
+ [
+  "Bis zum Schluss geschafft ({0})",
+  "Made it to the end ({0})"
  ]
 ]

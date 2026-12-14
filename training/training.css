@@ -579,3 +579,10 @@ body.chal-open{overflow:hidden}
 .chacts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:auto}
 .chres1{font-size:1.4rem;text-align:center;margin:8px 0}.chres1 b{font-family:var(--display);font-size:2.6rem;display:block;line-height:1.1}
 .chpart{display:flex;flex-direction:column;gap:6px;font-weight:600}.chpart input{font-size:1.4rem;text-align:center;min-height:52px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+/* Bring Sally Up: Zeit eintragen */
+.chvidbig{display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:88px}
+.chtime{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0}.chtime>span:first-child{font-weight:700;font-size:1.1rem}
+.chmmss{display:flex;align-items:center;gap:6px}.chmmss b{font-family:var(--display);font-size:2.6rem}
+.chmmss input{width:92px;font-family:var(--display);font-size:2.6rem;text-align:center;border:2px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);padding:4px}
+.chtime small{color:var(--muted)}
+.chround span{border-radius:14px}

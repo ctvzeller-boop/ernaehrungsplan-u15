@@ -107,8 +107,7 @@ for(const lang of ['de','en']){
     await p.fill('#chalModal [data-chpart]','12');await p.click('#chalModal [data-chsave]');await p.waitForTimeout(300);
     const r=await p.evaluate(()=>{const e=(cur().items.find(x=>x.id==='cindy').log||[])[0];return e&&e.ch?[e.ch.r,e.ch.x,e.ch.sp.length].join():''});
     if(r!=='3,12,3')errs.push(`[workout/${lang}] Cindy-Ergebnis falsch (${r})`);
-    await p.click('[data-chal] >> nth=1');await p.click('#chalModal [data-chgo]');await p.evaluate(()=>{const it=cur().items.find(x=>x.id==='sallyup');it.run.t0-=95000;save()});
-    await p.click('#chalModal [data-chend]');await p.waitForTimeout(100);await p.click('#chalModal [data-chsave]');await p.waitForTimeout(300);
+    await p.click('[data-chal] >> nth=1');await p.fill('#chalModal [data-hm]','1');await p.fill('#chalModal [data-hs]','35');await snap(p,lang,'workout-sally');await p.click('#chalModal [data-hsave]');await p.waitForTimeout(300);
     const h=await p.evaluate(()=>{const e=(cur().items.find(x=>x.id==='sallyup').log||[])[0];return e&&e.ch?e.ch.t:0});if(h<95||h>97)errs.push(`[workout/${lang}] Sally-Up-Zeit falsch (${h})`);
     await snap(p,lang,'workout-challenges')}
   await c.close();
