@@ -2,7 +2,7 @@
    Wird nach dem CSS jeder App geladen. Symbole als Masken (Farbe = Textfarbe). */
 @media (max-width:600px){
   .appnav{position:fixed!important;top:auto!important;bottom:0;left:0;right:0;z-index:60;border-bottom:0!important;border-top:1px solid var(--line);
-    padding:4px max(6px,env(safe-area-inset-left,0px)) calc(4px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-right,0px))!important;background:var(--surface)!important;box-shadow:0 -6px 18px rgba(0,0,0,.08)}
+    padding:4px max(6px,env(safe-area-inset-left,0px)) calc(4px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-right,0px))!important;background:var(--surface)!important;box-shadow:0 -6px 18px rgba(0,0,0,.08);will-change:transform;-webkit-backface-visibility:hidden;backface-visibility:hidden}
   .appnav>div{max-width:none!important;border:0!important;background:none!important;padding:0!important;gap:0!important}
   .appnav a{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 2px 4px!important;font-size:.7rem!important;font-weight:600;border-radius:10px;min-height:52px}
   .appnav a::before{content:"";display:block;width:24px;height:24px;background:currentColor;-webkit-mask:var(--ico) center/contain no-repeat;mask:var(--ico) center/contain no-repeat}

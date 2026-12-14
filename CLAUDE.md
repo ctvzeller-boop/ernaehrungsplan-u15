@@ -21,7 +21,7 @@ Gemeinsam: `i18n.js` (Deutsch/Englisch), Supabase (Konten + Daten), Service Work
 - `shared/wellness.js/.css` – Morgen-Check, «Beschwerde melden» (Körperfigur, Schmerzskala 0–10, Warnfragen), Trainingsbewertung (RPE),
   Karte für «Heute». Schnittstelle `window.CZW`. Wird von Plan, Workout und Stats geladen.
 - `shared/heatmap.js/.css` – Muskel-Heatmap (Workout und Stats). Braucht `esc`, `exById`, `isSimpleId`, `isCardioId` der Seite.
-- `shared/appbar.css` – App-Leiste (`.appnav`): auf dem Handy (≤ 600 px) unten mit Symbolen, sonst oben. In jeder App nach dem eigenen CSS laden.
+- `shared/appbar.css` + `shared/appbar.js` – App-Leiste (`.appnav`): auf dem Handy (≤ 600 px) unten mit Symbolen, sonst oben. In jeder App nach dem eigenen CSS laden. `appbar.js` hält die Leiste unter iOS 26 am sichtbaren unteren Rand (WebKit-Fehler mit `position:fixed`).
 Die Spieler benutzen die Apps täglich, meist auf dem Handy, oft als App auf dem Homescreen.
 
 **Roadmap und geplante Erweiterungen:** `docs/ROADMAP.md` (Schritte mit Status, gleiche Nummern wie Calvins «Umsetzungsplan»). **Datenbank:** `docs/supabase.md`.
