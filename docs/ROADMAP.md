@@ -124,6 +124,7 @@ Off-Season mit 3 Wochen Steigerung. Trainings in 2+ Tagen bekommen eine Prognose
 | U1 | Übersicht Planung: 5 Reiter (Kalender, Kader, Spiel, Belastung, Übungen) mit Unterbereichen, ⚙ Einstellungen (Datenbank, swissunihockey.ch, Simulation) statt verstreuter SQL-Karten, «⋯»-Menüs für seltene Aktionen, Trainings-Filter Kommend/Vergangen/Serien, Spielerliste in den Linien als Schublade, leere Seiten mit nächstem Schritt | ✅ |
 | U2 | Teams: beim Öffnen zugeklappt, nach Verein gruppiert (auf- und zuklappbar, Verein in `teams.lines.club`), Teamname antippen = bearbeiten. Spiele: Resultate (Sieg/Niederlage) aus swissunihockey.ch, nächstes Spiel, Tabelle der Gruppe (Edge Function erlaubt `rankings`, muss neu bereitgestellt werden) | ✅ |
 | P1 | Spieler: vom Teamtraining mit Grund abmelden (Coach sieht es im Training und in der Woche), eigene Trainings mit Wiederholung eintragen (Verein ohne App). Coach: Trainingspräsenz pro Spieler (letzte 8 Wochen) in der Spielerliste (SQL-Teil 16) | ✅ |
+| U3 | App-Leiste auf dem Handy unten mit Symbolen (Start, Plan, Workout, Stats, Planung für Coaches), `shared/appbar.css`; im Plan wandert die Bereichsleiste nach oben | ✅ |
 | W1 | Workout: Kategorie «Challenges» – Bring Sally Up (Liegestütze halten, Stoppuhr bis 3:30) und Cindy (20 Min. AMRAP 5 Klimmzüge/10 Liegestütze/15 Kniebeugen, Runde antippen, Zeit pro Runde, Reste der angefangenen Runde), Ergebnis als Satz mit Bestwert und Verlauf | ✅ |
 | 22 | Taktiktafel mit Animation | offen |
 | 23 | Saisonplanung (Phasen, Blöcke, Wochenschwerpunkt) | offen |
