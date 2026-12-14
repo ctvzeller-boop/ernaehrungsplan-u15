@@ -126,7 +126,7 @@ function histCard(st){const H=readWO().hist||[];const since=Date.now()-30*864e5;
 
 function toast(t){let f=document.getElementById("czwFlash");if(!f){f=document.createElement("div");f.id="czwFlash";f.className="czw-flash";f.setAttribute("role","status");document.body.appendChild(f)}f.textContent=t;f.classList.add("on");clearTimeout(f._t);f._t=setTimeout(()=>f.classList.remove("on"),2600)}
 function render(){const st=getWel();document.getElementById("check").innerHTML=VIEW.coach?"":CZW.cardHTML();
-  document.getElementById("stats").innerHTML=loadCard(st)+recCard(st)+mentCard(st)+compCard(st)+(VIEW.coach?"":bwCard())+gymCard()+muscleCard()+histCard(st)+(VIEW.coach?"":privCard())}
+  document.getElementById("stats").innerHTML=(VIEW.coach?"":fbCard())+loadCard(st)+recCard(st)+mentCard(st)+compCard(st)+(VIEW.coach?"":bwCard())+gymCard()+muscleCard()+histCard(st)+(VIEW.coach?"":privCard())}
 /* ---------- Datenschutz: Einwilligung und Daten löschen ---------- */
 function privCard(){const c=CZW.load().consent;const ok=CZW.hasConsent();
   return `<section class="card" id="datenschutz"><header><h2>Datenschutz</h2></header>
@@ -142,7 +142,16 @@ document.getElementById("stats").addEventListener("click",e=>{const t=e.target;
   if(t.closest("#bwSave"))bwSave();
   if(t.closest("#privOk"))CZW.openConsent(render);
   if(t.closest("#privWipe")&&confirm("Alle Morgen-Checks, Beschwerden und Bewertungen auf diesem Gerät und in deinem Konto löschen? Das kann nicht rückgängig gemacht werden."))CZW.wipe().then(render)});
-document.addEventListener("czw-change",()=>setTimeout(render,0));
+document.addEventListener("czw-change",()=>setTimeout(render,0));document.addEventListener("czw-team",()=>setTimeout(render,0));
+/* Feedbacks vom Coach zu Lehrgängen (nur sichtbar, wenn der Coach sie freigegeben hat) und das eigene Selbstfeedback */
+function fbCard(){const F=CZW.feedbacks?CZW.feedbacks():[];const co=F.filter(f=>f.kind==="coach").sort((a,b)=>(b.date||"").localeCompare(a.date||""));const me=F.filter(f=>f.kind==="post");
+  if(!co.length&&!me.length)return "";const dt=d=>d?CZW.campDate(d,{day:"numeric",month:"long",year:"numeric"}):"";
+  const sids=[...new Set([...co,...me].map(f=>f.sid))];
+  return `<section class="card" id="feedbacks"><header><h2>Feedbacks</h2></header><p class="hint">Was dir deine Trainer nach Lehrgängen geschrieben haben – und dein eigenes Feedback.</p>
+    ${sids.map(sid=>{const c=co.find(f=>f.sid===sid),p=me.find(f=>f.sid===sid),f=c||p;const pd=(p&&p.data)||{};
+      return `<article class="fbitem"><div class="fbh"><b>${esc(f.title)}</b><small>${dt(f.date)}${f.team?" · "+esc(f.team):""}</small></div>
+        ${c?`<div class="fbco"><span class="fbl">💬 Vom Coach</span>${CZW.coachFbHTML(c)}</div>`:`<p class="hint">Das Feedback deiner Trainer folgt noch.</p>`}
+        ${p?`<details class="fbme"><summary>Dein Selbstfeedback${pd.self?` · ${esc(pd.self)}/5`:""}</summary>${[["Wie es dir gegangen ist",pd.selfTxt],["Stärken",pd.str],["Woran arbeiten",pd.weak]].filter(x=>x[1]).map(([t,x])=>`<div class="czw-fbs"><b>${esc(t)}</b><p data-noi18n>${esc(x)}</p></div>`).join("")}</details>`:""}</article>`}).join("")}</section>`}
 addEventListener("pageshow",()=>{if(!VIEW.coach||VIEW.wel)render()});
 /* Anmeldung (für die Synchronisation und die Coach-Ansicht) */
 const QP=new URLSearchParams(location.search);
