@@ -53,7 +53,8 @@ async function ctx(b,lang,DB,vp){const c=await b.newContext({viewport:vp||{width
 const watch=(p,app,lang)=>{p.on('pageerror',e=>errs.push(`[${app}/${lang}] ${e.message}`));p.on('dialog',d=>d.accept())};
 /* goto/reload: auf «commit» warten, dann bis die Seite fertig ist (domcontentloaded hängt mit route() in Playwright manchmal) */
 const go=async(p,url)=>{await p.goto(url,{waitUntil:'commit'});await p.waitForFunction(()=>document.readyState==='complete',null,{timeout:15000})};
-const tryClick=async(p,sel)=>{try{await p.click(sel,{timeout:2000});await p.waitForTimeout(300);return true}catch(e){return false}};
+/* Element zuerst in die Bildschirmmitte holen (die App-Leiste unten kann es sonst verdecken) */
+const tryClick=async(p,sel)=>{try{await p.$eval(sel,e=>e.scrollIntoView({block:'center'})).catch(()=>{});await p.click(sel,{timeout:2000});await p.waitForTimeout(300);return true}catch(e){return false}};
 (async()=>{const b=await chromium.launch();
 for(const lang of ['de','en']){
   /* Plan */
