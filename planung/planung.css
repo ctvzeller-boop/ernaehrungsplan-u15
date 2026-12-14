@@ -406,3 +406,23 @@ details.ldet .slot{cursor:pointer}
 .tld.d-t{background:#3b7dd8}.tld.d-g{background:#e0602f}.tld.d-f{background:color-mix(in srgb,var(--line) 60%,transparent)}.tld.d-x{background:repeating-linear-gradient(45deg,#999 0 2px,transparent 2px 4px)}
 .tld.td{outline:2px solid var(--ink);outline-offset:1px}
 .tlleg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:.78rem;color:var(--muted);margin:6px 0 0}.tlleg .tld,.tlleg .tlb{display:inline-block;vertical-align:middle;margin-right:2px}
+/* Bereiche: Unterbereiche, Einstellungen, «⋯»-Menü */
+.tabs a.gear{margin-left:auto;padding:7px 12px}
+.subtabs{display:flex;gap:4px;margin:-4px 0 12px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.subtabs a{flex:none;padding:8px 12px;color:var(--muted);font-weight:600;text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px}
+.subtabs a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--accent)}
+details.more{position:relative;display:inline-block}
+details.more>summary{list-style:none;cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:4px 12px;font-weight:700;line-height:1.4}
+details.more>summary::-webkit-details-marker{display:none}
+details.more .menu{position:absolute;right:0;top:calc(100% + 4px);z-index:20;min-width:200px;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:4px}
+details.more .menu button{text-align:left;border:0;background:none;color:var(--ink);padding:10px 12px;border-radius:8px;font:inherit;cursor:pointer}
+details.more .menu button:hover{background:var(--bg)}details.more .menu button.danger{color:#c2412d}
+.sqlb{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;border-left:4px solid #d9a514}.sqlb p{margin:0}
+.emptyc{border-style:dashed}.emptyc p{margin:0 0 8px}.emptyh{margin-top:10px}
+.sqll{list-style:none;padding:0;margin:0 0 10px;display:flex;flex-direction:column;gap:6px}
+.sqll li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}.sqll li .hint{flex:1 1 180px}
+/* Spielerliste in den Linien als Schublade: klein = eine Zeile zum Wischen */
+.bench header{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.benchtg{margin-left:auto}
+.bench.min header .hint{display:none}.bench.min .benchl{flex-wrap:nowrap;overflow-x:auto;max-height:none;padding-bottom:4px}.bench.min .bp{flex:none}
+.pst td{text-align:center}
+.tabs a.gear{position:sticky;right:0;box-shadow:-8px 0 8px var(--bg)}
