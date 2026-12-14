@@ -748,7 +748,7 @@ function chTxt(ch){if(!ch)return "";if(ch.m==="amrap")return ch.x?`${ch.r} Runde
 function chAvg(ch){const sp=(ch&&ch.sp)||[];return sp.length?sp.reduce((a,b)=>a+b,0)/sp.length:null}
 function challSetsHTML(it){const log=it.log||[],run=it.run;
   const res=log.map((e,j)=>{const a=chAvg(e.ch);return `<button type="button" class="setbox ok chres" data-chres="${j}" aria-label="Ergebnis ${j+1}: ${esc(chTxt(e.ch))}. Details"><span class="sv">${e.pr?`<span class="fire" aria-label="Bestwert">🏆</span>`:""}${esc(chTxt(e.ch))}</span>${a?`<small>Ø ${mmss(a)} pro Runde</small>`:""}</button>`}).join("");
-  return `<div class="sets">${res}<button type="button" class="setbtn chstart${run?" running":""}" data-chal="1">${run?(run.fin?"⏱ Fertig – Ergebnis speichern":"⏱ Läuft – öffnen"):log.length?"▶ Nochmals":"▶ Challenge starten"}</button></div>`}
+  return `<div class="sets">${res}<button type="button" class="setbtn chstart${run?" running":""}" data-chal="1">${CHAL[it.id].m==="hold"?(log.length?"＋ Zeit eintragen":"▶ Challenge starten"):run?(run.fin?"⏱ Fertig – Ergebnis speichern":"⏱ Läuft – öffnen"):log.length?"▶ Nochmals":"▶ Challenge starten"}</button></div>`}
 var chal={u:null,view:null,tick:null,lock:null};
 function chalIt(){return chal.u?cur().items.find(x=>x.u===chal.u):null}
 function chalEl(){let m=document.getElementById("chalModal");if(m)return m;m=document.createElement("div");m.id="chalModal";m.className="chal";m.hidden=true;
@@ -764,11 +764,16 @@ function splitsHTML(sp,t0off){if(!sp.length)return "";let cum=0;const rows=sp.ma
   const best=Math.min(...sp);return `<ol class="chsplits">${rows.reverse().join("")}</ol><p class="hint">Schnellste Runde: ${mmss(best)} · Ø ${mmss(sp.reduce((a,b)=>a+b,0)/sp.length)}</p>`}
 function chalRender(){const it=chalIt();if(!it){closeChal();return}const C=CHAL[it.id],run=it.run,m=chalEl();const ex=exById(it.id)||{};const vid=((it.v&&it.v.length?it.v:ex.v)||[])[0];
   const head=`<header class="chhead"><div><div class="eyebrow">Challenge</div><h2 id="chTitle">${nameHTML(it.n)}</h2></div><button type="button" class="iconbtn" data-chx aria-label="Schliessen">✕</button></header>`;
-  const round=C.m==="amrap"?`<p class="chround">${C.round.map(([n,t])=>`<span><b>${n}</b> ${esc(t)}</span>`).join("")}</p>`:`<p class="chround"><span>Bei «up» oben, bei «down» tief halten – so lange du kannst.</span></p>`;
+  const round=C.m==="amrap"?`<p class="chround">${C.round.map(([n,t])=>`<span><b>${n}</b> ${esc(t)}</span>`).join("")}</p>`:`<p class="chround"><span>Bei jedem «up» im Song hochdrücken, bei jedem «down» runter – die ganze Dauer des Songs.</span></p>`;
   let body;
   if(chal.view!=null){const e=(it.log||[])[chal.view];if(!e){chal.view=null;chalRender();return}const ch=e.ch||{};
     body=`<p class="chres1"><b>${esc(chTxt(ch))}</b>${ch.m==="amrap"?` in ${mmss(ch.t)} Min.`:""}${e.pr?" 🏆":""}</p>${ch.m==="amrap"?splitsHTML(ch.sp||[]):""}
       <div class="chacts"><button type="button" class="primary" data-chx>Schliessen</button><button type="button" class="warn" data-chdel="${chal.view}">Ergebnis löschen</button></div>`}
+  /* Halten (Bring Sally Up): Song/Video laufen lassen, danach die Zeit eintragen, bis zu der man durchgehalten hat */
+  else if(C.m==="hold"){const pre=run?Math.min(C.max,Math.round(chalElapsed(run))):0;
+    body=`${round}${vid?`<a class="chbig chvidbig" href="${esc(vid)}" target="_blank" rel="noopener">▶ Song / Video öffnen</a>`:""}
+      <div class="chtime"><span>Durchgehalten bis</span><span class="chmmss"><input type="number" inputmode="numeric" min="0" max="${Math.floor(C.max/60)}" value="${Math.floor(pre/60)}" data-hm aria-label="Minuten"><b>:</b><input type="number" inputmode="numeric" min="0" max="59" value="${String(pre%60).padStart(2,"0")}" data-hs aria-label="Sekunden"></span><small>Min. : Sek.</small></div>
+      <div class="chacts"><button type="button" class="primary" data-hsave>Speichern</button><button type="button" data-hfull>Bis zum Schluss geschafft (${minTxt(C.max)})</button></div>`}
   else if(!run)body=`${round}<div class="chclock"><b data-el>0:00</b><small>${C.m==="amrap"?`${minTxt(C.dur)} Min. Zeit`:`Ziel ${minTxt(C.max)} Min.`}</small></div>
       <button type="button" class="chbig" data-chgo>▶ Start</button>
       ${vid?`<a class="chvid" href="${esc(vid)}" target="_blank" rel="noopener">${C.m==="hold"?"Song / Video öffnen ↗":"Video ansehen ↗"}</a>`:""}
@@ -786,7 +791,7 @@ function chalRender(){const it=chalIt();if(!it){closeChal();return}const C=CHAL[
       <button type="button" class="chbig stop" data-chend>✋ Abgesetzt</button>
       <div class="chacts"><button type="button" class="warn" data-chabort>Abbrechen</button></div>`;
   m.innerHTML=`<div class="chin">${head}${body}</div>`;chalTick()}
-function chalTick(){const it=chalIt();if(!it||!it.run||it.run.fin||chal.view!=null)return;const run=it.run,C=CHAL[it.id],m=chalEl();const lim=C.m==="amrap"?C.dur:C.max,el=chalElapsed(run);
+function chalTick(){const it=chalIt();if(!it||!it.run||it.run.fin||chal.view!=null||CHAL[it.id].m==="hold")return;const run=it.run,C=CHAL[it.id],m=chalEl();const lim=C.m==="amrap"?C.dur:C.max,el=chalElapsed(run);
   if(el>=lim){run.stop=run.t0+lim*1000;run.fin=1;save();beep();if(navigator.vibrate)try{navigator.vibrate([300,120,300])}catch(e){}chalWake(false);chalRender();return}
   if(C.m==="amrap"&&lim-el<=60&&!run.w1){run.w1=1;save();beep()}
   const q=k=>m.querySelector(k);if(q("[data-el]"))q("[data-el]").textContent=mmss(el);
@@ -799,6 +804,10 @@ function chalClick(e){const it=chalIt();const b=e.target.closest("button");if(e.
   if(b.hasAttribute("data-chundo")&&run){run.laps.pop();save();chalRender();return}
   if(b.hasAttribute("data-chend")&&run){run.stop=Date.now();run.fin=1;save();chalWake(false);chalRender();return}
   if(b.hasAttribute("data-chabort")){if(!confirm("Challenge verwerfen? Die Zeit wird nicht gespeichert."))return;delete it.run;save();chalWake(false);chalRender();return}
+  if(b.hasAttribute("data-hsave")||b.hasAttribute("data-hfull")){const C=CHAL[it.id],mm=chalEl();let t=C.max;
+    if(b.hasAttribute("data-hsave")){t=(parseInt(mm.querySelector("[data-hm]").value,10)||0)*60+(parseInt(mm.querySelector("[data-hs]").value,10)||0);t=Math.min(C.max,t)}
+    if(t<=0){mm.querySelector("[data-hm]").focus();return}
+    const entry={st:"ok",v:String(t),ch:{m:"hold",t}};it.log=it.log||[];const pr=prCheck(it,entry);if(pr)entry.pr=1;it.log.push(entry);delete it.run;save();closeChal();if(pr)showPR(pr);else flash(`Gespeichert: ${chTxt(entry.ch)}`);return}
   if(b.hasAttribute("data-chdel")){if(!confirm("Dieses Ergebnis löschen?"))return;it.log.splice(+b.dataset.chdel,1);save();closeChal();flash("Ergebnis gelöscht");return}
   if(b.hasAttribute("data-chsave")&&run){const C=CHAL[it.id],t=Math.round(chalElapsed(run));let entry;
     if(C.m==="amrap"){const inp=chalEl().querySelector("[data-chpart]");const x=Math.max(0,Math.min(+inp.max||29,parseInt(inp.value,10)||0));

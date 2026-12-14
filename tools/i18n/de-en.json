@@ -2360,12 +2360,10 @@
  "Position geleert": "Position cleared",
  "Challenges": "Challenges",
  "Challenge": "Challenge",
- "Zum Song «Flower» von Moby (ca. 3:30 Min.): Singt er «up», drückst du dich in den hohen Liegestütz; singt er «down», gehst du tief und hältst, Brust knapp über dem Boden, bis wieder «up» kommt. Körper gerade, Knie nie absetzen. Song oder Video starten und gleichzeitig hier «Start» drücken. Musst du absetzen: «Abgesetzt».": "To the song “Flower” by Moby (about 3:30 min): when he sings “up”, push up into the high push-up position; when he sings “down”, go low and hold, chest just above the floor, until the next “up”. Keep your body straight, never put your knees down. Start the song or video and press “Start” here at the same time. If you have to stop: “Stopped”.",
  "So viele Runden wie möglich in 20 Minuten: 5 Klimmzüge, 10 Liegestütze, 15 Kniebeugen ohne Gewicht. «Start» drücken, nach jeder Runde «Runde fertig» antippen – die Zeit jeder Runde wird gespeichert. Leichter: Klimmzüge mit Band oder Rudern am Tisch, Liegestütze auf den Knien.": "As many rounds as possible in 20 minutes: 5 pull-ups, 10 push-ups, 15 air squats. Press “Start”, tap “Round done” after every round – the time of each round is saved. Easier: pull-ups with a band or table rows, push-ups on your knees.",
  "Latissimus (breiter Rückenmuskel), Brust (Pectoralis major), Oberschenkel vorne (Quadrizeps), Gesäss (Gluteus maximus), Bizeps (Biceps brachii), Trizeps (Triceps brachii)": "Lats (latissimus dorsi), Chest (pectoralis major), Quads (quadriceps), Glutes (gluteus maximus), Biceps (biceps brachii), Triceps (triceps brachii)",
  "Latissimus, Brust, Oberschenkel vorne, Gesäss, Bizeps, Trizeps": "Lats, chest, quads, glutes, biceps, triceps",
  "Liegestütze": "push-ups",
- "Bei «up» oben, bei «down» tief halten – so lange du kannst.": "On “up” push up, on “down” hold low – as long as you can.",
  "▶ Start": "▶ Start",
  "✋ Abgesetzt": "✋ Stopped",
  "Song / Video öffnen ↗": "Open song / video ↗",
@@ -2543,5 +2541,13 @@
  "Rot: handeln · strenge Woche · Niederlage · passt nicht": "Red: act · hard week · loss · doesn't fit",
  "Blau: Training": "Blue: training",
  "Grau: keine Daten · nicht im Training · fällt aus": "Grey: no data · not at training · cancelled",
- "rot/orange": "red/orange"
+ "rot/orange": "red/orange",
+ "Zum Song «Flower» von Moby (ca. 3:30 Min.), die ganze Dauer des Songs: Immer wenn er «… up» singt, in den hohen Liegestütz hochdrücken; bei «… down» runter in den tiefen Liegestütz (Brust knapp über dem Boden) und dort halten, bis wieder «up» kommt. Körper gerade, Knie nie absetzen. Danach eintragen, bis zu welcher Zeit im Song du durchgehalten hast.": "To the song “Flower” by Moby (about 3:30 min), for the whole song: every time he sings “… up”, push up into the high push-up position; on “… down”, go down into the low push-up (chest just above the floor) and hold until the next “up”. Keep your body straight, never put your knees down. Afterwards enter up to what time in the song you lasted.",
+ "Bei jedem «up» im Song hochdrücken, bei jedem «down» runter – die ganze Dauer des Songs.": "On every “up” in the song push up, on every “down” go down – for the whole song.",
+ "▶ Song / Video öffnen": "▶ Open song / video",
+ "Durchgehalten bis": "Lasted until",
+ "Min. : Sek.": "min : sec",
+ "Minuten": "Minutes",
+ "Sekunden": "Seconds",
+ "＋ Zeit eintragen": "＋ Enter time"
 }
