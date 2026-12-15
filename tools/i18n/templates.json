@@ -1470,5 +1470,21 @@
  [
   "Team «{0}» gelöscht",
   "Team «{0}» deleted"
+ ],
+ [
+  "Anreise mit {0}",
+  "Travel by {0}"
+ ],
+ [
+  "Anreise: {0}",
+  "Travel: {0}"
+ ],
+ [
+  "Treffpunkt: {0}",
+  "Meeting point: {0}"
+ ],
+ [
+  "🚌 {0}",
+  "🚌 {0}"
  ]
 ]

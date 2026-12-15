@@ -74,7 +74,7 @@ async function teamSync(){if(!SB||!UID)return;try{
   const absOf=keys=>abs.find(a=>keys.includes(a.session_key))||null;
   const add=(x,key,isSaved,alt)=>{const pl=x.players||[];if(!pl.includes(UID))return;const a=absOf([key,alt].filter(Boolean));
     list.push({key,d:x.date,s:x.start_time||"",e:x.end_time||"",n:x.title||"Training",team:TN[x.team_id]||"",tid:x.team_id,place:x.place||"",kind:x.kind||"training",off:!!x.cancelled,plan:isSaved?(x.plan||[]).map(b=>b.t).filter(Boolean):[],abs:a?{id:a.id,r:a.reason,n:a.note||"",k:a.session_key}:null,
-      sid:isSaved?x.id:null,prog:isSaved&&x.kind==="lehrgang"?((x.extra||{}).prog||[]):null})};
+      sid:isSaved?x.id:null,prog:isSaved&&(x.kind==="lehrgang"||x.kind==="spiel")?((x.extra||{}).prog||[]):null,trip:isSaved&&x.kind==="spiel"?((x.extra||{}).trip||null):null})};
   saved.forEach(x=>add(x,"t:"+x.id,true,x.slot_id?"t:"+x.slot_id+":"+x.date:null));
   (sl.data||[]).filter(x=>x.active!==false).forEach(slot=>{for(let d=parseDk(from);d<=parseDk(to);d=addDays(d,1)){if(!slotOn(slot,d))continue;const k=dk(d);
     if(saved.some(x=>x.slot_id===slot.id&&x.date===k))continue;add(Object.assign({},slot,{date:k}),"t:"+slot.id+":"+k,false)}});
@@ -87,7 +87,10 @@ async function teamSync(){if(!SB||!UID)return;try{
   localStorage.setItem(TEAM_KEY,JSON.stringify({t:Date.now(),list,own:own.data||[],fb}));document.dispatchEvent(new CustomEvent("czw-team"))}catch(e){}}
 /* ---------- Lehrgang: Programm, Vorher-Check, Feedback danach, Feedback vom Coach (SQL-Teil 17) ---------- */
 const CAMPR=[["infra","Infrastruktur / Halle"],["weg","Wegzeit / Anreise"],["prog","Programmpunkte"],["essen","Essen"],["trainer","Trainer"],["team","Stimmung im Team"],["total","Gesamt"]];
-const PGK={training:"Training",theorie:"Theorieteil",aktivierung:"Aktivierung",footing:"Footing / Spaziergang",visual:"Visualisieren",recovery:"Active Recovery",essen:"Essen",spass:"Spass / Teambuilding",spiel:"Spiel",pause:"Pause",reise:"Anreise / Abreise",anderes:"Programm"};
+const PGK={training:"Training",theorie:"Theorieteil",aktivierung:"Aktivierung",footing:"Footing / Spaziergang",visual:"Visualisieren",recovery:"Active Recovery",essen:"Essen",spass:"Spass / Teambuilding",spiel:"Spiel",pause:"Pause",reise:"Anreise / Abreise",anderes:"Programm",
+  treff:"Treffpunkt / Abfahrt",ankunft:"Ankunft Halle",besprechung:"Matchbesprechung",warmup:"Warm-up",einlaufen:"Einlaufen in der Halle",auslaufen:"Auslaufen / Cool-down"};
+/* Anreise zum Spiel (extra.trip.mode) */
+const TRIPM={car:"Car (Bus)",auto:"Auto / Fahrgemeinschaft",oev:"ÖV (Zug, Bus)",heim:"Heimspiel, keine Anreise"};
 const S5=[["1","1"],["2","2"],["3","3"],["4","4"],["5","5"]];
 /* Datum eines Lehrgangs in der gewählten Sprache (data-noi18n: nicht noch einmal übersetzen) */
 function campDate(d,o){let en=false;try{en=localStorage.getItem("cz-lang")==="en"}catch(e){}return `<span data-noi18n>${esc(parseDk(d).toLocaleDateString(en?"en-GB":"de-CH",o))}</span>`}
@@ -96,8 +99,9 @@ const fbOf=(sid,kind)=>feedbacks().find(f=>f.sid===sid&&f.kind===kind)||null;
 async function saveFb(item,kind,data,errEl){const row={session_id:item.sid,team_id:item.tid,player_id:UID,kind,data,updated_at:new Date().toISOString()};
   const q=await SB.from("session_feedback").upsert(row,{onConflict:"session_id,player_id,kind"}).then(x=>x,e=>({error:e}));
   if(q.error){errEl.textContent=/42P01|PGRST205|does not exist|schema cache/i.test(String(q.error.code+" "+q.error.message))?"Das geht erst, wenn dein Coach die Datenbank ergänzt hat (SQL-Teil 17).":"Nicht gespeichert: "+(q.error.message||q.error);errEl.hidden=false;return false}return true}
-function openCampProg(item){const P=item.prog||[];open(`<h2 id="czwTitle">${esc(item.n)}</h2><p class="czw-hint">${esc(item.team)} · ${campDate(item.d,{weekday:"long",day:"numeric",month:"long"})}${item.place?" · "+esc(item.place):""}</p>
-  ${P.length?`<ol class="czw-prog">${P.map(b=>`<li><span class="czw-pt">${esc(b.s||"")}${b.e?"–"+esc(b.e):""}</span><span><b>${esc(b.t||PGK[b.k]||"")}</b>${b.k&&b.t?` <small>${esc(PGK[b.k]||"")}</small>`:""}${b.p?`<small data-noi18n>${esc(b.p)}</small>`:""}</span></li>`).join("")}</ol>`:`<p class="czw-hint">Das Programm ist noch nicht eingetragen.</p>`}
+function openCampProg(item){const P=item.prog||[];const tr=item.trip||{};open(`<h2 id="czwTitle">${item.kind==="spiel"?"Matchday-Plan":""}${item.kind==="spiel"?`<small>${esc(item.n)}</small>`:esc(item.n)}</h2><p class="czw-hint">${esc(item.team)} · ${campDate(item.d,{weekday:"long",day:"numeric",month:"long"})}${item.place?" · "+esc(item.place):""}</p>
+  ${item.kind==="spiel"&&(tr.mode||tr.meet)?`<p class="czw-trip">${tr.mode?`<span>🚌 ${esc(TRIPM[tr.mode]||tr.mode)}</span>`:""}${tr.meet?`<span>📍 Treffpunkt: <b data-noi18n>${esc(tr.meet)}</b></span>`:""}</p>`:""}
+  ${P.length?`<ol class="czw-prog">${P.map(b=>`<li><span class="czw-pt">${esc(b.s||"")}${b.e?"–"+esc(b.e):""}</span><span><b>${esc(b.t||PGK[b.k]||"")}</b>${b.k&&b.t&&PGK[b.k]&&!b.t.toLowerCase().includes(PGK[b.k].split(" /")[0].toLowerCase())?` <small>${esc(PGK[b.k])}</small>`:""}${b.p?`<small data-noi18n>${esc(b.p)}</small>`:""}</span></li>`).join("")}</ol>`:`<p class="czw-hint">Das Programm ist noch nicht eingetragen.</p>`}
   <div class="czw-acts"><button type="button" class="czw-primary" data-czw-close>Schliessen</button></div>`)}
 function openCampPre(item,onDone){if(!hasConsent()){openConsent(()=>{if(hasConsent())openCampPre(item,onDone)});return}const o=(fbOf(item.sid,"pre")||{}).data||{};
   open(`<h2 id="czwTitle">Vor dem Lehrgang</h2><p class="czw-hint"><b>${esc(item.n)}</b> · ${campDate(item.d,{weekday:"long",day:"numeric",month:"numeric"})}</p><p class="czw-hint">Kurz ausfüllen – deine Trainer sehen es.</p>
@@ -526,7 +530,7 @@ function teamHTML(day){const su=load().su||{};const G=(su.games||[]).map(g=>({ke
   if(!L.length&&!nx.length&&!camps.length)return `<section class="czw-card czw-team" aria-label="Team"><div class="czw-eyebrow">Team</div>${foot}</section>`;const WDN=["So","Mo","Di","Mi","Do","Fr","Sa"];
   const row=(x,date)=>`<li class="czw-tm${x.off?" off":""}${x.kind==="spiel"?" game":""}"><span class="czw-tmt">${date?`<span>${esc(WDN[parseDk(x.d).getDay()])} ${esc(parseDk(x.d).getDate()+"."+(parseDk(x.d).getMonth()+1)+".")}</span> `:""}${esc(x.s)}${x.e?"–"+esc(x.e):""}</span>
     <span class="czw-tmn"><b>${esc(x.n)}</b>${x.kind==="spiel"?` <span class="czw-tag">Spiel</span>`:""}${x.kind==="lehrgang"?` <span class="czw-tag camp">Lehrgang</span>`:""}${x.off?` <span class="czw-tag off">fällt aus</span>`:""}${x.own?` <span class="czw-tag">eigenes</span>`:""}${x.abs?` <span class="czw-tag off">abgemeldet · ${esc((ABSR.find(r=>r[0]===x.abs.r)||[,"anderes"])[1])}</span>`:""}<small>${esc(x.team)}${x.place?" · "+esc(x.place):""}</small>
-    ${x.kind==="lehrgang"&&x.sid?campBtns(x):""}
+    ${x.kind==="lehrgang"&&x.sid?campBtns(x):""}${x.kind==="spiel"&&x.prog&&x.prog.length?`<span class="czw-campb"><button type="button" class="czw-link" data-czw="camp-prog" data-key="${esc(x.key)}">Matchday-Plan</button></span>`:""}
     ${x.own?`<button type="button" class="czw-link" data-czw="own" data-id="${esc(x.own)}">bearbeiten</button>`:x.tid&&!x.off&&x.d>=dk(new Date())&&!x.su?(x.abs?`<button type="button" class="czw-link" data-czw="unabs" data-key="${esc(x.key)}">Abmeldung zurücknehmen</button>`:`<button type="button" class="czw-link" data-czw="abs" data-key="${esc(x.key)}">Abmelden</button>`):""}
     ${x.plan&&x.plan.length&&!date?`<small class="czw-tmp">${x.plan.map(esc).join(" · ")}</small>`:""}</span></li>`;
   return `<section class="czw-card czw-team" aria-label="Team"><div class="czw-eyebrow">Team</div>

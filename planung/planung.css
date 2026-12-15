@@ -487,3 +487,8 @@ details.club>summary .grpadd{margin-left:2px;flex:none;width:32px;height:32px;bo
 details.club>summary .grpadd:hover{border-color:var(--accent);color:var(--accent)}.gpick{display:flex;flex-direction:column;gap:6px;max-height:min(40vh,320px);overflow:auto;padding:2px 0}
 .hint.err{color:var(--warn);font-weight:600}
 .acts .btn.danger{color:var(--warn);margin-right:auto}
+/* Matchday-Plan (Spiel) */
+.card.match .trip{display:flex;flex-direction:column;gap:8px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.card.match .trip label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--muted)}
+.card.match .trip input{border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;padding:7px 9px}
+.pk-treff{--pk:#8a97a0}.pk-ankunft{--pk:#2a8c7a}.pk-besprechung{--pk:#7A4FC2}.pk-warmup{--pk:#e0a02f}.pk-einlaufen{--pk:#2f7de0}.pk-auslaufen{--pk:#3aa35b}

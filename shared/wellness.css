@@ -108,3 +108,6 @@
 .czw-prog li>span:last-child{display:flex;flex-direction:column}.czw-prog small{opacity:.7}.czw-pt{font-weight:700;font-variant-numeric:tabular-nums}
 .czw-h3{margin:18px 0 0;font-size:1rem}
 .czw-fbs{margin:10px 0}.czw-fbs b{display:block;margin-bottom:2px}.czw-fbs p{margin:0;white-space:normal}
+/* Matchday-Plan (Spiel): Titel mit Spielname, Anreise und Treffpunkt */
+#czwTitle small{display:block;font-size:.85rem;font-weight:600;color:var(--muted,#5b6b75);margin-top:2px}
+.czw-trip{display:flex;flex-wrap:wrap;gap:6px 14px;margin:4px 0 8px;font-size:.9rem}

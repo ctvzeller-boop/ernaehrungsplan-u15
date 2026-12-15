@@ -140,6 +140,14 @@ for(const lang of ['de','en']){
     if(!await p.evaluate(()=>/nur am/.test(document.querySelector('#dlg [data-reptxt]').textContent)||/only on/.test(document.querySelector('#dlg [data-reptxt]').textContent)))errs.push(`[planung/${lang}] Hinweis zur Wiederholung fehlt`);
     await snap(p,lang,'planung-einmalig');await p.click('#dlg [data-ok]');await p.waitForTimeout(900);
     if(!await p.evaluate(()=>D.ses.some(x=>x.title==='Testspiel-Training'&&!x.slot_id)))errs.push(`[planung/${lang}] Einmaliges Training nicht angelegt`);
+    /* Spiel: Matchday-Plan statt Übungen (Anreise Car, Fahrzeit, Treffpunkt, Zeitplan rückwärts ab Anpfiff) */
+    await p.evaluate(()=>newSessionDlg(CZW.dk(CZW.addDays(new Date(),3))));await p.click('#dlg [data-kind=spiel]');await p.fill('#dlg [data-f=title]','Testspiel Matchday');await p.fill('#dlg [data-f=start]','15:00');await p.fill('#dlg [data-f=end]','17:00');
+    await p.click('#dlg [data-ok]');await p.waitForTimeout(900);
+    if(!await tryClick(p,'.card.match [data-trip=car]'))errs.push(`[planung/${lang}] Matchday-Plan fehlt beim Spiel`);
+    else{await p.waitForTimeout(300);await p.fill('.card.match [data-tr=min]','60');await p.press('.card.match [data-tr=min]','Tab');await p.fill('.card.match [data-tr=meet]','Bahnhof Jona');await p.press('.card.match [data-tr=meet]','Tab');
+      await p.click('#pgMatch');await p.waitForTimeout(900);await snap(p,lang,'planung-matchday');
+      if(!await p.evaluate(()=>{const x=D.ses.find(y=>y.title==='Testspiel Matchday');const P=(x.extra||{}).prog||[];const at=k=>(P.find(b=>b.k===k)||{}).s;
+        return x.extra.trip.mode==='car'&&x.extra.trip.min===60&&at('essen')==='11:30'&&at('ankunft')==='13:45'&&at('einlaufen')==='14:35'&&at('treff')==='12:45'&&at('spiel')==='15:00'&&!!document.querySelector('#blocks').closest('section[hidden]')}))errs.push(`[planung/${lang}] Matchday-Zeitplan falsch`)}
     /* Lehrgang (ganzer Tag): Tagesprogramm aus der Vorlage, Programmpunkt ergänzen, Feedback an den Spieler schreiben */
     await p.evaluate(()=>newSessionDlg(CZW.dk(new Date())));await p.click('#dlg [data-kind=lehrgang]');await p.fill('#dlg [data-f=title]','Testlehrgang');await snap(p,lang,'planung-lehrgang-neu');
     await p.click('#dlg [data-ok]');await p.waitForTimeout(900);
@@ -287,6 +295,10 @@ for(const lang of ['de','en']){
       if(!await p.evaluate(()=>/Vereinstraining/.test(document.getElementById('hTeam').innerText)))errs.push(`[plan/${lang}] Eigenes Training nicht angezeigt`)}
     else errs.push(`[plan/${lang}] «+ Eigenes Training» fehlt`);
     if(await p.evaluate(()=>!document.querySelector('.appnav [data-coach]').hidden))errs.push(`[plan/${lang}] Spieler sieht «Planung» in der Navigation`);
+    /* Spiel morgen: Spieler sieht den Matchday-Plan */
+    if(!await tryClick(p,'#hTeam li:has-text("Testspiel Matchday") [data-czw=camp-prog]'))errs.push(`[plan/${lang}] Matchday-Plan fehlt beim Spieler`);
+    else{await p.waitForTimeout(200);if(!await p.evaluate(()=>/Bahnhof Jona/.test(document.querySelector('.czw-modal').innerText)&&document.querySelectorAll('.czw-modal .czw-prog li').length>=10))errs.push(`[plan/${lang}] Matchday-Plan unvollständig`);
+      await snap(p,lang,'plan-matchday');await tryClick(p,'.czw-modal [data-czw-close]')}
     /* Lehrgang: Spieler füllt Vorher-Check und Feedback danach aus und liest das Feedback des Coaches in Stats */
     if(await tryClick(p,'#hTeam [data-czw=camp-pre]')){/* Gesundheitsdaten: zuerst die Einwilligung (unter 18 mit Eltern) */
       if(await p.$('.czw-modal [data-choice=minor]')){await p.click('.czw-modal [data-choice=minor] [data-v=ja]');await p.fill('.czw-modal [data-f=parent]','Anna Kessler');await p.check('.czw-modal [data-f=pok]');await p.click('.czw-modal [data-ok]');await p.waitForTimeout(400)}

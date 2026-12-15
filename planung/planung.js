@@ -101,7 +101,12 @@ const planMin=s=>(s.plan||[]).reduce((a,b)=>a+(+b.min||0),0);
 /* Speichern (automatisch, kurz verzögert) */
 let saveT=null,saveS=null;
 function setSaved(t,err){const el=$("#saved");if(el){el.textContent=t;el.classList.toggle("err",!!err)}}
-function saveSession(s){if(s.virtual){delete s.virtual;delete s.key;s.id=uid();D.ses.push(s);if(location.hash.startsWith("#s/"))history.replaceState(null,"","#s/"+s.id)}
+function saveSession(s){
+  /* ein anderes Training wartet noch aufs Speichern: zuerst dieses speichern, sonst geht die Änderung verloren */
+  if(saveS&&saveS!==s)flushSave();
+  if(s.virtual){const old=s.key;delete s.virtual;delete s.key;s.id=uid();D.ses.push(s);
+    /* Adresse nur anpassen, wenn genau dieses Training offen ist (nicht beim Anlegen aus einem anderen Training heraus) */
+    if(old&&decodeURIComponent(location.hash)==="#s/"+old)history.replaceState(null,"","#s/"+s.id)}
   saveS=s;clearTimeout(saveT);setSaved("speichert …");saveT=setTimeout(flushSave,600)}
 function sesRow(s){const row={id:s.id,team_id:s.team_id,slot_id:s.slot_id||null,date:s.date,start_time:s.start_time||null,end_time:s.end_time||null,title:s.title||null,place:s.place||null,
     players:s.players,guests:s.guests,plan:s.plan,notes:s.notes||null,planned_rpe:s.planned_rpe==null?null:s.planned_rpe,cancelled:!!s.cancelled,kind:s.kind||"training",updated_at:new Date().toISOString(),updated_by:me.id};if(SQLV>=13)row.extra=s.extra||{};return row}
@@ -611,8 +616,8 @@ function viewSession(k){const s=getSession(k);if(!s){main().innerHTML=`<p><a cla
       :`<p class="empty">Noch nichts bewertet diese Woche. Spieler bewerten ihre Trainings (auch Vereinstrainings) im Morgen-Check oder in Stats.</p>`}
     ${wt.team.length?`<h3>In deinen Teams geplant</h3><ul class="wlist">${wt.team.map(x=>`<li><span class="wd">${esc(DAYN[CZW.parseDk(x.date).getDay()])}</span><span class="wn">${esc(x.title||"Training")} <small>${esc((teamById(x.team_id)||{}).name||"")}${x.plan.length?" · "+esc(blockCats(x).join(" · ")):""}</small></span><span class="wr">${x.players.filter(p=>s.players.includes(p)).length} Sp.${x.planned_rpe!=null?" · RPE "+x.planned_rpe:""}</span></li>`).join("")}</ul>`:""}</section>
   </div><div class="col">
-  ${s.kind==="lehrgang"?progHTML(s)+fbSecHTML(s):""}
-  <section class="card"><header><h2>${s.kind==="lehrgang"?"Ablauf der Trainings":"Ablauf"}</h2><span class="hint" id="pmin">${pm} ${dur?`von ${dur} Min.`:"Min."}</span></header>
+  ${s.kind==="lehrgang"?progHTML(s)+fbSecHTML(s):s.kind==="spiel"?progHTML(s):""}
+  <section class="card"${s.kind==="spiel"?" hidden":""}><header><h2>${s.kind==="lehrgang"?"Ablauf der Trainings":"Ablauf"}</h2><span class="hint" id="pmin">${pm} ${dur?`von ${dur} Min.`:"Min."}</span></header>
     <ol class="blocks" id="blocks">${blocksHTML(s)}</ol>
     <div class="btnrow"><button type="button" class="btn primary" id="gen">🎲 Training generieren</button><button type="button" class="btn" id="addDrill">+ Unihockey-Übung</button><button type="button" class="btn" id="addEx">+ Gym / Athletik</button><button type="button" class="btn" id="addFree">+ Freier Block</button></div></section>
   <section class="card"><header><h2>Geplante Intensität</h2></header><div id="rec">${recHTML(s)}</div>
@@ -624,7 +629,7 @@ function viewSession(k){const s=getSession(k);if(!s){main().innerHTML=`<p><a cla
   m.querySelectorAll("[data-s]").forEach(el=>{const f=el.dataset.s;const ev=el.type==="checkbox"||el.type==="date"?"change":"input";el.addEventListener(ev,()=>{
     let v=el.type==="checkbox"?el.checked:el.value;if(f==="planned_rpe"){v=+v;$("#rpeOut").textContent=v+" · "+CZW.RPE[v]}if(f==="title"||f==="place")v=String(v);
     if(f==="date"&&!v)return;s[f]=v;saveSession(s);if(f==="planned_rpe"||f==="end_time"||f==="start_time")updRec(s);if(f==="start_time")$("#blocks").innerHTML=blocksHTML(s);if(f==="cancelled"||f==="date")viewSession(skey(s))})});
-  bindPenRec(s);bindRepBox(s);if(s.kind==="lehrgang"){bindProg(s);bindFb(s)}
+  bindPenRec(s);bindRepBox(s);if(s.kind==="lehrgang"){bindProg(s);bindFb(s)}else if(s.kind==="spiel")bindProg(s);
   const ps2=$("#pdfS");if(ps2)ps2.addEventListener("click",e=>{e.preventDefault();const t=teamById(s.team_id),L=sesLines(s);if(t&&L){const d=CZW.parseDk(s.date);linesPDF(t,L,{present:s.players,sub:`${s.title||"Training"} · ${DAYL[d.getDay()]} ${fmtD(d)}${d.getFullYear()}`})}});
   const tl=$("#takeL");if(tl)tl.addEventListener("click",e=>{e.preventDefault();takeLines(s);viewSession(skey(s))});
   const ld=m.querySelector("details.ldet");if(ld){const go=e=>{const g=e.target.closest("[data-slot]");if(!g||!ld.contains(g)||g.dataset.st)return;e.preventDefault();replaceDlg(s,+g.dataset.line,g.dataset.slot)};
@@ -798,26 +803,48 @@ function whereIn(L,id,withSt){const a=[];const add=v=>{if(!a.includes(v))a.push(
 const STAB={pp:"PP",six:"6:5",bp:"BP"};
 /* ---------- Lehrgang (ganzer Tag): Tagesprogramm in extra.prog, Feedback der Spieler und des Coaches (SQL-Teil 17, session_feedback) ---------- */
 const PGK=[["training","Training"],["theorie","Theorieteil"],["aktivierung","Aktivierung"],["footing","Footing / Spaziergang"],["visual","Visualisieren"],["recovery","Active Recovery"],["essen","Essen"],["spass","Spass / Teambuilding"],["spiel","Spiel"],["pause","Pause"],["reise","Anreise / Abreise"],["anderes","Anderes"]];
-const PGKN=Object.fromEntries(PGK);
+/* Matchday (Spiel): eigene Arten von Programmpunkten */
+const PGM=[["treff","Treffpunkt / Abfahrt"],["reise","Anreise / Abreise"],["essen","Essen"],["ankunft","Ankunft Halle"],["besprechung","Matchbesprechung"],["warmup","Warm-up"],["einlaufen","Einlaufen in der Halle"],["spiel","Spiel"],["auslaufen","Auslaufen / Cool-down"],["pause","Pause"],["anderes","Anderes"]];
+const PGKN=Object.fromEntries(PGK.concat(PGM));
+const TRIPM=[["car","Car (Bus)"],["auto","Auto / Fahrgemeinschaft"],["oev","ÖV (Zug, Bus)"],["heim","Heimspiel, keine Anreise"]];
+/* Vorlage Matchday rückwärts ab Anpfiff: Essen 3,5 h vorher, Ankunft Halle 75 Min., Besprechung, Warm-up, Einlaufen 25 Min. vorher, Spiel, Auslaufen, Rückreise */
+function matchTemplate(s){const tr=(s.extra&&s.extra.trip)||{};const toM=v=>{const m=/(\d+):(\d+)/.exec(v||"");return m?+m[1]*60+ +m[2]:null};
+  const f=m=>{m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")};
+  const G=toM(s.start_time)??toM("14:00"),E=toM(s.end_time)??G+120,T=tr.mode==="heim"?0:Math.max(0,+tr.min||45),via=(TRIPM.find(x=>x[0]===tr.mode)||[,""])[1];
+  const R=[["essen",G-210,G-180,"Essen (3–4 h vor dem Spiel)","Kohlenhydrate, wenig Fett, genug trinken"]];
+  if(T){R.push(["treff",G-75-T,G-75-T,"Treffpunkt / Abfahrt",tr.meet||""]);R.push(["reise",G-75-T,G-75,"Anreise"+(via?" mit "+via.split(" (")[0]:""),""])}
+  else R.push(["treff",G-75,G-75,"Treffpunkt in der Halle",tr.meet||""]);
+  R.push(["ankunft",G-75,G-60,"Ankunft Halle, Garderobe",""],["besprechung",G-60,G-45,"Matchbesprechung",""],["warmup",G-45,G-25,"Warm-up (ausserhalb der Halle)",""],["einlaufen",G-25,G-5,"Einlaufen in der Halle",""],
+    ["spiel",G,E,"Spiel",s.place||""],["auslaufen",E,E+15,"Auslaufen / Cool-down",""],["essen",E+30,E+45,"Snack nach dem Spiel","Eiweiss + Kohlenhydrate"]);
+  if(T)R.push(["reise",E+60,E+60+T,"Rückreise",""]);
+  return R.map(([k,a,b,t,p])=>({s:f(a),e:b>a?f(b):"",k,t,p}))}
 const CAMPR=[["infra","Infrastruktur / Halle"],["weg","Wegzeit / Anreise"],["prog","Programmpunkte"],["essen","Essen"],["trainer","Trainer"],["team","Stimmung im Team"],["total","Gesamt"]];
 function campTemplate(start){return [["08:00","08:30","reise","Eintreffen, Garderobe"],["08:30","08:50","aktivierung","Aktivierung"],["08:50","10:15","training","Training 1: Technik"],["10:30","11:00","theorie","Theorieteil"],
     ["11:00","12:00","training","Training 2: Spielformen"],["12:00","13:00","essen","Mittagessen"],["13:00","13:40","footing","Footing / Spaziergang"],["13:45","14:05","visual","Visualisieren"],
     ["14:15","15:45","training","Training 3: Spiel"],["15:45","16:15","recovery","Active Recovery"],["16:15","16:45","spass","Spass / Teambuilding"],["16:45","17:00","reise","Feedbackrunde, Abreise"]].map(([s,e,k,t])=>({s,e,k,t,p:""}))}
 const FB={};
 async function loadFb(s){if(!s||s.virtual||SQLV<17||DEMO)return FB[s.id]||[];const r=await sb.from("session_feedback").select("*").eq("session_id",s.id);FB[s.id]=r.error?[]:(r.data||[]);return FB[s.id]}
-function progHTML(s){const P=(s.extra&&s.extra.prog)||[];
-  return `<section class="card camp"><header><h2>Tagesprogramm</h2><span class="hint">Die Spieler sehen das Programm im Plan</span></header>
+function progHTML(s){const P=(s.extra&&s.extra.prog)||[];const M=s.kind==="spiel",K=M?PGM:PGK,tr=(s.extra&&s.extra.trip)||{};
+  return `<section class="card camp${M?" match":""}"><header><h2>${M?"Matchday-Plan":"Tagesprogramm"}</h2><span class="hint">${M?"Die Spieler sehen den Plan beim Spiel im Plan":"Die Spieler sehen das Programm im Plan"}</span></header>
+    ${M?`<div class="trip"><div class="chips" role="radiogroup" aria-label="Anreise">${TRIPM.map(([k,n])=>`<button type="button" class="chip" data-trip="${k}" aria-pressed="${tr.mode===k}">${esc(n)}</button>`).join("")}</div>
+      <div class="row2"><label>Fahrzeit (Min.)<input type="number" min="0" max="600" step="5" data-tr="min" value="${esc(tr.min==null?"":tr.min)}" placeholder="45" ${tr.mode==="heim"?"disabled":""}></label><label>Treffpunkt<input data-tr="meet" value="${esc(tr.meet||"")}" placeholder="z. B. Bahnhof Rapperswil, Parkplatz Halle"></label></div>
+      <p><button type="button" class="btn sm${P.length?"":" primary"}" id="pgMatch">${P.length?"Zeitplan neu berechnen":"Zeitplan erstellen"}</button> <span class="hint">rückwärts ab Anpfiff: Essen 3–4 h vorher, Ankunft 75 Min., Einlaufen 25 Min. vorher</span></p></div>`:""}
     <ol class="prog">${P.map((b,i)=>`<li data-pi="${i}" class="pk-${esc(b.k||"anderes")}"><span class="ptm"><input type="time" data-pg="s" value="${esc(b.s||"")}" aria-label="Beginn"><input type="time" data-pg="e" value="${esc(b.e||"")}" aria-label="Ende"></span>
-      <span class="pbd"><input data-pg="t" value="${esc(b.t||"")}" placeholder="Programmpunkt" aria-label="Programmpunkt"><span class="prow"><select data-pg="k" aria-label="Art">${PGK.map(([k,n])=>`<option value="${k}" ${b.k===k?"selected":""}>${esc(n)}</option>`).join("")}</select><input data-pg="p" value="${esc(b.p||"")}" placeholder="Ort / Notiz" aria-label="Ort oder Notiz"></span></span>
+      <span class="pbd"><input data-pg="t" value="${esc(b.t||"")}" placeholder="Programmpunkt" aria-label="Programmpunkt"><span class="prow"><select data-pg="k" aria-label="Art">${(K.some(x=>x[0]===b.k)||!b.k?K:K.concat([[b.k,PGKN[b.k]||b.k]])).map(([k,n])=>`<option value="${k}" ${b.k===k?"selected":""}>${esc(n)}</option>`).join("")}</select><input data-pg="p" value="${esc(b.p||"")}" placeholder="Ort / Notiz" aria-label="Ort oder Notiz"></span></span>
       <span class="pact"><button type="button" class="mini" data-pmv="-1" aria-label="nach oben">↑</button><button type="button" class="mini" data-pmv="1" aria-label="nach unten">↓</button><button type="button" class="mini" data-pdel aria-label="Programmpunkt löschen">✕</button></span></li>`).join("")}</ol>
-    <p><button type="button" class="btn sm primary" id="pgAdd">+ Programmpunkt</button> ${P.length?"":`<button type="button" class="btn sm" id="pgTpl">Vorlage einsetzen</button>`}</p></section>`}
+    <p><button type="button" class="btn sm primary" id="pgAdd">+ Programmpunkt</button> ${P.length||M?"":`<button type="button" class="btn sm" id="pgTpl">Vorlage einsetzen</button>`}</p></section>`}
 function bindProg(s){const m=main();const box=m.querySelector(".card.camp");if(!box)return;const P=()=>{s.extra=s.extra||{};s.extra.prog=s.extra.prog||[];return s.extra.prog};
   box.addEventListener("change",e=>{const li=e.target.closest("[data-pi]");if(!li||!e.target.dataset.pg)return;const b=P()[+li.dataset.pi];b[e.target.dataset.pg]=e.target.value;if(e.target.dataset.pg==="k")li.className="pk-"+e.target.value;saveSession(s)});
   box.addEventListener("click",e=>{const li=e.target.closest("[data-pi]");const i=li?+li.dataset.pi:-1;
     if(e.target.closest("[data-pdel]")){P().splice(i,1);saveSession(s);viewSession(skey(s));return}
     const mv=e.target.closest("[data-pmv]");if(mv){const j=i+ +mv.dataset.pmv;const A=P();if(j<0||j>=A.length)return;[A[i],A[j]]=[A[j],A[i]];saveSession(s);viewSession(skey(s));return}});
   const add=$("#pgAdd");if(add)add.addEventListener("click",()=>{const A=P(),last=A[A.length-1];A.push({s:last?last.e||"":s.start_time||"",e:"",k:"training",t:"",p:""});saveSession(s);viewSession(skey(s))});
-  const tp=$("#pgTpl");if(tp)tp.addEventListener("click",()=>{P().push(...campTemplate(s.start_time));saveSession(s);viewSession(skey(s))})}
+  const tp=$("#pgTpl");if(tp)tp.addEventListener("click",()=>{P().push(...campTemplate(s.start_time));saveSession(s);viewSession(skey(s))});
+  /* Matchday: Anreise, Fahrzeit, Treffpunkt, Zeitplan ab Anpfiff */
+  const TR=()=>{s.extra=s.extra||{};s.extra.trip=s.extra.trip||{};return s.extra.trip};
+  box.querySelectorAll("[data-trip]").forEach(b=>b.addEventListener("click",()=>{TR().mode=b.dataset.trip;saveSession(s);viewSession(skey(s))}));
+  box.querySelectorAll("[data-tr]").forEach(el=>el.addEventListener("change",()=>{const k=el.dataset.tr;TR()[k]=k==="min"?(el.value===""?null:+el.value):el.value.trim();saveSession(s)}));
+  const mt=$("#pgMatch");if(mt)mt.addEventListener("click",()=>{if(P().length&&!confirm("Den Zeitplan neu berechnen? Deine Änderungen an den Programmpunkten gehen verloren."))return;s.extra.prog=matchTemplate(s);saveSession(s);viewSession(skey(s))})}
 function fbBoxHTML(s){const F=FB[s.id]||[];const by=(pid,k)=>F.find(f=>f.player_id===pid&&f.kind===k);const FE=["","😣","🙁","😐","🙂","😄"];
   const rows=s.players.map(pid=>{const pre=by(pid,"pre"),post=by(pid,"post"),co=by(pid,"coach");const pd=(pre&&pre.data)||{},qd=(post&&post.data)||{};
     return `<tr><th class="mxp">${esc(pname(pid))}</th>
@@ -1277,9 +1304,12 @@ function viewPresent(k){const s=getSession(k);if(!s){location.hash="#woche";retu
   $("#pPrint").addEventListener("click",()=>window.print())}
 function printHTML(s){const t=teamById(s.team_id),d=CZW.parseDk(s.date),T=blockTimes(s);const names=[...s.players.slice().sort(byName).map(pname),...s.guests.map(g=>g.name+" (Gast)")];
   return `<header><div><div class="eyebrow">${esc(t?t.name:"")}</div><h1>${esc(s.title||"Training")}</h1></div><div class="pr-meta"><span>${esc(DAYL[d.getDay()])}</span> ${fmtD(d)}${d.getFullYear()}<br>${esc(s.start_time||"")}${s.end_time?"–"+esc(s.end_time):""}${s.place?"<br>"+esc(s.place):""}</div></header>
-   <table><thead><tr><th>Zeit</th><th>Min.</th><th>Übung</th><th>Notizen</th></tr></thead><tbody>${s.plan.map((b,i)=>{const dr=b.k==="drill"?drillById(b.id):null;const x=dr&&dr.data||{};
+   ${(()=>{const P=(s.extra&&s.extra.prog)||[];if(!P.length||s.kind==="training")return "";const tr=(s.extra&&s.extra.trip)||{};const tm=(TRIPM.find(x=>x[0]===tr.mode)||[,""])[1];
+     return `<h2>${s.kind==="spiel"?"Matchday-Plan":"Tagesprogramm"}</h2>${tm||tr.meet?`<p>${tm?"Anreise: "+esc(tm):""}${tm&&tr.meet?" · ":""}${tr.meet?"Treffpunkt: "+esc(tr.meet):""}</p>`:""}
+       <table><thead><tr><th>Zeit</th><th>Programmpunkt</th><th>Ort / Notiz</th></tr></thead><tbody>${P.map(b=>`<tr><td>${esc(b.s||"")}${b.e?"–"+esc(b.e):""}</td><td><b>${esc(b.t||PGKN[b.k]||"")}</b></td><td>${esc(b.p||"")}</td></tr>`).join("")}</tbody></table>`})()}
+   ${s.kind==="spiel"?"":`<table><thead><tr><th>Zeit</th><th>Min.</th><th>Übung</th><th>Notizen</th></tr></thead><tbody>${s.plan.map((b,i)=>{const dr=b.k==="drill"?drillById(b.id):null;const x=dr&&dr.data||{};
      return `<tr><td>${T[i]!=null?hm(T[i]):""}</td><td>${esc(b.min)}</td><td><b>${esc(b.t||"Block")}</b>${x.desc?`<div class="pd">${esc(x.desc)}</div>`:""}</td><td>${esc(b.note||"")}</td></tr>`}).join("")||`<tr><td colspan="4">Noch kein Ablauf.</td></tr>`}</tbody></table>
-   <p class="pr-sum">Total ${planMin(s)} Min.${s.planned_rpe!=null?` · geplante Intensität ${s.planned_rpe}/10`:""}</p>
+   <p class="pr-sum">Total ${planMin(s)} Min.${s.planned_rpe!=null?` · geplante Intensität ${s.planned_rpe}/10`:""}</p>`}
    ${s.notes?`<h2>Notizen</h2><p>${esc(s.notes)}</p>`:""}
    ${s.extra&&s.extra.teams?`<h2>Teams</h2>${teamsHTML(s)}`:""}${(()=>{const h=sessionLinesHTML(s,true);return h?`<h2>Linien</h2>${h}`:""})()}
    <h2>Teilnehmer (${names.length})</h2><ol class="pr-names">${names.map(n=>`<li>${esc(n)}</li>`).join("")}</ol>`}
