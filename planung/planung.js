@@ -53,7 +53,8 @@ const hm=m=>pad(Math.floor(m/60)%24)+":"+pad(m%60);
 const isoWeek=d=>{const x=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const n=x.getUTCDay()||7;x.setUTCDate(x.getUTCDate()+4-n);const y0=new Date(Date.UTC(x.getUTCFullYear(),0,1));return Math.ceil(((x-y0)/864e5+1)/7)};
 const uid=()=>{if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();const b=[...Array(16)].map(()=>Math.floor(Math.random()*256));b[6]=b[6]&15|64;b[8]=b[8]&63|128;const h=b.map(x=>x.toString(16).padStart(2,"0")).join("");return `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`};
 const missing=e=>!!e&&(e.code==="42P01"||e.code==="PGRST205"||e.code==="PGRST202"||/does not exist|schema cache/i.test(e.message||""));
-const first=n=>String(n||"").split(" ")[0];
+/* Vorname; endet der Name auf eine Zahl (z. B. «Test Spieler 12»), mit Zahl («Test 12»), sonst sind alle gleich */
+const first=n=>{const p=String(n||"").trim().split(/\s+/);return p.length>1&&/^\d+$/.test(p[p.length-1])?p[0]+" "+p[p.length-1]:p[0]||""};
 
 let sb=null,me=null;
 /* Simulation (?demo): erfundene Teams, Spieler und 5 Wochen Daten, nichts wird gespeichert */
@@ -67,14 +68,14 @@ const main=()=>$("#main");
 
 /* ---------- Daten ---------- */
 const myTeamIds=()=>new Set(D.tc.filter(x=>x.coach_id===me.id).map(x=>x.team_id));
-const myTeams=()=>{const s=myTeamIds();return D.teams.filter(t=>s.has(t.id)).sort((a,b)=>a.name.localeCompare(b.name,"de"))};
+const myTeams=()=>{const s=myTeamIds();return D.teams.filter(t=>s.has(t.id)).sort((a,b)=>a.name.localeCompare(b.name,"de",{numeric:true}))};
 const teamById=id=>D.teams.find(t=>t.id===id);
 const teamPlayers=tid=>D.tp.filter(x=>x.team_id===tid).map(x=>x.player_id);
 const teamCoaches=tid=>D.tc.filter(x=>x.team_id===tid).map(x=>x.coach_id);
 const pl=id=>D.players.find(p=>p.player_id===id);
 const pname=id=>{const p=pl(id);return p?(p.name||p.email||"Spieler"):"Spieler (nicht mehr registriert)"};
 const cname=id=>{const c=D.coaches.find(x=>x.coach_id===id);return c?c.name:(id===me.id?"Ich":"Coach")};
-const byName=(a,b)=>pname(a).localeCompare(pname(b),"de");
+const byName=(a,b)=>pname(a).localeCompare(pname(b),"de",{numeric:true});
 function stOf(id){return D.st[id]||{z:pl(id)&&pl(id).shares===false?"x":"n",why:[]}}
 
 async function loadAll(){
@@ -322,7 +323,7 @@ async function removePlayer(tid,pid){if(!confirm(pname(pid)+" aus «"+teamById(t
   if(r.error){alert(r.error.message);return false}D.tp=D.tp.filter(x=>!(x.team_id===tid&&x.player_id===pid));return true}
 async function updTeam(tid,v){const t=teamById(tid);Object.assign(t,v);const r=await sb.from("teams").update(v).eq("id",tid);if(r.error)toast("Nicht gespeichert: "+r.error.message);else toast("gespeichert ✓")}
 /* Neue Gruppe (Verein, Verband …): Name, bestehende Teams hineinnehmen und/oder gleich ein neues Team anlegen */
-function newGroupDlg(){const T=myTeams().slice().sort((a,b)=>a.name.localeCompare(b.name,"de"));
+function newGroupDlg(){const T=myTeams().slice().sort((a,b)=>a.name.localeCompare(b.name,"de",{numeric:true}));
   dlg(`<h2>Neue Gruppe</h2><p class="hint">Eine Gruppe ist ein Verein, ein Verband (z. B. UVSGA), eine Auswahl oder eine andere Gruppe. Darin ordnest du deine Teams.</p>
     <div class="form"><label>Name der Gruppe<input data-f="gname" placeholder="z. B. UHC Davos, UVSGA, Auswahl GR"></label>
     ${T.length?`<fieldset><legend>Bestehende Teams in die Gruppe nehmen</legend><div class="pick2 gpick">${T.map(t=>`<label class="chk"><input type="checkbox" data-gt="${esc(t.id)}"> ${esc(t.name)}${clubOf(t)?` <span class="hint">(${esc(clubOf(t))})</span>`:""}</label>`).join("")}</div></fieldset>`:""}
@@ -367,11 +368,11 @@ async function importGames(t,silent){const su=t&&(t.lines||{}).su;if(!su)return;
 /* beim Öffnen: verbundene Teams höchstens alle 12 h still aktualisieren */
 async function autoImportGames(){for(const t of myTeams()){const su=(t.lines||{}).su;if(su&&(!su.t||Date.now()-su.t>12*36e5))await importGames(t,true)}}
 /* Gruppe eines Teams: Verein, Verband (z. B. UVSGA), Auswahl oder jede andere Gruppe – gespeichert in teams.lines.club */
-function groupField(v){const L=[...new Set(myTeams().map(clubOf).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"de"));
+function groupField(v){const L=[...new Set(myTeams().map(clubOf).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"de",{numeric:true}));
   return `<label>Gruppe <span class="hint">Verein, Verband oder andere Gruppe</span><input data-f="club" list="clubList" value="${esc(v||"")}" placeholder="z. B. UHC Davos, UVSGA, Auswahl GR"></label><datalist id="clubList">${L.map(c=>`<option value="${esc(c)}">`).join("")}</datalist>`}
 /* Teams nach Gruppe (Verein, Verband …) gruppiert, auf- und zuklappbar, mit «+» für ein neues Team der Gruppe; ohne Gruppen eine einfache Liste */
 function clubsHTML(teams){const by=new Map();teams.forEach(t=>{const c=clubOf(t);if(!by.has(c))by.set(c,[]);by.get(c).push(t)});
-  const keys=[...by.keys()].sort((a,b)=>!a?1:!b?-1:a.localeCompare(b,"de"));
+  const keys=[...by.keys()].sort((a,b)=>!a?1:!b?-1:a.localeCompare(b,"de",{numeric:true}));
   if(keys.length===1&&!keys[0])return `<p class="hint">Tipp: Teamnamen antippen, um das Team zu bearbeiten und einer Gruppe zuzuordnen (Verein, Verband wie UVSGA oder andere Gruppe).</p><div class="teams">${teams.map(teamHTML).join("")}</div>`;
   return keys.map(k=>`<details class="club" data-club="${esc(k)}" ${CLUBX.has(k)?"":"open"}><summary><b>${esc(k||"Ohne Gruppe")}</b><span class="hint">${by.get(k).length} ${by.get(k).length===1?"Team":"Teams"}</span><button type="button" class="grpadd" data-act="new-team" data-club="${esc(k)}" aria-label="${k?"Neues Team in dieser Gruppe":"Neues Team ohne Gruppe"}" title="${k?"Neues Team in dieser Gruppe":"Neues Team ohne Gruppe"}">+</button><span class="chev" aria-hidden="true">›</span></summary><div class="teams">${by.get(k).map(teamHTML).join("")}</div></details>`).join("")}
 /* Team bearbeiten: Name, Gruppe, Art, Saisonphase, Farbe */
@@ -429,7 +430,7 @@ function teamHTML(t){const ps=teamPlayers(t.id).sort((a,b)=>ZORD[stOf(a).z]-ZORD
      <p><button type="button" class="btn ghost sm" data-act="del-team" data-tid="${esc(t.id)}">Team löschen</button></p></div></details>
    </div></details>`}
 /* Alle registrierten Spieler als Liste mit Häkchen: wer angekreuzt ist, ist im Team */
-function pickPlayersDlg(tid){const t=teamById(tid),cur=new Set(teamPlayers(tid));const L=D.players.slice().sort((a,b)=>(a.name||a.email||"").localeCompare(b.name||b.email||"","de"));
+function pickPlayersDlg(tid){const t=teamById(tid),cur=new Set(teamPlayers(tid));const L=D.players.slice().sort((a,b)=>(a.name||a.email||"").localeCompare(b.name||b.email||"","de",{numeric:true}));
   dlg(`<h2>Spieler für ${esc(t.name)}</h2><p class="hint">Alle Spieler, die sich in der App registriert haben. Ankreuzen = im Team.</p>
     <label class="search"><span class="sr">Suchen</span><input type="search" data-q placeholder="Spieler suchen …" autocomplete="off"></label>
     <div class="btnrow"><button type="button" class="btn sm" data-all>alle</button><button type="button" class="btn sm" data-none>keine</button><span class="hint" data-cnt></span></div>
@@ -448,7 +449,7 @@ function pickPlayersDlg(tid){const t=teamById(tid),cur=new Set(teamPlayers(tid))
       for(const id of rm){const r=await sb.from("team_players").delete().eq("team_id",tid).eq("player_id",id);if(r.error){alert(r.error.message);return}D.tp=D.tp.filter(x=>!(x.team_id===tid&&x.player_id===id))}
       d.close();OPEN.add(tid);saveOpen();toast((add.length||rm.length)?`${t.name}: +${add.length} / −${rm.length}`:"Keine Änderung");render()})})}
 function viewTeams(openId){if(openId){OPEN.add(openId);saveOpen()}const teams=myTeams(),mine=myTeamIds();const other=D.teams.filter(t=>!mine.has(t.id));
-  const assigned=new Set(D.tp.filter(x=>mine.has(x.team_id)).map(x=>x.player_id));const free=D.players.filter(p=>!assigned.has(p.player_id)).sort((a,b)=>(a.name||"").localeCompare(b.name||"","de"));
+  const assigned=new Set(D.tp.filter(x=>mine.has(x.team_id)).map(x=>x.player_id));const free=D.players.filter(p=>!assigned.has(p.player_id)).sort((a,b)=>(a.name||"").localeCompare(b.name||"","de",{numeric:true}));
   main().innerHTML=tabs("teams")+`<div class="bar"><div class="btnrow"><button type="button" class="btn primary sm" data-act="new-team">+ Team</button><button type="button" class="btn sm" data-act="new-group">+ Gruppe</button>${teams.length?`<button type="button" class="btn sm" data-act="open-all">Alle aufklappen</button><button type="button" class="btn sm" data-act="close-all">Alle zuklappen</button>`:""}</div></div>
    ${teams.length?clubsHTML(teams):`<section class="card"><p class="empty">Noch kein Team. Ein Team kann ein Leistungszentrum, ein Vereinsteam, eine Auswahl eines Verbands oder eine Trainingsgruppe sein. Mehrere Coaches können dasselbe Team planen.</p></section>`}
    ${teams.length&&free.length?`<section class="card"><header><h2>Ohne Team <span class="cnt">${free.length}</span></h2><span class="hint">Registrierte Spieler, die in keinem deiner Teams sind</span></header>
@@ -534,7 +535,7 @@ function bindTeamChips(fn){main().querySelectorAll("[data-team]").forEach(b=>b.a
 function viewPlayers(){const F=viewPlayers.F=viewPlayers.F||{q:"",f:"all"};const mine=myTeamIds();const inMine=new Set(D.tp.filter(x=>mine.has(x.team_id)).map(x=>x.player_id));
   let L=D.players.slice();if(F.f==="mine")L=L.filter(p=>inMine.has(p.player_id));else if(F.f==="free")L=L.filter(p=>!inMine.has(p.player_id));else if(F.f==="warn")L=L.filter(p=>["r","o","y"].includes(stOf(p.player_id).z));
   if(F.q)L=L.filter(p=>((p.name||"")+" "+(p.email||"")).toLowerCase().includes(F.q));
-  L.sort((a,b)=>ZORD[stOf(a.player_id).z]-ZORD[stOf(b.player_id).z]||(a.name||"").localeCompare(b.name||"","de"));
+  L.sort((a,b)=>ZORD[stOf(a.player_id).z]-ZORD[stOf(b.player_id).z]||(a.name||"").localeCompare(b.name||"","de",{numeric:true}));
   const teams=myTeams();
   main().innerHTML=tabs("spieler")+`<div class="bar"><div class="chips" role="group" aria-label="Filter">${[["all","Alle registrierten"],["mine","In meinen Teams"],["free","Ohne Team"],["warn","Mit Warnung"]].map(([k,n])=>`<button type="button" class="chip" data-f="${k}" aria-pressed="${F.f===k}">${esc(n)}</button>`).join("")}</div>
      <label class="search pq"><span class="sr">Spieler suchen</span><input type="search" id="pq" value="${esc(F.q)}" placeholder="Spieler suchen …" autocomplete="off"></label></div>
@@ -864,7 +865,7 @@ function callOf(s){s.extra=s.extra||{};let c=s.extra.call;
   if(!c){c=s.extra.call={st:{},show:true};const ab=absOf(s).map(a=>a.player_id);teamPlayers(s.team_id).forEach(pid=>{c.st[pid]=s.players.includes(pid)&&!ab.includes(pid)?"auf":"no"})}
   teamPlayers(s.team_id).forEach(pid=>{if(!c.st[pid])c.st[pid]="no"});return c}
 function syncCall(s){const c=callOf(s);s.players=teamPlayers(s.team_id).filter(p=>c.st[p]==="auf");saveSession(s)}
-const callSort=(s,N)=>teamPlayers(s.team_id).slice().sort((a,b)=>(+N[a]||999)-(+N[b]||999)||pname(a).localeCompare(pname(b),"de"));
+const callSort=(s,N)=>teamPlayers(s.team_id).slice().sort((a,b)=>(+N[a]||999)-(+N[b]||999)||pname(a).localeCompare(pname(b),"de",{numeric:true}));
 function callHTML(s){if(s.kind!=="spiel")return "";const t=teamById(s.team_id);if(!t)return "";const c=callOf(s),L=t.lines||{},N=L.nums||{},pv=PRIV[s.id];
   const P=callSort(s,N),cnt=k=>P.filter(p=>c.st[p]===k).length;
   return `<section class="card callc"><header><h2>Aufgebot</h2><span class="hint">${cnt("auf")} aufgeboten · ${cnt("pik")} Pikett · ${cnt("no")} nicht</span></header>
@@ -1343,7 +1344,7 @@ function drillPicker(s){const F={cat:new Set(),gk:"",q:"",fit:false};const n=s.p
     <ul class="pick" data-list></ul><div class="acts"><button type="button" class="btn" data-new>+ Neue Übung erfassen</button></div>`,d=>{
     const L=d.querySelector("[data-list]");
     const draw=()=>{const hits=allDrills().filter(dr=>{const x=dr.data||{};return (!F.cat.size||(x.cat||[]).some(c=>F.cat.has(c)))&&(F.gk===""||String(x.gk||0)===F.gk)&&(!F.fit||drillFits(dr,n))&&(!F.q||(dr.title+" "+(x.desc||"")).toLowerCase().includes(F.q))})
-        .sort((a,b)=>a.title.localeCompare(b.title,"de"));
+        .sort((a,b)=>a.title.localeCompare(b.title,"de",{numeric:true}));
       L.innerHTML=hits.length?hits.map(dr=>{const x=dr.data||{};return `<li><button type="button" data-pick="${esc(dr.id)}"><b>${esc(dr.title)}${srcTag(dr)}</b><span>${drillMeta(x)}${x.video?"<span> · ▶ Video</span>":""}</span></button></li>`}).join("")
         :`<li class="empty">${allDrills().length?"Keine Übung passt zu diesen Filtern.":"Die Übungs-Bibliothek ist noch leer. Erfasse eigene Übungen."}</li>`;
       L.querySelectorAll("[data-pick]").forEach(b=>b.addEventListener("click",()=>{const dr=drillById(b.dataset.pick);const x=dr.data||{};
@@ -1384,7 +1385,7 @@ function drillDlg(dr,onSaved){if(isBase(dr)){const c=dr;dr=null;drillDlg._base=c
     const del=d.querySelector("[data-del]");if(del)del.addEventListener("click",async()=>{if(!confirm("Übung löschen?"))return;const r=await sb.from("drills").delete().eq("id",dr.id);if(r.error){alert(r.error.message);return}
       D.drills=D.drills.filter(y=>y.id!==dr.id);d.close();onSaved&&onSaved(null)})})}
 function viewDrills(){const F=viewDrills.F=viewDrills.F||{cat:"",q:"",src:""};
-  const hits=allDrills().filter(dr=>(!F.src||drillSrc(dr)===F.src)&&(!F.cat||((dr.data||{}).cat||[]).includes(F.cat))&&(!F.q||(dr.title+" "+((dr.data||{}).desc||"")).toLowerCase().includes(F.q))).sort((a,b)=>a.title.localeCompare(b.title,"de"));
+  const hits=allDrills().filter(dr=>(!F.src||drillSrc(dr)===F.src)&&(!F.cat||((dr.data||{}).cat||[]).includes(F.cat))&&(!F.q||(dr.title+" "+((dr.data||{}).desc||"")).toLowerCase().includes(F.q))).sort((a,b)=>a.title.localeCompare(b.title,"de",{numeric:true}));
   main().innerHTML=tabs("uebungen")+`<section class="card"><header><h2>Unihockey-Übungen <span class="cnt">${allDrills().length}</span></h2><button type="button" class="btn primary sm" id="newDrill">+ Übung</button></header>
     <p class="hint">Gemeinsame Bibliothek aller Coaches und ${typeof CFDRILLS!=="undefined"?CFDRILLS.length:0} Übungen von @coach.floorball (Silvan) mit Video.</p>
     <div class="chips src">${[["","Alle Quellen"],["eigene","Eigene"],["cf","@coach.floorball"]].map(([k,v])=>`<button type="button" class="chip" data-s="${k}" aria-pressed="${F.src===k}">${esc(v)}</button>`).join("")}</div>
@@ -1436,11 +1437,12 @@ const SCEN=[["normal","Normale Woche"],["spiel","Spiel morgen"],["muede","Nach T
 function demoClient(){const res={data:null,error:null};const P=new Proxy(function(){},{get(t,k){if(k==="then")return ok=>ok(res);return ()=>P},apply(){return P}});return {from:()=>P,rpc:()=>P}}
 function demoData(sc){let seed=7;const R=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646};const ri=(a,b)=>a+Math.floor(R()*(b-a+1));const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
   const today=sod(new Date()),dkx=d=>CZW.dk(d);
-  const N=["Lea Brunner","Finn Kessler","Noah Meier","Mia Schmid","Luca Frei","Elin Graf","Jan Huber","Nina Roth","Tim Keller","Sara Vogt","Leon Baumann","Anja Kunz","Nico Steiner","Lara Wyss","Ben Moser","Julia Fischer"];
+  /* 20 erfundene Spieler (zum Vorzeigen): Test Spieler 1–20 */
+  const N=[...Array(20)].map((_,i)=>"Test Spieler "+(i+1));
   const P=N.map((n,i)=>({player_id:"p"+i,name:n,email:"",shares:i!==14}));
   const phase=sc==="spike"?"off":"saison";
-  const T=[{id:"t1",name:"RLZ Davos",kind:"rlz",color:"#1D63C9",phase},{id:"t2",name:"U16 A",kind:"team",color:"#C2412D",phase},{id:"t3",name:"Goalies",kind:"gruppe",color:"#2E8B57",phase}];
-  const TP=[...[0,1,2,3,4,5,6,7,8,9,10,11].map(i=>({team_id:"t1",player_id:"p"+i})),...[4,5,6,7,8,9,10,11,12,13,14,15].map(i=>({team_id:"t2",player_id:"p"+i})),...[2,9,14].map(i=>({team_id:"t3",player_id:"p"+i}))];
+  const T=[{id:"t1",name:"RLZ Test",kind:"rlz",color:"#1D63C9",phase},{id:"t2",name:"Test U16A",kind:"team",color:"#C2412D",phase},{id:"t3",name:"Goalies",kind:"gruppe",color:"#2E8B57",phase}];
+  const TP=[...[0,1,2,3,4,5,6,7,8,9,10,11].map(i=>({team_id:"t1",player_id:"p"+i})),...[...Array(20).keys()].map(i=>({team_id:"t2",player_id:"p"+i})),...[2,9,14].map(i=>({team_id:"t3",player_id:"p"+i}))];
   const inT=tid=>TP.filter(x=>x.team_id===tid).map(x=>x.player_id);
   const SL=[{id:"s1",team_id:"t1",title:"Athletik & Technik",weekday:1,start_time:"17:30",end_time:"19:00",place:"Halle Davos",players:inT("t1"),active:true},
     {id:"s2",team_id:"t1",title:"Schnelligkeit",weekday:3,start_time:"17:30",end_time:"19:00",place:"Halle Davos",players:inT("t1"),active:true},
@@ -1453,7 +1455,7 @@ function demoData(sc){let seed=7;const R=()=>{seed=(seed*16807)%2147483647;retur
   if(sc!=="spike")for(let w=-5;w<=2;w++){const d=CZW.addDays(wstart(today),7*w+5);gameDays.add(dkx(d))}
   if(sc==="spiel"){gameDays.clear();gameDays.add(dkx(CZW.addDays(today,1)));for(let w=-5;w<=-1;w++)gameDays.add(dkx(CZW.addDays(today,7*w+1)))}
   const tourney=sc==="muede"?[dkx(CZW.addDays(today,-2)),dkx(CZW.addDays(today,-1))]:[];
-  [...gameDays,...tourney].forEach((k,i)=>{["t2",...(sc==="spiel"||tourney.includes(k)?["t1"]:[])].forEach(tid=>SES.push({id:"g"+i+tid,team_id:tid,slot_id:null,date:k,start_time:"14:00",end_time:"15:30",title:tid==="t2"?"Meisterschaftsspiel":"Turnier",place:"Sporthalle",kind:"spiel",players:inT(tid),guests:[],plan:[],notes:"",planned_rpe:null,cancelled:false}))});
+  [...gameDays,...tourney].forEach((k,i)=>{["t2",...(sc==="spiel"||tourney.includes(k)?["t1"]:[])].forEach(tid=>SES.push({id:"g"+i+tid,team_id:tid,slot_id:null,date:k,start_time:"14:00",end_time:"15:30",title:tid==="t2"?"Spiel gegen "+["UHC Test","Unihockey Beispiel","Floorball Muster"][i%3]:"Turnier",place:tid==="t2"?"Sporthalle Klosters":"Sporthalle",kind:"spiel",players:inT(tid),guests:[],plan:[],notes:"",planned_rpe:null,cancelled:false,extra:{}}))});
   /* Wellness: 35 Tage; Belastung je nach Szenario */
   const W={};
   P.forEach((p,pi)=>{if(!p.shares)return;const base={en:ri(3,4),so:ri(3,4),mo:ri(3,5),sl:ri(450,510)};const w={v:1,days:{},rpe:{},comp:[],consent:{v:1,ok:true,t:Date.now()}};
@@ -1468,12 +1470,22 @@ function demoData(sc){let seed=7;const R=()=>{seed=(seed*16807)%2147483647;retur
     if(pi===7&&w.days[dkx(today)])Object.assign(w.days[dkx(today)],{ill:"ja",en:1,mo:2});
     W[p.player_id]=w});
   const DR=[];/* Bibliothek: Übungen von coach.floorball (coach-floorball.js) */
-  const PF=["V","C","F","F","V","ST","C","F","V","G","F","C","V","F","G","C"];
+  const PF=["V","C","F","F","V","ST","C","F","V","G","F","C","V","F","G","C","V","F","ST","V"];
   const TPI=TP.map(x=>{const i=+x.player_id.slice(1);const pref=[2,9,14].includes(i)?"G":PF[i]==="G"?"F":PF[i];const alt={V:["C"],C:["F","ST"],F:["C","ST"],ST:["F","C"],G:[]}[pref];
     return {team_id:x.team_id,player_id:x.player_id,pos:pref==="V"?"V":pref==="G"?"G":"S",lvl:1+(i*7)%3,pref,positions:[pref,...alt],stick:i%3===1?"R":"L"}});
   return {tpi:TPI,teams:T,tc:[...T.map(t=>({team_id:t.id,coach_id:"demo-coach"})),{team_id:"t2",coach_id:"demo-c2"}],tp:TP,coaches:[{coach_id:"demo-coach",name:"Du (Coach)"},{coach_id:"demo-c2",name:"Marco (Coach)"}],players:P,slots:SL,ses:SES,drills:DR,wel:W}}
-function startDemo(){SQLV=16;const sc=(/[?&]demo=(\w+)/.exec(location.search)||[,"normal"])[1];sb=demoClient();me={id:"demo-coach"};
+function startDemo(){SQLV=18;const sc=(/[?&]demo=(\w+)/.exec(location.search)||[,"normal"])[1];sb=demoClient();me={id:"demo-coach"};
   Object.assign(D,demoData(sc));D.teams.forEach(t=>t.lines=autoLines(t,linesOf(t)));
+  /* Zum Vorzeigen: Gruppe, Rückennummern, Captain, Staff, Mitnehmen; nächstes Spiel mit Matchday-Plan und Aufgebot; Lehrgang mit Feedback */
+  {const NR=[4,5,6,8,9,10,11,12,13,14,18,21,23,24,26,27,29,31,88,7];
+    D.teams.forEach(t=>{t.lines=Object.assign({},t.lines,{club:t.id==="t3"?"":"Test-Verein",nums:Object.fromEntries([...Array(20)].map((_,i)=>["p"+i,String(NR[i])]))})});
+    const u=teamById("t2");u.lines=Object.assign(u.lines,{capt:"p0",staff:"Coach Test, Assistent Test",bring:"Match-Shirt\nWarmup-Shirt\npersönliche Unihockeyausrüstung\neigene Trinkflasche\nHallen- und Aussenschuhe\nmind. zwei Unihockeystöcke"});
+    const today=CZW.dk(new Date());const g=D.ses.filter(x=>x.team_id==="t2"&&x.kind==="spiel"&&x.date>=today).sort((a,b)=>a.date.localeCompare(b.date))[0];
+    if(g){g.start_time="13:00";g.end_time="15:00";g.extra={trip:{mode:"car",min:50,meet:"Bahnhof Davos Platz"}};g.extra.prog=matchTemplate(g);
+      const c=g.extra.call={st:{},show:true};teamPlayers("t2").forEach((pid,i)=>c.st[pid]=i<15?"auf":i<17?"pik":"no");g.players=teamPlayers("t2").filter(p=>c.st[p]==="auf");
+      PRIV[g.id]={why:{p17:{r:"verletzt"},p18:{r:"rekonv"},p19:{r:"team",t:"Test U18"}}}}
+    const ld=CZW.dk(CZW.addDays(wstart(new Date()),12));const L={id:"lg1",team_id:"t1",slot_id:null,date:ld,start_time:"08:00",end_time:"17:00",title:"Lehrgang Test-Auswahl",place:"Sporthalle Davos",kind:"lehrgang",players:teamPlayers("t1"),guests:[],plan:[],notes:"",planned_rpe:null,cancelled:false,extra:{prog:campTemplate("08:00")}};D.ses.push(L);
+    FB[L.id]=teamPlayers("t1").slice(0,7).map((pid,i)=>({session_id:L.id,team_id:"t1",player_id:pid,kind:"pre",data:{feel:String(3+i%3),energy:String(3+i%2),sleep:"4",moti:"5",pain:i===3?"ja":"nein",painTxt:i===3?"Knie leicht":"",goal:"Tempo im Abschluss"}}))}
   /* Abmeldungen: zwei für das nächste RLZ-Training, einige in den letzten Wochen */
   {const next=[...Array(8)].map((_,i)=>sessionsOn(CZW.addDays(new Date(),i),"t1")[0]).find(Boolean);const R=["krank","schule","familie","verletzt","ferien"];
     if(next)D.abs.push({id:"a1",player_id:"p3",team_id:"t1",session_key:skey(next).replace(/^v:/,"t:"),date:next.date,reason:"krank",note:"Fieber seit gestern"},{id:"a2",player_id:"p7",team_id:"t1",session_key:skey(next).replace(/^v:/,"t:"),date:next.date,reason:"schule",note:"Prüfung am Morgen"});
