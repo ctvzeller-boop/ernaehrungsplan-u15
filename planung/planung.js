@@ -15,8 +15,8 @@ const PHASES=[["vorbereitung","Vorbereitung"],["saison","Saison (Spiele)"],["off
 /* Kategorien der Unihockey-Übungen (Filter wie bei den Gym-Übungen) */
 const DCATS=[["warm","Warm-up"],["akt","Aktivierung"],["technik","Technik"],["pass","Pass"],["abschluss","Abschluss"],["spielform","Spielform"],["taktik","Taktik"],["goalie","Goalie"],["kondi","Kondition"],["speed","Schnelligkeit"],["regen","Regeneration"],["solo","Allein / zuhause"]];
 const DCATN=Object.fromEntries(DCATS);
-/* Bibliothek = eigene/importierte Übungen (Supabase) + Basis-Übungen (basis-uebungen.js, nur lesen) */
-const allDrills=()=>[...D.drills,...(typeof BASEDRILLS!=="undefined"?BASEDRILLS:[]),...(typeof CFDRILLS!=="undefined"?CFDRILLS:[])];
+/* Bibliothek = eigene Übungen der Coaches (Supabase) + Übungen von coach.floorball (coach-floorball.js, nur lesen) */
+const allDrills=()=>[...D.drills,...(typeof CFDRILLS!=="undefined"?CFDRILLS:[])];
 /* Herkunft einer Übung: eigene (Supabase), Basis-Bibliothek oder coach.floorball (Silvan, Instagram) */
 const drillSrc=dr=>((dr&&dr.data)||{}).src==="coach.floorball"?"cf":isBase(dr)?"basis":"eigene";
 const SRCN={eigene:"Eigene",basis:"Basis",cf:"@coach.floorball"};
@@ -1280,7 +1280,7 @@ function exPicker(s){let cat="",q="";
 
 /* ---------- Übungs-Bibliothek ---------- */
 function drillDlg(dr,onSaved){if(isBase(dr)){const c=dr;dr=null;drillDlg._base=c}else drillDlg._base=null;const base=drillDlg._base;const x=base?Object.assign({},base.data,{src:"eigene"}):dr?dr.data||{}:{};const sel=new Set(x.cat||[]);
-  dlg(`<h2>${base?"Basis-Übung als eigene Übung speichern":dr?"Übung bearbeiten":"Neue Unihockey-Übung"}</h2>${base?`<p class="hint">Basis-Übungen kannst du nicht ändern. Mit «Speichern» entsteht eine eigene Kopie, die du anpassen kannst.</p>`:""}<div class="form"><label>Name<input data-f="title" value="${esc(base?base.title:dr?dr.title:"")}" placeholder="z. B. 2 gegen 1 Konter"></label>
+  dlg(`<h2>${base?"Als eigene Übung speichern":dr?"Übung bearbeiten":"Neue Unihockey-Übung"}</h2>${base?`<p class="hint">Diese Übung kannst du nicht ändern. Mit «Speichern» entsteht eine eigene Kopie, die du anpassen kannst.</p>`:""}<div class="form"><label>Name<input data-f="title" value="${esc(base?base.title:dr?dr.title:"")}" placeholder="z. B. 2 gegen 1 Konter"></label>
     <fieldset><legend>Kategorien</legend><div class="chips">${DCATS.map(([k,v])=>`<button type="button" class="chip" data-c="${k}" aria-pressed="${sel.has(k)}">${esc(v)}</button>`).join("")}</div></fieldset>
     <div class="row3"><label>Spieler ab<input type="number" min="1" max="40" inputmode="numeric" data-f="pmin" value="${esc(x.pmin||"")}"></label><label>bis<input type="number" min="1" max="40" inputmode="numeric" data-f="pmax" value="${esc(x.pmax||"")}"></label>
       <label>Goalies<select data-f="gk">${[["","–"],["0","ohne"],["1","1 Goalie"],["2","2 Goalies"]].map(([k,v])=>`<option value="${k}" ${String(x.gk??"")===k?"selected":""}>${esc(v)}</option>`).join("")}</select></label></div>
@@ -1300,8 +1300,8 @@ function drillDlg(dr,onSaved){if(isBase(dr)){const c=dr;dr=null;drillDlg._base=c
 function viewDrills(){const F=viewDrills.F=viewDrills.F||{cat:"",q:"",src:""};
   const hits=allDrills().filter(dr=>(!F.src||drillSrc(dr)===F.src)&&(!F.cat||((dr.data||{}).cat||[]).includes(F.cat))&&(!F.q||(dr.title+" "+((dr.data||{}).desc||"")).toLowerCase().includes(F.q))).sort((a,b)=>a.title.localeCompare(b.title,"de"));
   main().innerHTML=tabs("uebungen")+`<section class="card"><header><h2>Unihockey-Übungen <span class="cnt">${allDrills().length}</span></h2><button type="button" class="btn primary sm" id="newDrill">+ Übung</button></header>
-    <p class="hint">Gemeinsame Bibliothek aller Coaches, Basis-Übungen und ${typeof CFDRILLS!=="undefined"?CFDRILLS.length:0} Übungen von @coach.floorball (Silvan) mit Video.</p>
-    <div class="chips src">${[["","Alle Quellen"],["eigene","Eigene"],["cf","@coach.floorball"],["basis","Basis"]].map(([k,v])=>`<button type="button" class="chip" data-s="${k}" aria-pressed="${F.src===k}">${esc(v)}</button>`).join("")}</div>
+    <p class="hint">Gemeinsame Bibliothek aller Coaches und ${typeof CFDRILLS!=="undefined"?CFDRILLS.length:0} Übungen von @coach.floorball (Silvan) mit Video.</p>
+    <div class="chips src">${[["","Alle Quellen"],["eigene","Eigene"],["cf","@coach.floorball"]].map(([k,v])=>`<button type="button" class="chip" data-s="${k}" aria-pressed="${F.src===k}">${esc(v)}</button>`).join("")}</div>
     <div class="chips">${[["","Alle"],...DCATS].map(([k,v])=>`<button type="button" class="chip" data-c="${k}" aria-pressed="${F.cat===k}">${esc(v)}</button>`).join("")}</div>
     <label class="search"><span class="sr">Suchen</span><input type="search" id="dq" value="${esc(F.q)}" placeholder="Suchen …"></label>
     <ul class="pick">${hits.map(dr=>{const x=dr.data||{};return `<li><button type="button" data-ed="${esc(dr.id)}"><b>${esc(dr.title)}${srcTag(dr)}</b><span>${drillMeta(x)}</span></button>${vidHTML(x).replace("data-play=",`data-drill="${esc(dr.id)}" data-play=`)}</li>`}).join("")||`<li class="empty">Keine Übungen.</li>`}</ul></section>`;
@@ -1381,7 +1381,7 @@ function demoData(sc){let seed=7;const R=()=>{seed=(seed*16807)%2147483647;retur
     if(pi===1)w.comp.push({id:"k1",t:1,d:dkx(CZW.addDays(today,-4)),reg:"knie",side:"r",kind:"schmerz",effect:"eingeschraenkt",flags:{},hist:[{d:dkx(today),s:6,tr:"gleich"}],closed:null});
     if(pi===7&&w.days[dkx(today)])Object.assign(w.days[dkx(today)],{ill:"ja",en:1,mo:2});
     W[p.player_id]=w});
-  const DR=[];/* Bibliothek: Basis-Übungen (basis-uebungen.js) */
+  const DR=[];/* Bibliothek: Übungen von coach.floorball (coach-floorball.js) */
   const PF=["V","C","F","F","V","ST","C","F","V","G","F","C","V","F","G","C"];
   const TPI=TP.map(x=>{const i=+x.player_id.slice(1);const pref=[2,9,14].includes(i)?"G":PF[i]==="G"?"F":PF[i];const alt={V:["C"],C:["F","ST"],F:["C","ST"],ST:["F","C"],G:[]}[pref];
     return {team_id:x.team_id,player_id:x.player_id,pos:pref==="V"?"V":pref==="G"?"G":"S",lvl:1+(i*7)%3,pref,positions:[pref,...alt],stick:i%3===1?"R":"L"}});
