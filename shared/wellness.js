@@ -72,9 +72,10 @@ async function teamSync(){if(!SB||!UID)return;try{
     soft(SB.from("player_trainings").select("*").eq("player_id",UID)),soft(SB.from("absences").select("*").eq("player_id",UID).gte("date",from)),soft(SB.from("session_feedback").select("*").eq("player_id",UID))]);
   const TN=Object.fromEntries((tm.data||[]).map(t=>[t.id,t.name]));const saved=ts.data||[];const list=[];const abs=ab.data||[];
   const absOf=keys=>abs.find(a=>keys.includes(a.session_key))||null;
-  const add=(x,key,isSaved,alt)=>{const pl=x.players||[];if(!pl.includes(UID))return;const a=absOf([key,alt].filter(Boolean));
+  /* Spiele mit Aufgebot (extra.call.st): auch wer auf Pikett oder nicht aufgeboten ist, sieht das Spiel mit seinem Status (ohne Gründe) */
+  const add=(x,key,isSaved,alt)=>{const pl=x.players||[];const cst=x.kind==="spiel"?((((x.extra||{}).call)||{}).st||{})[UID]:null;if(!pl.includes(UID)&&!cst)return;const a=absOf([key,alt].filter(Boolean));
     list.push({key,d:x.date,s:x.start_time||"",e:x.end_time||"",n:x.title||"Training",team:TN[x.team_id]||"",tid:x.team_id,place:x.place||"",kind:x.kind||"training",off:!!x.cancelled,plan:isSaved?(x.plan||[]).map(b=>b.t).filter(Boolean):[],abs:a?{id:a.id,r:a.reason,n:a.note||"",k:a.session_key}:null,
-      sid:isSaved?x.id:null,prog:isSaved&&(x.kind==="lehrgang"||x.kind==="spiel")?((x.extra||{}).prog||[]):null,trip:isSaved&&x.kind==="spiel"?((x.extra||{}).trip||null):null})};
+      sid:isSaved?x.id:null,prog:isSaved&&(x.kind==="lehrgang"||x.kind==="spiel")?((x.extra||{}).prog||[]):null,trip:isSaved&&x.kind==="spiel"?((x.extra||{}).trip||null):null,call:cst||null})};
   saved.forEach(x=>add(x,"t:"+x.id,true,x.slot_id?"t:"+x.slot_id+":"+x.date:null));
   (sl.data||[]).filter(x=>x.active!==false).forEach(slot=>{for(let d=parseDk(from);d<=parseDk(to);d=addDays(d,1)){if(!slotOn(slot,d))continue;const k=dk(d);
     if(saved.some(x=>x.slot_id===slot.id&&x.date===k))continue;add(Object.assign({},slot,{date:k}),"t:"+slot.id+":"+k,false)}});
@@ -90,7 +91,7 @@ const CAMPR=[["infra","Infrastruktur / Halle"],["weg","Wegzeit / Anreise"],["pro
 const PGK={training:"Training",theorie:"Theorieteil",aktivierung:"Aktivierung",footing:"Footing / Spaziergang",visual:"Visualisieren",recovery:"Active Recovery",essen:"Essen",spass:"Spass / Teambuilding",spiel:"Spiel",pause:"Pause",reise:"Anreise / Abreise",anderes:"Programm",
   treff:"Treffpunkt / Abfahrt",ankunft:"Ankunft Halle",besprechung:"Matchbesprechung",warmup:"Warm-up",einlaufen:"Einlaufen in der Halle",auslaufen:"Auslaufen / Cool-down"};
 /* Anreise zum Spiel (extra.trip.mode) */
-const TRIPM={car:"Car (Bus)",auto:"Auto / Fahrgemeinschaft",oev:"ÖV (Zug, Bus)",heim:"Heimspiel, keine Anreise"};
+const TRIPM={car:"Anreise mit Car",none:"Ohne Anreise (vor Ort)",auto:"Auto / Fahrgemeinschaft",oev:"ÖV (Zug, Bus)",heim:"Heimspiel, keine Anreise"};
 const S5=[["1","1"],["2","2"],["3","3"],["4","4"],["5","5"]];
 /* Datum eines Lehrgangs in der gewählten Sprache (data-noi18n: nicht noch einmal übersetzen) */
 function campDate(d,o){let en=false;try{en=localStorage.getItem("cz-lang")==="en"}catch(e){}return `<span data-noi18n>${esc(parseDk(d).toLocaleDateString(en?"en-GB":"de-CH",o))}</span>`}
@@ -100,6 +101,7 @@ async function saveFb(item,kind,data,errEl){const row={session_id:item.sid,team_
   const q=await SB.from("session_feedback").upsert(row,{onConflict:"session_id,player_id,kind"}).then(x=>x,e=>({error:e}));
   if(q.error){errEl.textContent=/42P01|PGRST205|does not exist|schema cache/i.test(String(q.error.code+" "+q.error.message))?"Das geht erst, wenn dein Coach die Datenbank ergänzt hat (SQL-Teil 17).":"Nicht gespeichert: "+(q.error.message||q.error);errEl.hidden=false;return false}return true}
 function openCampProg(item){const P=item.prog||[];const tr=item.trip||{};open(`<h2 id="czwTitle">${item.kind==="spiel"?"Matchday-Plan":""}${item.kind==="spiel"?`<small>${esc(item.n)}</small>`:esc(item.n)}</h2><p class="czw-hint">${esc(item.team)} · ${campDate(item.d,{weekday:"long",day:"numeric",month:"long"})}${item.place?" · "+esc(item.place):""}</p>
+  ${item.call?`<p class="czw-call call-${esc(item.call)}">${{auf:"Du bist aufgeboten ✓",pik:"Du bist auf Pikett – nur bei Bedarf. Der Coach meldet sich.",no:"Du bist für dieses Spiel nicht aufgeboten."}[item.call]||""}</p>`:""}
   ${item.kind==="spiel"&&(tr.mode||tr.meet)?`<p class="czw-trip">${tr.mode?`<span>🚌 ${esc(TRIPM[tr.mode]||tr.mode)}</span>`:""}${tr.meet?`<span>📍 Treffpunkt: <b data-noi18n>${esc(tr.meet)}</b></span>`:""}</p>`:""}
   ${P.length?`<ol class="czw-prog">${P.map(b=>`<li><span class="czw-pt">${esc(b.s||"")}${b.e?"–"+esc(b.e):""}</span><span><b>${esc(b.t||PGK[b.k]||"")}</b>${b.k&&b.t&&PGK[b.k]&&!b.t.toLowerCase().includes(PGK[b.k].split(" /")[0].toLowerCase())?` <small>${esc(PGK[b.k])}</small>`:""}${b.p?`<small data-noi18n>${esc(b.p)}</small>`:""}</span></li>`).join("")}</ol>`:`<p class="czw-hint">Das Programm ist noch nicht eingetragen.</p>`}
   <div class="czw-acts"><button type="button" class="czw-primary" data-czw-close>Schliessen</button></div>`)}
@@ -341,7 +343,7 @@ function setsOf(x){return (x.items||[]).reduce((a,y)=>a+(y.log||[]).length,0)}
 function gymMin(x){return Math.min(120,Math.max(20,Math.round((setsOf(x)*2.5+10)/5)*5))}
 /* alle Trainings eines Tages: aus dem Plan (Trainings, Spiele, Gym) und abgeschlossene Workouts */
 function sessionsFor(day){const d=typeof day==="string"?parseDk(day):day,key=dk(d);const out=[];
-  const team=teamOn(key).filter(x=>!x.off&&!x.abs);
+  const team=teamOn(key).filter(x=>!x.off&&!x.abs&&x.call!=="no"&&x.call!=="pik");
   team.forEach(x=>{const a=toMin(x.s),b=toMin(x.e);const end=new Date(d);end.setHours(0,(b!=null?b:(a!=null?a+90:20*60)),0,0);
     out.push({key:x.key,d:key,n:x.n+(x.team?" ("+x.team+")":""),min:a!=null&&b!=null&&b>a?b-a:90,src:x.kind==="spiel"?"spiel":"team",end:+end})});
   if(!team.some(x=>x.kind==="spiel"))suGames().filter(g=>g.d===key).forEach(g=>{const a=toMin(g.s);const end=new Date(d);end.setHours(0,(a!=null?a+90:20*60),0,0);
@@ -529,7 +531,7 @@ function teamHTML(day){const su=load().su||{};const G=(su.games||[]).map(g=>({ke
   const camps=all.filter(x=>x.kind==="lehrgang"&&x.sid&&!x.off&&!L.includes(x)&&!nx.includes(x));
   if(!L.length&&!nx.length&&!camps.length)return `<section class="czw-card czw-team" aria-label="Team"><div class="czw-eyebrow">Team</div>${foot}</section>`;const WDN=["So","Mo","Di","Mi","Do","Fr","Sa"];
   const row=(x,date)=>`<li class="czw-tm${x.off?" off":""}${x.kind==="spiel"?" game":""}"><span class="czw-tmt">${date?`<span>${esc(WDN[parseDk(x.d).getDay()])} ${esc(parseDk(x.d).getDate()+"."+(parseDk(x.d).getMonth()+1)+".")}</span> `:""}${esc(x.s)}${x.e?"–"+esc(x.e):""}</span>
-    <span class="czw-tmn"><b>${esc(x.n)}</b>${x.kind==="spiel"?` <span class="czw-tag">Spiel</span>`:""}${x.kind==="lehrgang"?` <span class="czw-tag camp">Lehrgang</span>`:""}${x.off?` <span class="czw-tag off">fällt aus</span>`:""}${x.own?` <span class="czw-tag">eigenes</span>`:""}${x.abs?` <span class="czw-tag off">abgemeldet · ${esc((ABSR.find(r=>r[0]===x.abs.r)||[,"anderes"])[1])}</span>`:""}<small>${esc(x.team)}${x.place?" · "+esc(x.place):""}</small>
+    <span class="czw-tmn"><b>${esc(x.n)}</b>${x.kind==="spiel"?` <span class="czw-tag">Spiel</span>`:""}${x.call?` <span class="czw-tag call-${esc(x.call)}">${{auf:"aufgeboten ✓",pik:"Pikett",no:"nicht aufgeboten"}[x.call]||""}</span>`:""}${x.kind==="lehrgang"?` <span class="czw-tag camp">Lehrgang</span>`:""}${x.off?` <span class="czw-tag off">fällt aus</span>`:""}${x.own?` <span class="czw-tag">eigenes</span>`:""}${x.abs?` <span class="czw-tag off">abgemeldet · ${esc((ABSR.find(r=>r[0]===x.abs.r)||[,"anderes"])[1])}</span>`:""}<small>${esc(x.team)}${x.place?" · "+esc(x.place):""}</small>
     ${x.kind==="lehrgang"&&x.sid?campBtns(x):""}${x.kind==="spiel"&&x.prog&&x.prog.length?`<span class="czw-campb"><button type="button" class="czw-link" data-czw="camp-prog" data-key="${esc(x.key)}">Matchday-Plan</button></span>`:""}
     ${x.own?`<button type="button" class="czw-link" data-czw="own" data-id="${esc(x.own)}">bearbeiten</button>`:x.tid&&!x.off&&x.d>=dk(new Date())&&!x.su?(x.abs?`<button type="button" class="czw-link" data-czw="unabs" data-key="${esc(x.key)}">Abmeldung zurücknehmen</button>`:`<button type="button" class="czw-link" data-czw="abs" data-key="${esc(x.key)}">Abmelden</button>`):""}
     ${x.plan&&x.plan.length&&!date?`<small class="czw-tmp">${x.plan.map(esc).join(" · ")}</small>`:""}</span></li>`;

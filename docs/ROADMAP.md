@@ -131,6 +131,7 @@ Off-Season mit 3 Wochen Steigerung. Trainings in 2+ Tagen bekommen eine Prognose
 | U5 | Teams: statt «Verein» heisst es «Gruppe» (Verein, Verband wie UVSGA, Auswahl oder andere Gruppe; weiterhin `teams.lines.club`). «+» neben jeder Gruppe legt ein neues Team gleich in dieser Gruppe an; Art «Verband» ergänzt | ✅ |
 | M1 | Matchday-Plan bei Spielen statt Übungen: Anreise (Car, Auto, ÖV, Heimspiel), Fahrzeit, Treffpunkt; Zeitplan rückwärts ab Anpfiff (Essen 3–4 h vorher, Abfahrt, Ankunft Halle 75 Min., Besprechung, Warm-up, Einlaufen 25 Min., Spiel, Auslaufen, Snack, Rückreise), frei anpassbar (`extra.prog`, `extra.trip`). Spieler sehen ihn im Plan beim Spiel, auch im A4-Druck | ✅ |
 | B1 | Basis-Bibliothek (35 von Claude geschriebene Unihockey-Übungen, `basis-uebungen.js`) entfernt: die Bibliothek besteht nur noch aus eigenen Übungen und denen von coach.floorball | ✅ |
+| A1 | Aufgebot für Spiele: pro Spieler Aufgebot / Pikett / Nein mit Grund (verletzt, rekonvaleszent, krank, abwesend, anderes Team …; Gründe nur für Coaches in `session_private`, SQL-Teil 18), Rückennummern, Captain, Staff, Mitnehmen, Vereinslogo (`teams.lines`). Blatt «Aufgebot <Team>» (#a/…) wie Calvins Matchday-Vorlage, druckbar. Matchday-Zeitplan neu nach dieser Vorlage: mit/ohne Anreise (Treffpunkt, Abfahrt, Ankunft Car), Heimspiel mit/ohne Aufstellen. Spieler sehen im Plan ihren Status | ✅ |
 | 22 | Taktiktafel mit Animation | offen |
 | 23 | Saisonplanung (Phasen, Blöcke, Wochenschwerpunkt) | offen |
 | 24 | Rollen im Staff | offen |
