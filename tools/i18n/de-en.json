@@ -2735,5 +2735,7 @@
  "▶ Video": "▶ Video",
  "· ▶ Video": "· ▶ Video",
  "Kopieren und anpassen": "Copy and adapt",
- "Die Übungs-Bibliothek ist noch leer. Erfasse eigene Übungen.": "The drill library is still empty. Add your own drills."
+ "Die Übungs-Bibliothek ist noch leer. Erfasse eigene Übungen.": "The drill library is still empty. Add your own drills.",
+ "Als eigene Übung speichern": "Save as your own drill",
+ "Diese Übung kannst du nicht ändern. Mit «Speichern» entsteht eine eigene Kopie, die du anpassen kannst.": "You can't change this drill. «Save» creates your own copy that you can adapt."
 }

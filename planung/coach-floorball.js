@@ -1,5 +1,5 @@
 /* Übungen von coach.floorball (Silvan, Instagram), mit seiner Erlaubnis. Nur lesen.
-   Format wie basis-uebungen.js: [id, Titel, Kategorien, pmin, pmax, Goalies, Minuten, Intensität, Beschreibung (aus der Bildunterschrift), Datum des Posts].
+   Format: [id, Titel, Kategorien, pmin, pmax, Goalies, Minuten, Intensität, Beschreibung (aus der Bildunterschrift), Datum des Posts].
    Videos: planung/videos/cf/<id>.mp4 (480 px, ohne Ton). id nie ändern, gespeicherte Abläufe verweisen darauf. */
 const CFDRILLS=[
  ["cf000", "Rückhand nicht vergessen: VH/RH-Wechsel mit Rückhandschuss", ["technik", "abschluss"], 3, 12, 1, 10, 2, "Wie sicher sind deine Spieler wirklich auf der Rückhand?\nIn dieser Übung kombinieren wir Vorhand und Rückhand, kontrollieren den Ball immer wieder einhändig auf der Rückhandseite und schliessen zum Schluss mit einem Rückhandschuss ab!\nCoaching-Fokus:\nBallkontrolle auf beiden Seiten\nEinhändige Ballführung auf der Rückhand\nFlüssige Wechsel zwischen Vorhand und Rückhand\nKontrollierter Rückhandabschluss\nMein Tipp: Trainiere die Rückhand nicht nur isoliert, sondern integriere sie regelmässig in deine Übungen.\nDenn im Spiel hast du nicht immer die Zeit, den Ball auf die Vorhand zu legen!", "Nov. 29, 2026"],
