@@ -1506,5 +1506,25 @@
  [
   "Gemeinsame Bibliothek aller Coaches und {0} Übungen von @coach.floorball (Silvan) mit Video.",
   "Shared library of all coaches and {0} drills by @coach.floorball (Silvan) with video."
+ ],
+ [
+  "Anpfiff vs {0}",
+  "Face-off vs {0}"
+ ],
+ [
+  "Aufgebot {0}",
+  "Squad {0}"
+ ],
+ [
+  "{0} aufgeboten · {1} Pikett · {2} nicht",
+  "{0} called up · {1} standby · {2} not"
+ ],
+ [
+  "Rückennummern, Captain, Staff, Mitnehmen und Logo gelten für alle Spiele von {0}.",
+  "Jersey numbers, captain, staff, bring-along list and logo apply to all games of {0}."
+ ],
+ [
+  "Grund nicht gespeichert: {0}",
+  "Reason not saved: {0}"
  ]
 ]

@@ -156,7 +156,22 @@ for(const lang of ['de','en']){
     else{await p.waitForTimeout(300);await p.fill('.card.match [data-tr=min]','60');await p.press('.card.match [data-tr=min]','Tab');await p.fill('.card.match [data-tr=meet]','Bahnhof Jona');await p.press('.card.match [data-tr=meet]','Tab');
       await p.click('#pgMatch');await p.waitForTimeout(900);await snap(p,lang,'planung-matchday');
       if(!await p.evaluate(()=>{const x=D.ses.find(y=>y.title==='Testspiel Matchday');const P=(x.extra||{}).prog||[];const at=k=>(P.find(b=>b.k===k)||{}).s;
-        return x.extra.trip.mode==='car'&&x.extra.trip.min===60&&at('essen')==='11:30'&&at('ankunft')==='13:45'&&at('einlaufen')==='14:35'&&at('treff')==='12:45'&&at('spiel')==='15:00'&&!!document.querySelector('#blocks').closest('section[hidden]')}))errs.push(`[planung/${lang}] Matchday-Zeitplan falsch`)}
+        return x.extra.trip.mode==='car'&&x.extra.trip.min===60&&at('essen')==='11:30'&&at('treff')==='12:05'&&at('ankunft')==='13:15'&&at('einlaufen')==='14:00'&&at('spiel')==='15:00'&&P.some(b=>b.t==='Bereit für Walkout'&&b.s==='14:53')&&!!document.querySelector('#blocks').closest('section[hidden]')}))errs.push(`[planung/${lang}] Matchday-Zeitplan falsch`)}
+    /* Heimspiel ohne Anreise mit Aufstellen; Aufgebot: Nummer, Pikett, kein Aufgebot mit Grund, Blatt #a/ */
+    if(await tryClick(p,'.card.match [data-trip=none]')){await p.waitForTimeout(300);await p.check('.card.match [data-trb=home]');await p.waitForTimeout(300);await p.check('.card.match [data-trb=setup]');await p.waitForTimeout(300);
+      await p.click('#pgMatch');await p.waitForTimeout(700);
+      if(!await p.evaluate(()=>{const P=D.ses.find(y=>y.title==='Testspiel Matchday').extra.prog;return P.some(b=>b.t==='Aufstellen (Banden, Tore)')&&P.some(b=>b.t==='Besammlung in der Halle'&&b.s==='13:20')&&!P.some(b=>b.t==='Treffpunkt Car')}))errs.push(`[planung/${lang}] Heimspiel mit Aufstellen falsch`)}
+    else errs.push(`[planung/${lang}] Anreise-Auswahl fehlt`);
+    {const pid='finn';const row=`.callc li[data-cp="${pid}"]`;
+      if(!await p.$(row))errs.push(`[planung/${lang}] Aufgebot fehlt beim Spiel`);
+      else{await p.fill(row+' [data-cnr]','25');await p.press(row+' [data-cnr]','Tab');await p.waitForTimeout(300);
+        const other=await p.evaluate(()=>{const s=D.ses.find(y=>y.title==='Testspiel Matchday');return teamPlayers(s.team_id).find(x=>x!=='finn')});
+        if(other){await p.click(`.callc li[data-cp="${other}"] [data-cst=no]`);await p.waitForTimeout(400);await p.selectOption(`.callc li[data-cp="${other}"] [data-cwr]`,'verletzt');await p.waitForTimeout(700)}
+        await p.click(row+' [data-cst=pik]');await p.waitForTimeout(400);await p.click(row+' [data-cst=auf]');await p.waitForTimeout(400);await snap(p,lang,'planung-aufgebot');
+        if(!await p.evaluate(o=>{const s=D.ses.find(y=>y.title==='Testspiel Matchday');return s.extra.call.st.finn==='auf'&&s.players.includes('finn')&&(!o||(s.extra.call.st[o]==='no'&&!s.players.includes(o)&&!JSON.stringify(s.extra).includes('verletzt')))&&teamById(s.team_id).lines.nums.finn==='25'},other))errs.push(`[planung/${lang}] Aufgebot nicht gespeichert (oder Grund in extra)`);
+        await p.click('.callc a[href^="#a/"]');await p.waitForTimeout(700);
+        if(!await p.evaluate(o=>{const a=document.querySelector('#main .agb');return !!a&&/Aufgebot|Squad/.test(a.innerText)&&(!o||/verletzt|injured/i.test(a.innerText))&&a.querySelectorAll('ol.agt li').length>=10&&/Aufstellen|Set up/.test(a.innerText)&&/25/.test(a.querySelector('ul.agp').innerText)},other))errs.push(`[planung/${lang}] Aufgebot-Blatt unvollständig`);
+        await snap(p,lang,'planung-aufgebot-blatt');await p.goBack();await p.waitForTimeout(500)}}
     /* Lehrgang (ganzer Tag): Tagesprogramm aus der Vorlage, Programmpunkt ergänzen, Feedback an den Spieler schreiben */
     await p.evaluate(()=>newSessionDlg(CZW.dk(new Date())));await p.click('#dlg [data-kind=lehrgang]');await p.fill('#dlg [data-f=title]','Testlehrgang');await snap(p,lang,'planung-lehrgang-neu');
     await p.click('#dlg [data-ok]');await p.waitForTimeout(900);
@@ -305,6 +320,7 @@ for(const lang of ['de','en']){
     else errs.push(`[plan/${lang}] «+ Eigenes Training» fehlt`);
     if(await p.evaluate(()=>!document.querySelector('.appnav [data-coach]').hidden))errs.push(`[plan/${lang}] Spieler sieht «Planung» in der Navigation`);
     /* Spiel morgen: Spieler sieht den Matchday-Plan */
+    if(!await p.$('#hTeam li:has-text("Testspiel Matchday") .czw-tag.call-auf'))errs.push(`[plan/${lang}] Aufgebot-Status fehlt beim Spieler`);
     if(!await tryClick(p,'#hTeam li:has-text("Testspiel Matchday") [data-czw=camp-prog]'))errs.push(`[plan/${lang}] Matchday-Plan fehlt beim Spieler`);
     else{await p.waitForTimeout(200);if(!await p.evaluate(()=>/Bahnhof Jona/.test(document.querySelector('.czw-modal').innerText)&&document.querySelectorAll('.czw-modal .czw-prog li').length>=10))errs.push(`[plan/${lang}] Matchday-Plan unvollständig`);
       await snap(p,lang,'plan-matchday');await tryClick(p,'.czw-modal [data-czw-close]')}

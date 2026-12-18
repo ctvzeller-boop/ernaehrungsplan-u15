@@ -182,7 +182,7 @@ function viewWeek(){const teams=myTeams();if(UI.team!=="all"&&!teams.some(t=>t.i
 }
 
 /* ---------- Einstellungen: Datenbank, swissunihockey.ch, Simulation ---------- */
-const SQLPARTS=[[13,"teil-13-teams-einteilen.sql","Teams einteilen und Goalie-Rotation"],[14,"teil-14-linien.sql","Linien, Positionen, Stockauslage"],[15,"teil-15-wiederholung.sql","Trainings alle 2 Wochen und monatlich"],[16,"teil-16-abmelden-eigene-trainings.sql","Abmelden vom Training, eigene Trainings der Spieler"],[17,"teil-17-lehrgang-feedback.sql","Lehrgänge mit Feedback der Spieler und des Coaches"]];
+const SQLPARTS=[[13,"teil-13-teams-einteilen.sql","Teams einteilen und Goalie-Rotation"],[14,"teil-14-linien.sql","Linien, Positionen, Stockauslage"],[15,"teil-15-wiederholung.sql","Trainings alle 2 Wochen und monatlich"],[16,"teil-16-abmelden-eigene-trainings.sql","Abmelden vom Training, eigene Trainings der Spieler"],[17,"teil-17-lehrgang-feedback.sql","Lehrgänge mit Feedback der Spieler und des Coaches"],[18,"teil-18-aufgebot.sql","Aufgebot: Gründe nur für Coaches"]];
 function viewSettings(){const teams=myTeams();const need=SQLPARTS.filter(x=>SQLV<x[0]);
   main().innerHTML=tabs("einstellungen")+`<section class="card"><header><h2>Datenbank</h2><span class="hint">${DEMO?"Simulation":`Stand: Teil ${SQLV}`}</span></header>
     ${DEMO?`<p class="hint">In der Simulation wird nichts gespeichert.</p>`:need.length?`<p class="hint"><b>Es fehlen ${need.length} Teile.</b> Der Reihe nach kopieren, in Supabase im SQL Editor einfügen (alten Text ersetzen), «Run», danach die Seite neu laden.</p>
@@ -635,7 +635,7 @@ function viewSession(k){const s=getSession(k);if(!s){main().innerHTML=`<p><a cla
       :`<p class="empty">Noch nichts bewertet diese Woche. Spieler bewerten ihre Trainings (auch Vereinstrainings) im Morgen-Check oder in Stats.</p>`}
     ${wt.team.length?`<h3>In deinen Teams geplant</h3><ul class="wlist">${wt.team.map(x=>`<li><span class="wd">${esc(DAYN[CZW.parseDk(x.date).getDay()])}</span><span class="wn">${esc(x.title||"Training")} <small>${esc((teamById(x.team_id)||{}).name||"")}${x.plan.length?" · "+esc(blockCats(x).join(" · ")):""}</small></span><span class="wr">${x.players.filter(p=>s.players.includes(p)).length} Sp.${x.planned_rpe!=null?" · RPE "+x.planned_rpe:""}</span></li>`).join("")}</ul>`:""}</section>
   </div><div class="col">
-  ${s.kind==="lehrgang"?progHTML(s)+fbSecHTML(s):s.kind==="spiel"?progHTML(s):""}
+  ${s.kind==="lehrgang"?progHTML(s)+fbSecHTML(s):s.kind==="spiel"?progHTML(s)+callHTML(s):""}
   <section class="card"${s.kind==="spiel"?" hidden":""}><header><h2>${s.kind==="lehrgang"?"Ablauf der Trainings":"Ablauf"}</h2><span class="hint" id="pmin">${pm} ${dur?`von ${dur} Min.`:"Min."}</span></header>
     <ol class="blocks" id="blocks">${blocksHTML(s)}</ol>
     <div class="btnrow"><button type="button" class="btn primary" id="gen">🎲 Training generieren</button><button type="button" class="btn" id="addDrill">+ Unihockey-Übung</button><button type="button" class="btn" id="addEx">+ Gym / Athletik</button><button type="button" class="btn" id="addFree">+ Freier Block</button></div></section>
@@ -648,7 +648,7 @@ function viewSession(k){const s=getSession(k);if(!s){main().innerHTML=`<p><a cla
   m.querySelectorAll("[data-s]").forEach(el=>{const f=el.dataset.s;const ev=el.type==="checkbox"||el.type==="date"?"change":"input";el.addEventListener(ev,()=>{
     let v=el.type==="checkbox"?el.checked:el.value;if(f==="planned_rpe"){v=+v;$("#rpeOut").textContent=v+" · "+CZW.RPE[v]}if(f==="title"||f==="place")v=String(v);
     if(f==="date"&&!v)return;s[f]=v;saveSession(s);if(f==="planned_rpe"||f==="end_time"||f==="start_time")updRec(s);if(f==="start_time")$("#blocks").innerHTML=blocksHTML(s);if(f==="cancelled"||f==="date")viewSession(skey(s))})});
-  bindPenRec(s);bindRepBox(s);if(s.kind==="lehrgang"){bindProg(s);bindFb(s)}else if(s.kind==="spiel")bindProg(s);
+  bindPenRec(s);bindRepBox(s);if(s.kind==="lehrgang"){bindProg(s);bindFb(s)}else if(s.kind==="spiel"){bindProg(s);bindCall(s)}
   const ps2=$("#pdfS");if(ps2)ps2.addEventListener("click",e=>{e.preventDefault();const t=teamById(s.team_id),L=sesLines(s);if(t&&L){const d=CZW.parseDk(s.date);linesPDF(t,L,{present:s.players,sub:`${s.title||"Training"} · ${DAYL[d.getDay()]} ${fmtD(d)}${d.getFullYear()}`})}});
   const tl=$("#takeL");if(tl)tl.addEventListener("click",e=>{e.preventDefault();takeLines(s);viewSession(skey(s))});
   const ld=m.querySelector("details.ldet");if(ld){const go=e=>{const g=e.target.closest("[data-slot]");if(!g||!ld.contains(g)||g.dataset.st)return;e.preventDefault();replaceDlg(s,+g.dataset.line,g.dataset.slot)};
@@ -825,29 +825,114 @@ const PGK=[["training","Training"],["theorie","Theorieteil"],["aktivierung","Akt
 /* Matchday (Spiel): eigene Arten von Programmpunkten */
 const PGM=[["treff","Treffpunkt / Abfahrt"],["reise","Anreise / Abreise"],["essen","Essen"],["ankunft","Ankunft Halle"],["besprechung","Matchbesprechung"],["warmup","Warm-up"],["einlaufen","Einlaufen in der Halle"],["spiel","Spiel"],["auslaufen","Auslaufen / Cool-down"],["pause","Pause"],["anderes","Anderes"]];
 const PGKN=Object.fromEntries(PGK.concat(PGM));
-const TRIPM=[["car","Car (Bus)"],["auto","Auto / Fahrgemeinschaft"],["oev","ÖV (Zug, Bus)"],["heim","Heimspiel, keine Anreise"]];
-/* Vorlage Matchday rückwärts ab Anpfiff: Essen 3,5 h vorher, Ankunft Halle 75 Min., Besprechung, Warm-up, Einlaufen 25 Min. vorher, Spiel, Auslaufen, Rückreise */
-function matchTemplate(s){const tr=(s.extra&&s.extra.trip)||{};const toM=v=>{const m=/(\d+):(\d+)/.exec(v||"");return m?+m[1]*60+ +m[2]:null};
-  const f=m=>{m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")};
-  const G=toM(s.start_time)??toM("14:00"),E=toM(s.end_time)??G+120,T=tr.mode==="heim"?0:Math.max(0,+tr.min||45),via=(TRIPM.find(x=>x[0]===tr.mode)||[,""])[1];
-  const R=[["essen",G-210,G-180,"Essen (3–4 h vor dem Spiel)","Kohlenhydrate, wenig Fett, genug trinken"]];
-  if(T){R.push(["treff",G-75-T,G-75-T,"Treffpunkt / Abfahrt",tr.meet||""]);R.push(["reise",G-75-T,G-75,"Anreise"+(via?" mit "+via.split(" (")[0]:""),""])}
-  else R.push(["treff",G-75,G-75,"Treffpunkt in der Halle",tr.meet||""]);
-  R.push(["ankunft",G-75,G-60,"Ankunft Halle, Garderobe",""],["besprechung",G-60,G-45,"Matchbesprechung",""],["warmup",G-45,G-25,"Warm-up (ausserhalb der Halle)",""],["einlaufen",G-25,G-5,"Einlaufen in der Halle",""],
-    ["spiel",G,E,"Spiel",s.place||""],["auslaufen",E,E+15,"Auslaufen / Cool-down",""],["essen",E+30,E+45,"Snack nach dem Spiel","Eiweiss + Kohlenhydrate"]);
-  if(T)R.push(["reise",E+60,E+60+T,"Rückreise",""]);
-  return R.map(([k,a,b,t,p])=>({s:f(a),e:b>a?f(b):"",k,t,p}))}
+/* Anreise zum Spiel (extra.trip): mode "none" = ohne Anreise (Treffpunkt in der Halle), "car" = mit Car; home = Heimspiel, setup = aufstellen.
+   Ältere Werte (auto, oev, heim) werden weiter angezeigt. */
+const TRIPM=[["none","Ohne Anreise (vor Ort)"],["car","Mit Anreise (Car)"],["auto","Auto / Fahrgemeinschaft"],["oev","ÖV (Zug, Bus)"],["heim","Heimspiel, keine Anreise"]];
+const tripOf=s=>{const t=(s.extra&&s.extra.trip)||{};const mode=t.mode==="car"||t.mode==="auto"||t.mode==="oev"?"car":"none";return {mode,via:t.mode,min:t.min,meet:t.meet||"",home:!!t.home||t.mode==="heim",setup:!!t.setup}};
+const fmtMin=m=>{m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")};
+/* Vorlage Matchday (wie Calvins Aufgebot): rückwärts ab Anpfiff A, Spielende E. Mit Car: Treffpunkt, Abfahrt, Ankunft Car (hin und zurück).
+   Heimspiel mit Aufstellen: Aufstellen vor der Besammlung, Abbauen nach dem Spiel. Alles danach frei anpassbar. */
+function matchTemplate(s){const tr=tripOf(s);const A=toMin(s.start_time)??toMin("14:00"),E=toMin(s.end_time)??A+120,B=A-100,T=tr.mode==="car"?Math.max(0,+tr.min||45):0;
+  const opp=((s.title||"").match(/gegen\s+(.+)$/i)||[])[1];const R=[["essen",A-210,A-180,"Essen (3–4 h vor Anpfiff)","Kohlenhydrate, wenig Fett, genug trinken"]];
+  if(T)R.push(["treff",B-T-15,0,"Treffpunkt Car",tr.meet],["reise",B-T-10,B-5,"Abfahrt Car",""],["ankunft",B-5,0,"Ankunft Car",""]);
+  if(tr.home&&tr.setup)R.push(["anderes",B-35,B-5,"Aufstellen (Banden, Tore)",""]);
+  R.push(["treff",B,0,T?"Besammlung":"Besammlung in der Halle",T?"":tr.meet||"vor Ort (individuelle Anreise)"],["warmup",A-90,0,"Footing & 2touch",""],["besprechung",A-80,0,"Teammeeting",""],["einlaufen",A-60,0,"Warmup On-Field",""],
+    ["anderes",A-15,0,"Mental und physisch bereit",""],["anderes",A-7,0,"Bereit für Walkout",""],["spiel",A,E,opp?"Anpfiff vs "+opp:"Anpfiff",s.place||""],
+    ["besprechung",E,0,"Debriefing Spiel",""],["auslaufen",E+5,0,"Cooldown",""],["anderes",E+20,0,"Duschen",""]);
+  if(tr.home&&tr.setup)R.push(["anderes",E+30,E+60,"Abbauen",""]);
+  R.push(["anderes",E+35,0,"Verabschiedung",""]);
+  if(T)R.push(["reise",E+45,0,"Abfahrt Car",""],["ankunft",E+45+T,0,"Ankunft Car",tr.meet]);
+  return R.sort((a,b)=>a[1]-b[1]).map(([k,a,b,t,p])=>({s:fmtMin(a),e:b>a?fmtMin(b):"",k,t,p:p||""}))}
+/* ---------- Aufgebot für Spiele ----------
+   extra.call = {st:{Spieler-ID:"auf"|"pik"|"no"}, show: Gründe im Aufgebot zeigen}. Wer aufgeboten ist, steht auch in players.
+   Gründe für «kein Aufgebot» (verletzt, krank …) sind persönliche Daten: Tabelle session_private (SQL-Teil 18, nur Coaches);
+   vorher nur lokal auf diesem Gerät. Teamweit in teams.lines: nums (Rückennummern), capt (Captain), logo, staff, bring (Mitnehmen). */
+const CALLR=[["","nicht aufgeboten"],["verletzt","verletzt"],["rekonv","rekonvaleszent"],["krank","krank"],["abwesend","abwesend"],["team","spielt in anderem Team"],["anderes","anderes"]];
+const CALLRN=Object.fromEntries(CALLR);
+const MONL=["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+const PRIV={},PRIVK="cz-planung-priv";
+function privLocal(){try{return JSON.parse(localStorage.getItem(PRIVK)||"{}")}catch(e){return {}}}
+async function loadPriv(s){if(PRIV[s.id])return PRIV[s.id];let d=null;
+  if(!DEMO&&SQLV>=18&&!s.virtual){const r=await sb.from("session_private").select("data").eq("session_id",s.id);const row=!r.error&&Array.isArray(r.data)?r.data[0]:r.data;if(row&&row.data)d=row.data}
+  if(!d)d=privLocal()[s.id]||{};PRIV[s.id]=d;return d}
+let privT=0;
+function savePriv(s){const d=PRIV[s.id]||{};clearTimeout(privT);privT=setTimeout(async()=>{
+  if(!DEMO&&SQLV>=18&&!s.virtual){const r=await sb.from("session_private").upsert({session_id:s.id,team_id:s.team_id,data:d,updated_at:new Date().toISOString()},{onConflict:"session_id"});
+    if(r.error)toast("Grund nicht gespeichert: "+r.error.message);else{const L=privLocal();if(L[s.id]){delete L[s.id];try{localStorage.setItem(PRIVK,JSON.stringify(L))}catch(e){}}}return}
+  const L=privLocal();L[s.id]=d;try{localStorage.setItem(PRIVK,JSON.stringify(L))}catch(e){}},400)}
+function callOf(s){s.extra=s.extra||{};let c=s.extra.call;
+  if(!c){c=s.extra.call={st:{},show:true};const ab=absOf(s).map(a=>a.player_id);teamPlayers(s.team_id).forEach(pid=>{c.st[pid]=s.players.includes(pid)&&!ab.includes(pid)?"auf":"no"})}
+  teamPlayers(s.team_id).forEach(pid=>{if(!c.st[pid])c.st[pid]="no"});return c}
+function syncCall(s){const c=callOf(s);s.players=teamPlayers(s.team_id).filter(p=>c.st[p]==="auf");saveSession(s)}
+const callSort=(s,N)=>teamPlayers(s.team_id).slice().sort((a,b)=>(+N[a]||999)-(+N[b]||999)||pname(a).localeCompare(pname(b),"de"));
+function callHTML(s){if(s.kind!=="spiel")return "";const t=teamById(s.team_id);if(!t)return "";const c=callOf(s),L=t.lines||{},N=L.nums||{},pv=PRIV[s.id];
+  const P=callSort(s,N),cnt=k=>P.filter(p=>c.st[p]===k).length;
+  return `<section class="card callc"><header><h2>Aufgebot</h2><span class="hint">${cnt("auf")} aufgeboten · ${cnt("pik")} Pikett · ${cnt("no")} nicht</span></header>
+    <div class="acts"><a class="btn primary sm" href="#a/${esc(skey(s))}">Aufgebot ansehen und teilen ›</a><button type="button" class="btn sm" data-call="all">Alle aufbieten</button></div>
+    ${P.length?"":`<p class="empty">Dieses Team hat noch keine Spieler.</p>`}
+    <ul class="calll">${P.map(pid=>{const st=c.st[pid];const w=(pv&&pv.why&&pv.why[pid])||{};const g=infoOf(s.team_id,pid).pos==="G";
+      return `<li data-cp="${esc(pid)}" class="cs-${st}"><input class="cnr" inputmode="numeric" maxlength="3" data-cnr value="${esc(N[pid]||"")}" placeholder="#" aria-label="Rückennummer">
+        <span class="cnm">${esc(pname(pid))}${g?` <span class="tag">TW</span>`:""}<button type="button" class="ccap${L.capt===pid?" on":""}" data-ccap title="Captain" aria-label="Captain" aria-pressed="${L.capt===pid}">C</button></span>
+        <span class="cseg">${[["auf","Aufgebot"],["pik","Pikett"],["no","Nein"]].map(([k,n])=>`<button type="button" data-cst="${k}" aria-pressed="${st===k}">${esc(n)}</button>`).join("")}</span>
+        ${st==="no"?`<span class="cwhy"><select data-cwr aria-label="Grund">${CALLR.map(([k,n])=>`<option value="${k}" ${(w.r||"")===k?"selected":""}>${esc(n)}</option>`).join("")}</select><input data-cwt value="${esc(w.t||"")}" placeholder="${w.r==="team"?"Team, z. B. Red Devils U18":"Notiz (optional)"}" aria-label="Notiz zum Grund"></span>`:""}</li>`}).join("")}</ul>
+    ${pv?"":`<p class="hint">Gründe werden geladen …</p>`}
+    <label class="chk"><input type="checkbox" data-cshow ${c.show!==false?"checked":""}> Gründe im Aufgebot zeigen</label>
+    <p class="hint">${SQLV<18&&!DEMO?`Die Gründe bleiben bis zum SQL-Teil 18 nur auf diesem Gerät. <a href="#einstellungen">Zu den Einstellungen</a>`:"Die Gründe sehen nur die Coaches des Teams und alle, denen du das Aufgebot zeigst."}</p>
+    <div class="row2"><label>Staff<input data-cl="staff" value="${esc(L.staff||"")}" placeholder="z. B. Mario Stauffer, Roger Näf"></label>
+      <label>Vereinslogo<span class="logorow">${L.logo?`<img src="${esc(L.logo)}" alt="Vereinslogo" class="clogo">`:""}<input type="file" accept="image/*" data-clogo aria-label="Vereinslogo wählen">${L.logo?`<button type="button" class="mini" data-clogox aria-label="Logo entfernen">✕</button>`:""}</span></label></div>
+    <label>Mitnehmen <span class="hint">eine Zeile pro Punkt</span><textarea data-cl="bring" rows="4" placeholder="Match-Shirt&#10;eigene Trinkflasche">${esc(L.bring||"")}</textarea></label>
+    <p class="hint">Rückennummern, Captain, Staff, Mitnehmen und Logo gelten für alle Spiele von ${esc(t.name)}.</p></section>`}
+function logoData(f){return new Promise((ok,no)=>{const img=new Image(),u=URL.createObjectURL(f);
+  img.onload=()=>{const m=240,k=Math.min(1,m/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(img.width*k));c.height=Math.max(1,Math.round(img.height*k));
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL("image/png"))};img.onerror=()=>{URL.revokeObjectURL(u);no(new Error("Bild"))};img.src=u})}
+function bindCall(s){const box=main().querySelector(".card.callc");if(!box)return;const c=callOf(s),t=teamById(s.team_id),k=skey(s);
+  if(!PRIV[s.id])loadPriv(s).then(()=>{if(decodeURIComponent(location.hash)==="#s/"+k)viewSession(k)});
+  const saveT=v=>{t.lines=Object.assign({},t.lines||{},v);if(DEMO||SQLV<14)return;updTeam(t.id,{lines:t.lines})};
+  box.addEventListener("click",e=>{const li=e.target.closest("[data-cp]"),pid=li&&li.dataset.cp;
+    const b=e.target.closest("[data-cst]");if(b){c.st[pid]=b.dataset.cst;syncCall(s);viewSession(k);return}
+    if(e.target.closest("[data-ccap]")){saveT({capt:(t.lines||{}).capt===pid?null:pid});viewSession(k);return}
+    if(e.target.closest("[data-call=all]")){teamPlayers(s.team_id).forEach(p=>{if(c.st[p]!=="pik")c.st[p]="auf"});syncCall(s);viewSession(k);return}
+    if(e.target.closest("[data-clogox]")){saveT({logo:null});viewSession(k)}});
+  box.addEventListener("change",async e=>{const el=e.target,li=el.closest("[data-cp]"),pid=li&&li.dataset.cp;
+    if(el.matches("[data-cnr]")){const N=Object.assign({},(t.lines||{}).nums||{}),v=el.value.replace(/\D/g,"").slice(0,3);if(v)N[pid]=v;else delete N[pid];el.value=v;saveT({nums:N});return}
+    if(el.matches("[data-cwr],[data-cwt]")){const d=PRIV[s.id]=PRIV[s.id]||{};d.why=d.why||{};const w=d.why[pid]=d.why[pid]||{};
+      if(el.matches("[data-cwr]")){w.r=el.value;savePriv(s);viewSession(k)}else{w.t=el.value.trim();savePriv(s)}return}
+    if(el.matches("[data-cshow]")){c.show=el.checked;saveSession(s);return}
+    if(el.matches("[data-cl]")){saveT({[el.dataset.cl]:el.value.trim()});return}
+    if(el.matches("[data-clogo]")&&el.files&&el.files[0]){try{saveT({logo:await logoData(el.files[0])});viewSession(k)}catch(err){alert("Das Bild konnte nicht gelesen werden.")}}})}
+/* Aufgebot als Blatt (#a/…): zum Zeigen, als Screenshot schicken oder drucken (A4, hell) */
+function callupSheet(s,t){const c=callOf(s),L=t.lines||{},N=L.nums||{},W=(PRIV[s.id]||{}).why||{},d=CZW.parseDk(s.date),tr=tripOf(s),P=callSort(s,N);
+  const of=k=>P.filter(p=>c.st[p]===k),nr=pid=>N[pid]?esc(N[pid]):"–";
+  const tags=pid=>(L.capt===pid?`<i class="agtag">C</i>`:"")+(infoOf(s.team_id,pid).pos==="G"?`<i class="agtag">TW</i>`:"");
+  const why=pid=>{if(c.show===false)return "";const w=W[pid]||{};if(!w.r)return w.t||"";return (w.r==="team"||w.r==="anderes")&&w.t?w.t:CALLRN[w.r]+(w.t?" · "+w.t:"")};
+  const prog=((s.extra||{}).prog||[]).length?s.extra.prog:matchTemplate(s);
+  const meet=tr.mode==="car"?(tr.meet||"Treffpunkt Car"):(tr.meet||"vor Ort");
+  return `<article class="agb"><aside class="agl"><h2>Matchday</h2><p class="agd">${esc(DAYL[d.getDay()])}, ${d.getDate()}. ${esc(MONL[d.getMonth()])} ${d.getFullYear()}</p><p class="agd">${esc(s.title||"Spiel")}</p>
+      <ol class="agt">${prog.map(b=>`<li class="${b.k==="spiel"?"kick":""}"><b>${esc(b.s||"")}</b><span>${esc(b.t||PGKN[b.k]||"")}</span></li>`).join("")}</ol>
+      ${L.staff?`<div class="agstaff"><small>Staff</small><p>${esc(L.staff)}</p></div>`:""}</aside>
+    <section class="agm"><header class="agh"><h1>Aufgebot <span>${esc(t.name||"")}</span></h1>${L.logo?`<img class="aglogo" src="${esc(L.logo)}" alt="Vereinslogo">`:""}</header>
+      <div class="agcards"><div><small>Treffpunkt</small><b>${esc(meet)}</b><span>${tr.mode==="car"?"Anreise mit Car":"(individuelle Anreise)"}</span></div><div><small>Spielort</small><b>${esc(s.place||"–")}</b>${tr.home?"<span>Heimspiel</span>":""}</div></div>
+      <ul class="agp">${of("auf").map(pid=>`<li><span class="agn">${nr(pid)}</span><span class="agname">${esc(pname(pid))}</span>${tags(pid)}</li>`).join("")}${(s.guests||[]).map(g=>`<li><span class="agn">–</span><span class="agname">${esc(g.name||"Gast")}</span></li>`).join("")}</ul>
+      ${of("pik").length?`<h3>Pikett <small>· nur bei Bedarf</small></h3><div class="agchips">${of("pik").map(pid=>`<span><b>${nr(pid)}</b> ${esc(pname(pid))}</span>`).join("")}</div>`:""}
+      ${of("no").length?`<div class="agno"><h3>Kein Aufgebot</h3><div class="agchips">${of("no").map(pid=>{const y=why(pid),r=c.show===false?"":((W[pid]||{}).r||"");return `<span class="w-${esc(r||"none")}"><b>${nr(pid)}</b> ${esc(pname(pid))}${y?` <em>· ${esc(y)}</em>`:""}</span>`}).join("")}</div></div>`:""}
+      ${L.bring?`<h3>Mitnehmen</h3><ul class="agbring">${L.bring.split(/\n+/).map(x=>x.trim()).filter(Boolean).map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}
+    </section></article>`}
+async function viewCallup(k){const s=getSession(k);if(!s||s.kind!=="spiel"){location.hash="#woche";return}const t=teamById(s.team_id)||{};await loadPriv(s);
+  document.body.classList.add("present");const html=callupSheet(s,t);
+  main().innerHTML=`<div class="agbar"><a class="btn" href="#s/${esc(k)}">← Bearbeiten</a><button type="button" class="btn primary" id="agPrint">Drucken / als PDF</button></div>${html}`;
+  $("#printArea").innerHTML=html;$("#agPrint").addEventListener("click",()=>window.print())}
 const CAMPR=[["infra","Infrastruktur / Halle"],["weg","Wegzeit / Anreise"],["prog","Programmpunkte"],["essen","Essen"],["trainer","Trainer"],["team","Stimmung im Team"],["total","Gesamt"]];
 function campTemplate(start){return [["08:00","08:30","reise","Eintreffen, Garderobe"],["08:30","08:50","aktivierung","Aktivierung"],["08:50","10:15","training","Training 1: Technik"],["10:30","11:00","theorie","Theorieteil"],
     ["11:00","12:00","training","Training 2: Spielformen"],["12:00","13:00","essen","Mittagessen"],["13:00","13:40","footing","Footing / Spaziergang"],["13:45","14:05","visual","Visualisieren"],
     ["14:15","15:45","training","Training 3: Spiel"],["15:45","16:15","recovery","Active Recovery"],["16:15","16:45","spass","Spass / Teambuilding"],["16:45","17:00","reise","Feedbackrunde, Abreise"]].map(([s,e,k,t])=>({s,e,k,t,p:""}))}
 const FB={};
 async function loadFb(s){if(!s||s.virtual||SQLV<17||DEMO)return FB[s.id]||[];const r=await sb.from("session_feedback").select("*").eq("session_id",s.id);FB[s.id]=r.error?[]:(r.data||[]);return FB[s.id]}
-function progHTML(s){const P=(s.extra&&s.extra.prog)||[];const M=s.kind==="spiel",K=M?PGM:PGK,tr=(s.extra&&s.extra.trip)||{};
+function progHTML(s){const P=(s.extra&&s.extra.prog)||[];const M=s.kind==="spiel",K=M?PGM:PGK,tr=tripOf(s);
   return `<section class="card camp${M?" match":""}"><header><h2>${M?"Matchday-Plan":"Tagesprogramm"}</h2><span class="hint">${M?"Die Spieler sehen den Plan beim Spiel im Plan":"Die Spieler sehen das Programm im Plan"}</span></header>
-    ${M?`<div class="trip"><div class="chips" role="radiogroup" aria-label="Anreise">${TRIPM.map(([k,n])=>`<button type="button" class="chip" data-trip="${k}" aria-pressed="${tr.mode===k}">${esc(n)}</button>`).join("")}</div>
-      <div class="row2"><label>Fahrzeit (Min.)<input type="number" min="0" max="600" step="5" data-tr="min" value="${esc(tr.min==null?"":tr.min)}" placeholder="45" ${tr.mode==="heim"?"disabled":""}></label><label>Treffpunkt<input data-tr="meet" value="${esc(tr.meet||"")}" placeholder="z. B. Bahnhof Rapperswil, Parkplatz Halle"></label></div>
-      <p><button type="button" class="btn sm${P.length?"":" primary"}" id="pgMatch">${P.length?"Zeitplan neu berechnen":"Zeitplan erstellen"}</button> <span class="hint">rückwärts ab Anpfiff: Essen 3–4 h vorher, Ankunft 75 Min., Einlaufen 25 Min. vorher</span></p></div>`:""}
+    ${M?`<div class="trip"><div class="chips" role="radiogroup" aria-label="Anreise">${TRIPM.slice(0,2).map(([k,n])=>`<button type="button" class="chip" data-trip="${k}" aria-pressed="${tr.mode===k}">${esc(n)}</button>`).join("")}</div>
+      <div class="row2">${tr.mode==="car"?`<label>Fahrzeit (Min.)<input type="number" min="0" max="600" step="5" data-tr="min" value="${esc(tr.min==null?"":tr.min)}" placeholder="45"></label>`:""}<label>${tr.mode==="car"?"Treffpunkt Car":"Treffpunkt"}<input data-tr="meet" value="${esc(tr.meet)}" placeholder="${tr.mode==="car"?"z. B. Bahnhof Rapperswil":"vor Ort (individuelle Anreise)"}"></label></div>
+      <div class="chkrow"><label class="chk"><input type="checkbox" data-trb="home" ${tr.home?"checked":""}> Heimspiel</label>${tr.home?`<label class="chk"><input type="checkbox" data-trb="setup" ${tr.setup?"checked":""}> wir stellen auf (Banden, Tore)</label>`:""}</div>
+      <p><button type="button" class="btn sm${P.length?"":" primary"}" id="pgMatch">${P.length?"Zeitplan neu berechnen":"Zeitplan erstellen"}</button> <span class="hint">rückwärts ab Anpfiff: Besammlung 100 Min. vorher, Warmup On-Field 60 Min., Walkout 7 Min.</span></p></div>`:""}
     <ol class="prog">${P.map((b,i)=>`<li data-pi="${i}" class="pk-${esc(b.k||"anderes")}"><span class="ptm"><input type="time" data-pg="s" value="${esc(b.s||"")}" aria-label="Beginn"><input type="time" data-pg="e" value="${esc(b.e||"")}" aria-label="Ende"></span>
       <span class="pbd"><input data-pg="t" value="${esc(b.t||"")}" placeholder="Programmpunkt" aria-label="Programmpunkt"><span class="prow"><select data-pg="k" aria-label="Art">${(K.some(x=>x[0]===b.k)||!b.k?K:K.concat([[b.k,PGKN[b.k]||b.k]])).map(([k,n])=>`<option value="${k}" ${b.k===k?"selected":""}>${esc(n)}</option>`).join("")}</select><input data-pg="p" value="${esc(b.p||"")}" placeholder="Ort / Notiz" aria-label="Ort oder Notiz"></span></span>
       <span class="pact"><button type="button" class="mini" data-pmv="-1" aria-label="nach oben">↑</button><button type="button" class="mini" data-pmv="1" aria-label="nach unten">↓</button><button type="button" class="mini" data-pdel aria-label="Programmpunkt löschen">✕</button></span></li>`).join("")}</ol>
@@ -861,7 +946,8 @@ function bindProg(s){const m=main();const box=m.querySelector(".card.camp");if(!
   const tp=$("#pgTpl");if(tp)tp.addEventListener("click",()=>{P().push(...campTemplate(s.start_time));saveSession(s);viewSession(skey(s))});
   /* Matchday: Anreise, Fahrzeit, Treffpunkt, Zeitplan ab Anpfiff */
   const TR=()=>{s.extra=s.extra||{};s.extra.trip=s.extra.trip||{};return s.extra.trip};
-  box.querySelectorAll("[data-trip]").forEach(b=>b.addEventListener("click",()=>{TR().mode=b.dataset.trip;saveSession(s);viewSession(skey(s))}));
+  box.querySelectorAll("[data-trip]").forEach(b=>b.addEventListener("click",()=>{const t=TR();t.mode=b.dataset.trip;if(t.mode==="car")t.home=false;saveSession(s);viewSession(skey(s))}));
+  box.querySelectorAll("[data-trb]").forEach(el=>el.addEventListener("change",()=>{const t=TR();t[el.dataset.trb]=el.checked;if(el.dataset.trb==="home"){if(el.checked)t.mode="none";else t.setup=false}saveSession(s);viewSession(skey(s))}));
   box.querySelectorAll("[data-tr]").forEach(el=>el.addEventListener("change",()=>{const k=el.dataset.tr;TR()[k]=k==="min"?(el.value===""?null:+el.value):el.value.trim();saveSession(s)}));
   const mt=$("#pgMatch");if(mt)mt.addEventListener("click",()=>{if(P().length&&!confirm("Den Zeitplan neu berechnen? Deine Änderungen an den Programmpunkten gehen verloren."))return;s.extra.prog=matchTemplate(s);saveSession(s);viewSession(skey(s))})}
 function fbBoxHTML(s){const F=FB[s.id]||[];const by=(pid,k)=>F.find(f=>f.player_id===pid&&f.kind===k);const FE=["","😣","🙁","😐","🙂","😄"];
@@ -1325,7 +1411,7 @@ function viewPresent(k){const s=getSession(k);if(!s){location.hash="#woche";retu
   $("#pPrint").addEventListener("click",()=>window.print())}
 function printHTML(s){const t=teamById(s.team_id),d=CZW.parseDk(s.date),T=blockTimes(s);const names=[...s.players.slice().sort(byName).map(pname),...s.guests.map(g=>g.name+" (Gast)")];
   return `<header><div><div class="eyebrow">${esc(t?t.name:"")}</div><h1>${esc(s.title||"Training")}</h1></div><div class="pr-meta"><span>${esc(DAYL[d.getDay()])}</span> ${fmtD(d)}${d.getFullYear()}<br>${esc(s.start_time||"")}${s.end_time?"–"+esc(s.end_time):""}${s.place?"<br>"+esc(s.place):""}</div></header>
-   ${(()=>{const P=(s.extra&&s.extra.prog)||[];if(!P.length||s.kind==="training")return "";const tr=(s.extra&&s.extra.trip)||{};const tm=(TRIPM.find(x=>x[0]===tr.mode)||[,""])[1];
+   ${(()=>{const P=(s.extra&&s.extra.prog)||[];if(!P.length||s.kind==="training")return "";const tr=(s.extra&&s.extra.trip)||{};const tm=(TRIPM.find(x=>x[0]===tr.mode)||[,""])[1]+(tr.home?" · Heimspiel":"");
      return `<h2>${s.kind==="spiel"?"Matchday-Plan":"Tagesprogramm"}</h2>${tm||tr.meet?`<p>${tm?"Anreise: "+esc(tm):""}${tm&&tr.meet?" · ":""}${tr.meet?"Treffpunkt: "+esc(tr.meet):""}</p>`:""}
        <table><thead><tr><th>Zeit</th><th>Programmpunkt</th><th>Ort / Notiz</th></tr></thead><tbody>${P.map(b=>`<tr><td>${esc(b.s||"")}${b.e?"–"+esc(b.e):""}</td><td><b>${esc(b.t||PGKN[b.k]||"")}</b></td><td>${esc(b.p||"")}</td></tr>`).join("")}</tbody></table>`})()}
    ${s.kind==="spiel"?"":`<table><thead><tr><th>Zeit</th><th>Min.</th><th>Übung</th><th>Notizen</th></tr></thead><tbody>${s.plan.map((b,i)=>{const dr=b.k==="drill"?drillById(b.id):null;const x=dr&&dr.data||{};
@@ -1338,9 +1424,9 @@ function printHTML(s){const t=teamById(s.team_id),d=CZW.parseDk(s.date),T=blockT
 /* ---------- Router ---------- */
 let READY=false;
 function render(){if(!READY)return;document.body.classList.remove("present");main().onclick=null;const h=location.hash.slice(1);
-  if(h.startsWith("s/"))viewSession(decodeURIComponent(h.slice(2)));else if(h.startsWith("p/"))viewPresent(decodeURIComponent(h.slice(2)));
+  if(h.startsWith("s/"))viewSession(decodeURIComponent(h.slice(2)));else if(h.startsWith("p/"))viewPresent(decodeURIComponent(h.slice(2)));else if(h.startsWith("a/"))viewCallup(decodeURIComponent(h.slice(2)));
   else if(h.startsWith("t/"))viewTeams(h.slice(2));else if(h==="teams")viewTeams();else if(h==="trainings")viewTrainings();else if(h==="linien"||h==="special"||h==="penalty")viewLines(h);else if(h==="einstellungen")viewSettings();else if(h==="spieler")viewPlayers();else if(h==="belastung")viewLoad();else if(h==="uebungen")viewDrills();else{$("#printArea").innerHTML="";viewWeek()}
-  if(!h.startsWith("s/")&&!h.startsWith("p/"))$("#printArea").innerHTML="";window.scrollTo(0,0)}
+  if(!h.startsWith("s/")&&!h.startsWith("p/")&&!h.startsWith("a/"))$("#printArea").innerHTML="";window.scrollTo(0,0)}
 window.addEventListener("hashchange",()=>{if(saveS)flushSave();render()});
 
 function msg(h){main().innerHTML=`<section class="card">${h}</section>`}

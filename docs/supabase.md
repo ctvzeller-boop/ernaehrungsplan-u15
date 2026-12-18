@@ -33,7 +33,7 @@ Die Apps benutzen nur den **publishable** Key; was jemand lesen/schreiben darf, 
 ## Funktionen (RPC)
 
 `is_coach()`, `coach_players()`, `my_players()`, `is_registered_player(uuid)`, `my_groups()`, `group_feed(...)`,
-`player_shares(uuid)`, `is_team_coach(uuid)`, `is_team_player(uuid)`, `user_is_coach(uuid)`, `coach_list()`, `cz_sql_version()` (aktuell **17**; die Start-Seite zeigt eine SQL-Karte, wenn die Version zu alt ist).
+`player_shares(uuid)`, `is_team_coach(uuid)`, `is_team_player(uuid)`, `user_is_coach(uuid)`, `coach_list()`, `cz_sql_version()` (aktuell **18**; die Start-Seite zeigt eine SQL-Karte, wenn die Version zu alt ist).
 
 ## SQL-Dateien
 
@@ -42,6 +42,7 @@ Die Apps benutzen nur den **publishable** Key; was jemand lesen/schreiben darf, 
 - `supabase/teil-11-wellness.sql` (die Start-Seite lädt diese Datei für die SQL-Karte)
 - `supabase/teil-16-abmelden-eigene-trainings.sql` (⚙ Einstellungen in der Planung; Tabellen `absences` – Abmeldung mit Grund, Spieler + Coaches des Teams – und `player_trainings` – eigene Trainings, nur der Spieler)
 - `supabase/teil-17-lehrgang-feedback.sql` (⚙ Einstellungen in der Planung; Tabelle `session_feedback` – pro Lehrgang und Spieler: `pre` = Vorher-Check und `post` = Feedback danach (Spieler schreibt, Coaches des Teams lesen), `coach` = Feedback des Coaches (nur Coaches schreiben; der Spieler liest es erst mit `data.pub = true`). `team_sessions.kind` kann `lehrgang` sein, Tagesprogramm in `extra.prog`)
+- `supabase/teil-18-aufgebot.sql` (Tabelle `session_private`: pro Spiel Daten nur für die Coaches des Teams, z. B. die Gründe für «kein Aufgebot» in `data.why`; im Spiel selbst steht unter `extra.call.st` nur der Status aufgeboten/Pikett/nein)
 - `supabase/teil-15-wiederholung.sql` (Planung → Trainings zeigt die Karte zum Kopieren, solange die Version < 15 ist; `slots.repeat`, `start_date`, `end_date`; setzt 13 und 14 voraus)
 - `supabase/teil-14-linien.sql` (Planung → Linien zeigt die Karte zum Kopieren, solange die Version < 14 ist; `teams.lines`)
 - `supabase/teil-13-teams-einteilen.sql` (Planung → Woche zeigt die Karte zum Kopieren, solange die Version 12 ist; `team_sessions.extra`)

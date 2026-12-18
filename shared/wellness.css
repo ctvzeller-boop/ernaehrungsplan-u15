@@ -111,3 +111,7 @@
 /* Matchday-Plan (Spiel): Titel mit Spielname, Anreise und Treffpunkt */
 #czwTitle small{display:block;font-size:.85rem;font-weight:600;color:var(--muted,#5b6b75);margin-top:2px}
 .czw-trip{display:flex;flex-wrap:wrap;gap:6px 14px;margin:4px 0 8px;font-size:.9rem}
+/* Aufgebot: eigener Status beim Spiel */
+.czw-tag.call-auf{background:#d9f2e3;color:#1d6b40}.czw-tag.call-pik{background:#fbefc8;color:#7a5a00}.czw-tag.call-no{background:#e6e9ec;color:#4a5562}
+.czw-call{margin:4px 0 8px;padding:8px 10px;border-radius:10px;font-weight:600;font-size:.92rem}
+.czw-call.call-auf{background:#d9f2e3;color:#1d6b40}.czw-call.call-pik{background:#fbefc8;color:#7a5a00}.czw-call.call-no{background:#e6e9ec;color:#4a5562}
