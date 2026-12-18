@@ -1,14 +1,20 @@
 /* Gemeinsame App-Leiste: auf dem Handy unten (Daumen), auf grösseren Bildschirmen oben.
    Wird nach dem CSS jeder App geladen. Symbole als Masken (Farbe = Textfarbe). */
 @media (max-width:600px){
-  .appnav{position:fixed!important;top:auto!important;bottom:0;left:0;right:0;z-index:60;border-bottom:0!important;border-top:1px solid var(--line);
-    padding:4px max(6px,env(safe-area-inset-left,0px)) calc(4px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-right,0px))!important;background:var(--surface)!important;box-shadow:0 -6px 18px rgba(0,0,0,.08);will-change:transform;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+  /* Leiste klebt mit position:sticky am unteren Rand (nicht fixed): iOS 26 Safari verschiebt fixierte Elemente beim Scrollen
+     (Leiste wandert mit oder flimmert). Dafür ist body eine Spalte (Flexbox) mit mindestens Bildschirmhöhe und die Leiste
+     steht mit order und margin-top:auto immer zuunterst, auch wenn sie im HTML oben steht. */
+  body{display:flex!important;flex-direction:column;min-height:100vh;min-height:100dvh;margin-bottom:0!important;box-sizing:border-box}
+  body>*{flex-shrink:0;min-width:0}
+  body>*:not(.appnav){width:-moz-available;width:-webkit-fill-available;width:stretch}
+  .appnav{position:sticky!important;top:auto!important;bottom:0;left:0;right:0;z-index:60;order:9999;margin-top:auto!important;margin-left:calc(50% - 50vw)!important;margin-right:calc(50% - 50vw)!important;border-bottom:0!important;border-top:1px solid var(--line);
+    padding:4px max(6px,env(safe-area-inset-left,0px)) calc(4px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-right,0px))!important;background:var(--surface)!important;box-shadow:0 -6px 18px rgba(0,0,0,.08);}
   .appnav>div{max-width:none!important;border:0!important;background:none!important;padding:0!important;gap:0!important}
   .appnav a{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 2px 4px!important;font-size:.7rem!important;font-weight:600;border-radius:10px;min-height:52px}
   .appnav a::before{content:"";display:block;width:24px;height:24px;background:currentColor;-webkit-mask:var(--ico) center/contain no-repeat;mask:var(--ico) center/contain no-repeat}
   .appnav a[aria-current="page"]{background:var(--accent-soft,rgba(0,0,0,.06))!important;color:var(--accent,inherit)!important}
   .appnav .langsw{flex-direction:column;font-size:.62rem!important;min-width:34px}
-  body{padding-bottom:calc(66px + env(safe-area-inset-bottom,0px))!important;padding-top:env(safe-area-inset-top,0px)}
+  body{padding-bottom:0!important;padding-top:env(safe-area-inset-top,0px)}
   /* was unten klebt, über die Leiste heben */
   .bench,.sendall{bottom:calc(62px + env(safe-area-inset-bottom,0px))!important}
   #toast,.toast,.undotoast,.restbar{bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}
