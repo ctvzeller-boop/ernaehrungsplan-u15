@@ -492,3 +492,11 @@ details.club>summary .grpadd:hover{border-color:var(--accent);color:var(--accent
 .card.match .trip label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--muted)}
 .card.match .trip input{border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;padding:7px 9px}
 .pk-treff{--pk:#8a97a0}.pk-ankunft{--pk:#2a8c7a}.pk-besprechung{--pk:#7A4FC2}.pk-warmup{--pk:#e0a02f}.pk-einlaufen{--pk:#2f7de0}.pk-auslaufen{--pk:#3aa35b}
+/* Übungen von @coach.floorball: Herkunft, Video in der App */
+.tag.src-cf{background:color-mix(in srgb,#e0602f 16%,var(--bg));color:color-mix(in srgb,#e0602f 75%,var(--ink))}
+.tag.src-basis{background:var(--line);color:var(--muted)}
+.chips.src{margin-bottom:6px}
+button.vid,button.pvid{background:none;border:0;color:var(--accent);font:inherit;font-weight:600;cursor:pointer;padding:4px 0}
+video.dvid{display:block;width:auto;max-width:100%;height:min(62vh,560px);background:#000;border-radius:10px;margin:8px auto}
+.ddesc{white-space:pre-wrap;font-size:.92rem;line-height:1.5;margin:8px 0;max-height:40vh;overflow:auto}
+.dmeta{display:flex;flex-wrap:wrap;gap:2px 0;font-size:.85rem;color:var(--muted);margin:0 0 6px}

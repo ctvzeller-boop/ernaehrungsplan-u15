@@ -14,7 +14,7 @@ Drei Web-Apps für Coach und Spieler, live über GitHub Pages:
 | **Plan** | `/` | `index.html`, `plan.css`, `plan.js` | Wochenplan: Schule, Trainings, Spiele, Gym, Schlaf und Ernährung |
 | **Workout** | `training/` | `index.html`, `training.css`, `exercises.js`, `training.js` | Trainingseinheiten, Sätze/Gewichte loggen, Verlauf, Muskel-Heatmap |
 | **Stats** | `stats/` | `index.html`, `stats.css`, `stats.js` | Spieler: Feedbacks vom Coach (Lehrgänge), Belastung, Recovery (Morgen-Check), Beschwerden, Körpergewicht, Gym, Muskeln, Verlauf |
-| **Planung** | `planung/` | `index.html`, `planung.css`, `planung.js`, `basis-uebungen.js` | Coach: Reiter Kalender (Woche, Trainings, Lehrgänge mit Tagesprogramm und Feedback, Saison-Zeitstrahl), Kader (Teams, Spieler), Spiel (Linien, Special Teams, Penaltys), Belastung, Übungen, ⚙ Einstellungen. Wiederkehrende Trainings, Teilnehmer pro Datum, Bereitschaft, Belastungsempfehlung, Generator, Spiele von swissunihockey.ch, iPad-Ansicht, A4-Druck, Aufstellung als PDF |
+| **Planung** | `planung/` | `index.html`, `planung.css`, `planung.js`, `basis-uebungen.js`, `coach-floorball.js` (+ Videos in `videos/cf/`) | Coach: Reiter Kalender (Woche, Trainings, Lehrgänge mit Tagesprogramm und Feedback, Saison-Zeitstrahl), Kader (Teams, Spieler), Spiel (Linien, Special Teams, Penaltys), Belastung, Übungen, ⚙ Einstellungen. Wiederkehrende Trainings, Teilnehmer pro Datum, Bereitschaft, Belastungsempfehlung, Generator, Spiele von swissunihockey.ch, iPad-Ansicht, A4-Druck, Aufstellung als PDF |
 | (alt) Planner | `planner/` | `index.html` | Abgelöst durch «Plan», funktioniert noch für alte Links. Nicht weiterentwickeln. |
 
 Gemeinsam: `i18n.js` (Deutsch/Englisch), Supabase (Konten + Daten), Service Worker (`sw.js`, `training/sw.js`) und `shared/`:
@@ -66,7 +66,7 @@ Eigene `.js`/`.css`-Dateien und Seiten werden zuerst frisch aus dem Netz geladen
 **Bei jeder Änderung an einer App die Cache-Version erhöhen**, sonst behalten installierte Apps alte Dateien:
 - Plan/Start/Stats/Planung: `sw.js` → `const C="nutrition-vN"`
 - Workout: `training/sw.js` → `const C="training-vN"`
-Neue Dateien, die offline gebraucht werden, in die `CORE`-Liste des passenden Service Workers aufnehmen.
+Neue Dateien, die offline gebraucht werden, in die `CORE`-Liste des passenden Service Workers aufnehmen. Videos (`.mp4`) gehen am Service Worker vorbei (Safari braucht Range-Anfragen).
 
 ## Supabase
 
