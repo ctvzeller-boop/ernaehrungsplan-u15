@@ -13,10 +13,29 @@ const KINDN=Object.fromEntries(KINDS);
 function kindOpts(cur){return KINDS.filter(([k])=>!["verein","verband"].includes(k)||k===cur).map(([k,n])=>`<option value="${k}" ${cur===k?"selected":""}>${esc(n)}</option>`).join("")}
 const PHASES=[["vorbereitung","Vorbereitung"],["saison","Saison (Spiele)"],["off","Off-Season / Übergang"]];
 /* Kategorien der Unihockey-Übungen (Filter wie bei den Gym-Übungen) */
-const DCATS=[["warm","Warm-up"],["akt","Aktivierung"],["technik","Technik"],["pass","Pass"],["abschluss","Abschluss"],["spielform","Spielform"],["taktik","Taktik"],["goalie","Goalie"],["kondi","Kondition"],["speed","Schnelligkeit"],["regen","Regeneration"]];
+const DCATS=[["warm","Warm-up"],["akt","Aktivierung"],["technik","Technik"],["pass","Pass"],["abschluss","Abschluss"],["spielform","Spielform"],["taktik","Taktik"],["goalie","Goalie"],["kondi","Kondition"],["speed","Schnelligkeit"],["regen","Regeneration"],["solo","Allein / zuhause"]];
 const DCATN=Object.fromEntries(DCATS);
 /* Bibliothek = eigene/importierte Übungen (Supabase) + Basis-Übungen (basis-uebungen.js, nur lesen) */
-const allDrills=()=>[...D.drills,...(typeof BASEDRILLS!=="undefined"?BASEDRILLS:[])];
+const allDrills=()=>[...D.drills,...(typeof BASEDRILLS!=="undefined"?BASEDRILLS:[]),...(typeof CFDRILLS!=="undefined"?CFDRILLS:[])];
+/* Herkunft einer Übung: eigene (Supabase), Basis-Bibliothek oder coach.floorball (Silvan, Instagram) */
+const drillSrc=dr=>((dr&&dr.data)||{}).src==="coach.floorball"?"cf":isBase(dr)?"basis":"eigene";
+const SRCN={eigene:"Eigene",basis:"Basis",cf:"@coach.floorball"};
+function srcTag(dr){const k=drillSrc(dr);return k==="eigene"?"":` <span class="tag src-${k}">${esc(SRCN[k])}</span>`}
+/* Video zur Übung: eigene Videos (videos/…mp4) direkt in der App abspielen, Links (YouTube, Instagram) in neuem Fenster */
+function vidHTML(x,cls){if(!x||!x.video)return "";const own=/^videos\//.test(x.video);
+  return own?`<button type="button" class="${cls||"vid"}" data-play="${esc(x.video)}">▶ Video</button>`:`<a class="${cls||"vid"}" href="${esc(x.video)}" target="_blank" rel="noopener">Video ↗</a>`}
+function playVideo(src,title,by){dlg(`<h2>${esc(title||"Video")}</h2><video class="dvid" src="${esc(src)}" controls autoplay muted loop playsinline preload="metadata"></video>${by?`<p class="hint">Video: ${esc(by)}</p>`:""}
+  <div class="acts"><button type="button" class="btn primary" data-close>Schliessen</button></div>`,d=>{d.querySelector("[data-close]").addEventListener("click",()=>d.close());d.addEventListener("close",()=>{const v=d.querySelector("video");if(v){v.pause();v.removeAttribute("src");v.load()}},{once:true})})}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-play]");if(!b)return;e.preventDefault();e.stopPropagation();const dr=b.dataset.drill?drillById(b.dataset.drill):null;
+  playVideo(b.dataset.play,dr?dr.title:b.dataset.title,dr&&dr.data&&dr.data.by)},true);
+/* Übung ansehen (Basis und coach.floorball: nur lesen, Kopie möglich) */
+function drillViewDlg(dr){const x=dr.data||{};const own=x.video&&/^videos\//.test(x.video);
+  dlg(`<h2>${esc(dr.title)}</h2><p class="dmeta">${drillMeta(x)}${srcTag(dr)}</p>
+    ${own?`<video class="dvid" src="${esc(x.video)}" controls muted loop playsinline preload="metadata"></video>`:vidHTML(x)}
+    ${x.desc?`<div class="ddesc" data-noi18n>${esc(x.desc)}</div>`:""}${x.by?`<p class="hint">Übung und Video: ${esc(x.by)}${x.posted?` · ${esc(x.posted)}`:""}</p>`:""}
+    <div class="acts"><button type="button" class="btn" data-copy>Kopieren und anpassen</button><button type="button" class="btn primary" data-close>Schliessen</button></div>`,d=>{
+    d.querySelector("[data-close]").addEventListener("click",()=>d.close());d.querySelector("[data-copy]").addEventListener("click",()=>{d.close();drillDlg(dr,()=>viewDrills())});
+    d.addEventListener("close",()=>{const v=d.querySelector("video");if(v){v.pause();v.removeAttribute("src");v.load()}},{once:true})})}
 const drillById=id=>allDrills().find(x=>x.id===id)||null;
 const isBase=dr=>!!dr&&String(dr.id).startsWith("b:");
 /* Gym-Kategorie → Inhalt (für «diese Woche schon trainiert») */
@@ -1239,8 +1258,8 @@ function drillPicker(s){const F={cat:new Set(),gk:"",q:"",fit:false};const n=s.p
     const L=d.querySelector("[data-list]");
     const draw=()=>{const hits=allDrills().filter(dr=>{const x=dr.data||{};return (!F.cat.size||(x.cat||[]).some(c=>F.cat.has(c)))&&(F.gk===""||String(x.gk||0)===F.gk)&&(!F.fit||drillFits(dr,n))&&(!F.q||(dr.title+" "+(x.desc||"")).toLowerCase().includes(F.q))})
         .sort((a,b)=>a.title.localeCompare(b.title,"de"));
-      L.innerHTML=hits.length?hits.map(dr=>{const x=dr.data||{};return `<li><button type="button" data-pick="${esc(dr.id)}"><b>${esc(dr.title)}</b><span>${drillMeta(x)}</span></button></li>`}).join("")
-        :`<li class="empty">${allDrills().length?"Keine Übung passt zu diesen Filtern.":"Die Übungs-Bibliothek ist noch leer. Erfasse eigene Übungen – die Übungen von coach.floorball folgen per Import."}</li>`;
+      L.innerHTML=hits.length?hits.map(dr=>{const x=dr.data||{};return `<li><button type="button" data-pick="${esc(dr.id)}"><b>${esc(dr.title)}${srcTag(dr)}</b><span>${drillMeta(x)}${x.video?"<span> · ▶ Video</span>":""}</span></button></li>`}).join("")
+        :`<li class="empty">${allDrills().length?"Keine Übung passt zu diesen Filtern.":"Die Übungs-Bibliothek ist noch leer. Erfasse eigene Übungen."}</li>`;
       L.querySelectorAll("[data-pick]").forEach(b=>b.addEventListener("click",()=>{const dr=drillById(b.dataset.pick);const x=dr.data||{};
         s.plan.push({k:"drill",id:dr.id,t:dr.title,min:+x.min||10,cat:x.cat||[]});saveSession(s);refreshBlocks(s);d.close()}))};
     d.querySelectorAll("[data-c]").forEach(b=>b.addEventListener("click",()=>{const k=b.dataset.c;F.cat.has(k)?F.cat.delete(k):F.cat.add(k);b.setAttribute("aria-pressed",F.cat.has(k));draw()}));
@@ -1278,17 +1297,19 @@ function drillDlg(dr,onSaved){if(isBase(dr)){const c=dr;dr=null;drillDlg._base=c
       if(dr)Object.assign(dr,{title,data});else D.drills.push(row);d.close();onSaved&&onSaved(dr||row)});
     const del=d.querySelector("[data-del]");if(del)del.addEventListener("click",async()=>{if(!confirm("Übung löschen?"))return;const r=await sb.from("drills").delete().eq("id",dr.id);if(r.error){alert(r.error.message);return}
       D.drills=D.drills.filter(y=>y.id!==dr.id);d.close();onSaved&&onSaved(null)})})}
-function viewDrills(){const F=viewDrills.F=viewDrills.F||{cat:"",q:""};
-  const hits=allDrills().filter(dr=>(!F.cat||((dr.data||{}).cat||[]).includes(F.cat))&&(!F.q||(dr.title+" "+((dr.data||{}).desc||"")).toLowerCase().includes(F.q))).sort((a,b)=>a.title.localeCompare(b.title,"de"));
+function viewDrills(){const F=viewDrills.F=viewDrills.F||{cat:"",q:"",src:""};
+  const hits=allDrills().filter(dr=>(!F.src||drillSrc(dr)===F.src)&&(!F.cat||((dr.data||{}).cat||[]).includes(F.cat))&&(!F.q||(dr.title+" "+((dr.data||{}).desc||"")).toLowerCase().includes(F.q))).sort((a,b)=>a.title.localeCompare(b.title,"de"));
   main().innerHTML=tabs("uebungen")+`<section class="card"><header><h2>Unihockey-Übungen <span class="cnt">${allDrills().length}</span></h2><button type="button" class="btn primary sm" id="newDrill">+ Übung</button></header>
-    <p class="hint">Gemeinsame Bibliothek aller Coaches plus Basis-Übungen. Die Übungen von coach.floorball werden importiert, sobald der Export da ist.</p>
+    <p class="hint">Gemeinsame Bibliothek aller Coaches, Basis-Übungen und ${typeof CFDRILLS!=="undefined"?CFDRILLS.length:0} Übungen von @coach.floorball (Silvan) mit Video.</p>
+    <div class="chips src">${[["","Alle Quellen"],["eigene","Eigene"],["cf","@coach.floorball"],["basis","Basis"]].map(([k,v])=>`<button type="button" class="chip" data-s="${k}" aria-pressed="${F.src===k}">${esc(v)}</button>`).join("")}</div>
     <div class="chips">${[["","Alle"],...DCATS].map(([k,v])=>`<button type="button" class="chip" data-c="${k}" aria-pressed="${F.cat===k}">${esc(v)}</button>`).join("")}</div>
     <label class="search"><span class="sr">Suchen</span><input type="search" id="dq" value="${esc(F.q)}" placeholder="Suchen …"></label>
-    <ul class="pick">${hits.map(dr=>{const x=dr.data||{};return `<li><button type="button" data-ed="${esc(dr.id)}"><b>${esc(dr.title)}${isBase(dr)?` <span class="tag">Basis</span>`:""}</b><span>${drillMeta(x)}</span></button>${x.video?`<a class="vid" href="${esc(x.video)}" target="_blank" rel="noopener">Video ↗</a>`:""}</li>`}).join("")||`<li class="empty">Keine Übungen.</li>`}</ul></section>`;
+    <ul class="pick">${hits.map(dr=>{const x=dr.data||{};return `<li><button type="button" data-ed="${esc(dr.id)}"><b>${esc(dr.title)}${srcTag(dr)}</b><span>${drillMeta(x)}</span></button>${vidHTML(x).replace("data-play=",`data-drill="${esc(dr.id)}" data-play=`)}</li>`}).join("")||`<li class="empty">Keine Übungen.</li>`}</ul></section>`;
   $("#newDrill").addEventListener("click",()=>drillDlg(null,()=>viewDrills()));
   main().querySelectorAll("[data-c]").forEach(b=>b.addEventListener("click",()=>{F.cat=b.dataset.c;viewDrills()}));
+  main().querySelectorAll("[data-s]").forEach(b=>b.addEventListener("click",()=>{F.src=b.dataset.s;viewDrills()}));
   $("#dq").addEventListener("input",e=>{F.q=e.target.value.trim().toLowerCase();clearTimeout(viewDrills._t);viewDrills._t=setTimeout(()=>{viewDrills();const q=$("#dq");q.focus();q.setSelectionRange(q.value.length,q.value.length)},250)});
-  main().querySelectorAll("[data-ed]").forEach(b=>b.addEventListener("click",()=>drillDlg(drillById(b.dataset.ed),()=>viewDrills())))}
+  main().querySelectorAll("[data-ed]").forEach(b=>b.addEventListener("click",()=>{const dr=drillById(b.dataset.ed);if(isBase(dr))drillViewDlg(dr);else drillDlg(dr,()=>viewDrills())}))}
 
 /* ---------- Präsentieren (iPad) und Drucken: ohne Gesundheitsdaten ---------- */
 function viewPresent(k){const s=getSession(k);if(!s){location.hash="#woche";return}const t=teamById(s.team_id),d=CZW.parseDk(s.date),T=blockTimes(s);
@@ -1298,7 +1319,7 @@ function viewPresent(k){const s=getSession(k);if(!s){location.hash="#woche";retu
     <p class="pplayers"><b>${s.players.length+s.guests.length} Spieler:</b> ${[...s.players.slice().sort(byName).map(pname),...s.guests.map(g=>g.name)].map(n=>esc(n)).join(", ")}</p>
     ${s.notes?`<p class="pnotes">${esc(s.notes)}</p>`:""}${teamsHTML(s)}${sessionLinesHTML(s,true)}
     <ol class="pblocks">${s.plan.map((b,i)=>{const dr=b.k==="drill"?drillById(b.id):null;const x=dr&&dr.data||{};
-      return `<li tabindex="0" data-i="${i}"><span class="pt">${T[i]!=null?hm(T[i]):""}</span><div><b>${esc(b.t||"Block")}</b><span class="pmn">${esc(b.min)} Min.</span>${b.note?`<p>${esc(b.note)}</p>`:""}${x.desc?`<p class="pd">${esc(x.desc)}</p>`:""}${x.video?`<a href="${esc(x.video)}" target="_blank" rel="noopener">Video ↗</a>`:""}</div></li>`}).join("")||`<li class="empty">Noch kein Ablauf geplant.</li>`}</ol></div>`;
+      return `<li tabindex="0" data-i="${i}"><span class="pt">${T[i]!=null?hm(T[i]):""}</span><div><b>${esc(b.t||"Block")}</b><span class="pmn">${esc(b.min)} Min.</span>${b.note?`<p>${esc(b.note)}</p>`:""}${x.desc?`<p class="pd">${esc(x.desc)}</p>`:""}${vidHTML(x,"pvid").replace("data-play=",`data-drill="${esc(b.id)}" data-play=`)}</div></li>`}).join("")||`<li class="empty">Noch kein Ablauf geplant.</li>`}</ol></div>`;
   $("#printArea").innerHTML=printHTML(s);
   main().querySelectorAll(".pblocks li[data-i]").forEach(li=>li.addEventListener("click",e=>{if(e.target.closest("a"))return;main().querySelectorAll(".pblocks li").forEach(x=>x.classList.toggle("cur",x===li&&!li.classList.contains("cur")))}));
   $("#pPrint").addEventListener("click",()=>window.print())}

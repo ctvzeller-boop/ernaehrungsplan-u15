@@ -140,6 +140,15 @@ for(const lang of ['de','en']){
     if(!await p.evaluate(()=>/nur am/.test(document.querySelector('#dlg [data-reptxt]').textContent)||/only on/.test(document.querySelector('#dlg [data-reptxt]').textContent)))errs.push(`[planung/${lang}] Hinweis zur Wiederholung fehlt`);
     await snap(p,lang,'planung-einmalig');await p.click('#dlg [data-ok]');await p.waitForTimeout(900);
     if(!await p.evaluate(()=>D.ses.some(x=>x.title==='Testspiel-Training'&&!x.slot_id)))errs.push(`[planung/${lang}] Einmaliges Training nicht angelegt`);
+    /* Übungsbibliothek: Übungen von @coach.floorball mit Video in der App */
+    await go(p,O+'planung/#uebungen');await p.waitForTimeout(700);
+    if(!await tryClick(p,'.chips.src [data-s=cf]'))errs.push(`[planung/${lang}] Filter @coach.floorball fehlt`);
+    else{await p.waitForTimeout(300);
+      if(!await p.evaluate(()=>document.querySelectorAll('ul.pick li [data-play^="videos/cf/"]').length>=200))errs.push(`[planung/${lang}] Übungen von coach.floorball fehlen`);
+      await p.click('ul.pick li:first-child [data-ed]');await p.waitForTimeout(400);
+      if(!await p.evaluate(()=>{const v=document.querySelector('#dlg video.dvid');return !!v&&/videos\/cf\/cf\d+\.mp4$/.test(v.getAttribute('src'))&&/@coach\.floorball/.test(document.getElementById('dlg').innerText)}))errs.push(`[planung/${lang}] Übung von coach.floorball ohne Video`);
+      await snap(p,lang,'planung-coachfloorball');await p.keyboard.press('Escape');await p.waitForTimeout(200)}
+    await go(p,O+'planung/#woche');await p.waitForTimeout(700);
     /* Spiel: Matchday-Plan statt Übungen (Anreise Car, Fahrzeit, Treffpunkt, Zeitplan rückwärts ab Anpfiff) */
     await p.evaluate(()=>newSessionDlg(CZW.dk(CZW.addDays(new Date(),3))));await p.click('#dlg [data-kind=spiel]');await p.fill('#dlg [data-f=title]','Testspiel Matchday');await p.fill('#dlg [data-f=start]','15:00');await p.fill('#dlg [data-f=end]','17:00');
     await p.click('#dlg [data-ok]');await p.waitForTimeout(900);

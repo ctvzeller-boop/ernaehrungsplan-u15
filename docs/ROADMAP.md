@@ -28,7 +28,7 @@ Bestehende Adressen bleiben (Homescreen-Apps, alte Links). Neues in eigene Ordne
 | 9 | Planung: Teams, mehrere Coaches, Spieler, wiederkehrende Trainings (`planung/`, SQL 12) | ✅ |
 | 10 | Training planen: ein-/austragen, Gäste, Bereitschaft, «diese Woche schon trainiert» | ✅ |
 | 11 | Ablauf aus Übungen (Unihockey, Gym, frei), Präsentieren (iPad), A4-Druck | ✅ |
-| 12 | Unihockey-Übungsbibliothek: Import coach.floorball (Instagram-Export JSON) | wartet auf Export |
+| 12 | Unihockey-Übungsbibliothek: 226 Übungen von coach.floorball (Silvan, mit Erlaubnis) aus dem Instagram-Export: `planung/coach-floorball.js` (Titel, Kategorien, Spieler, Goalies, Dauer, Intensität von Hand; Beschreibung aus der Bildunterschrift), Videos verkleinert in `planung/videos/cf/` (480 px, ohne Ton), in der App abspielbar. Filter nach Quelle, neue Kategorie «Allein / zuhause». Links zu den einzelnen Posts fehlen im Export | ✅ |
 | 13 | Teamtrainings erscheinen im Plan der Spieler (`CZW.teamSync` → `cz-team-v1`, Karte «Team» unter «Heute», Bewertung mit Schlüssel `t:<id>` bzw. `t:<slot>:<datum>`) | ✅ |
 | 14 | Mannschaften wählen, Spiele von swissunihockey.ch (freie API `wc.swissunihockey.ch`: `clubs`, `teams?mode=by_club`, `games?mode=team` mit allen Seiten; `CZW.openSuSetup`, `suSync`, `suParseGames`, gespeichert in `wellness_state.su`) | ✅ Browser direkt blockiert (CORS) → über Edge Function `swissunihockey` (docs/supabase.md). Vereinstrainings: weiterhin im Plan als Eintrag |
 | 15 | Navigation nach Rolle (`cz-coach`, Link «Planung» nur für Coaches) | ✅ |
