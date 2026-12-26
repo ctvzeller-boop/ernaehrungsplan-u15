@@ -989,6 +989,7 @@ document.getElementById("closeBanner").addEventListener("click",()=>{document.ge
 const pasteModal=document.getElementById("pasteModal");
 document.getElementById("cardioFields").addEventListener("keydown",e=>{if(e.key!=="Enter")return;e.preventDefault();const ids=CF.map(([k])=>"cf_"+k);const i=ids.indexOf(e.target.id);if(i>=0&&i<ids.length-1)document.getElementById(ids[i+1]).focus();else document.getElementById("logSave").click()});
 /* Design: Automatisch (wie Handy) · Dunkel · Hell */
+(function(){const n=document.getElementById("notifyBtn");if(n)n.addEventListener("click",()=>{if(window.CZW&&CZW.openNotify)CZW.openNotify()})})();
 (function(){const b=document.getElementById("themeBtn");if(!b)return;const L={"":"Automatisch",dark:"Dunkel",light:"Hell"};
   const get=()=>{try{return localStorage.getItem("cz-theme")||""}catch(e){return ""}};
   const show=()=>{const t=get();b.innerHTML=`<span class="tdot" aria-hidden="true"></span>Design: ${L[t]}`;b.setAttribute("aria-label",`Design: ${L[t]} – tippen zum Wechseln`)};

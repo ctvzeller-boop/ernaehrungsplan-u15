@@ -282,7 +282,7 @@ function openSuSetup(onDone,opts){opts=opts||{};const st=load();const cur=opts.o
       flash(null,teamsArr.length?"Mannschaften gespeichert ✓":"Mannschaften entfernt");suSync(true).then(()=>onDone&&onDone());onDone&&onDone()};
     m.querySelector('[data-su=save]').addEventListener("click",()=>fin([...sel.values()]));
     const cl=m.querySelector('[data-su=clear]');if(cl)cl.addEventListener("click",()=>fin([]))})}
-function attach(client,user){SB=client||null;UID=user&&user.id||null;if(SB&&UID){pull();teamSync();if(!attach._v){attach._v=1;document.addEventListener("visibilitychange",()=>{if(!document.hidden){pull();teamSync()}})}}}
+function attach(client,user){SB=client||null;UID=user&&user.id||null;if(SB&&UID){pull();teamSync();nPull();if(!attach._v){attach._v=1;document.addEventListener("visibilitychange",()=>{if(!document.hidden){pull();teamSync()}})}}}
 
 /* ---------- Skalen ---------- */
 const LIK={
@@ -551,11 +551,11 @@ function cardHTML(){const st=load();
    :`<div class="czw-cardhead"><div><div class="czw-eyebrow">Morgen-Check</div><p class="czw-cardq">Wie geht's dir heute? <span>Dauert 30 Sekunden.</span></p></div><button type="button" class="czw-primary czw-small" data-czw="check">Starten</button></div>`}
    ${comps.length?`<ul class="czw-comps">${comps.map(c=>{const s=lastScore(c),n=daysSince(c.d);return `<li><button type="button" data-czw="comp" data-id="${c.id}"><span class="czw-dot czw-${painZone(s||0)}"></span><b>${esc(compLabel(c))}</b> <span>${s}/10 · ${n===0?"seit heute":n===1?"seit gestern":`seit ${n} Tagen`}</span>${n>=3&&s>=3?`<em>Physio empfohlen</em>`:""}</button></li>`}).join("")}</ul>`:""}
    ${todo.length?`<div class="czw-todo">${todo.map(s=>`<button type="button" class="czw-link" data-czw="rpe" data-key="${esc(s.key)}">Bewerten: ${esc(s.n)}</button>`).join("")}</div>`:""}
-   <div class="czw-cardfoot"><button type="button" class="czw-link" data-czw="comp-new">+ Beschwerde melden</button>${opts0.statsHref===""?"":`<a class="czw-link" href="${opts0.statsHref||"stats/"}">Alle Stats →</a>`}</div></section>`}
+   <div class="czw-cardfoot"><button type="button" class="czw-link" data-czw="comp-new">+ Beschwerde melden</button><button type="button" class="czw-link" data-czw="notify">🔔 Erinnerungen</button>${opts0.statsHref===""?"":`<a class="czw-link" href="${opts0.statsHref||"stats/"}">Alle Stats →</a>`}</div></section>`}
 const opts0={};
 function bindCard(root,opts){Object.assign(opts0,opts||{});root.addEventListener("click",e=>{const b=e.target.closest("[data-czw]");if(!b)return;const re=opts0.onChange||(()=>{});
-  const a=b.dataset.czw;if(a==="consent"){openConsent(re);return}if((a==="check"||a==="comp-new"||a==="comp"||a==="rpe")&&!hasConsent()){openConsent(re);return}
-  if(a==="check")openCheck({sleep:opts0.sleep?opts0.sleep():null,onDone:re});else if(a==="comp")openComplaint(b.dataset.id,re);else if(a==="comp-new")openComplaint(null,re);else if(a==="su")openSuSetup(re);
+  const a=b.dataset.czw;if(a==="consent"){openConsent(re);return}if(a==="notify"){openNotify();return}if((a==="check"||a==="comp-new"||a==="comp"||a==="rpe")&&!hasConsent()){openConsent(re);return}
+  if(a==="check")openCheck({sleep:opts0.sleep?opts0.sleep():null,onDone:re});else if(a==="comp")openComplaint(b.dataset.id,re);else if(a==="comp-new")openComplaint(null,re);else if(a==="su")openSuSetup(re);else if(a==="notify")openNotify();
   else if(a==="rpe"){const s=sessionsFor(new Date()).find(x=>x.key===b.dataset.key);if(s)openRpe(s,re)}})}
 
 /* ---------- Zusammenfassung für den Coach (Ampel) ---------- */
@@ -580,6 +580,74 @@ function status(st){st={days:(st&&st.days)||{},rpe:(st&&st.rpe)||{},comp:(st&&st
   if(ago==null&&!open.length)return {z:"n",why:["Noch kein Morgen-Check"],last:null,ago,lr};
   if(ago!=null&&ago>=3)why.y.push(ago+" Tage kein Check");
   const z=why.r.length?"r":why.o.length?"o":why.y.length?"y":"g";return {z,why:[...why.r,...why.o,...why.y],last,lastK,ago,lr,open}}
-window.CZW={KEY,load,save,attach,merge,pull,status,loadRatio,dk,parseDk,addDays,fmtDur,LIK,LIKSHORT,MENT,AGREE,mentalDue,PAIN,RPE,TAGS,TAGN,REG,REGN,painZone,rpeZone,compLabel,lastScore,openComps,daysSince,advice,
+/* ---------- Benachrichtigungen (Push, SQL-Teil 19 + Edge Function cz-push) ----------
+   Einstellungen wie bei Lymio: Check beim Öffnen (nur auf dem Gerät), Morgen-Erinnerung, nach Trainings bewerten, Wochen-Reflexion.
+   Push braucht ein Konto. Auf dem iPhone nur, wenn die App auf dem Home-Bildschirm liegt (ab iOS 16.4). */
+const NKEY="cz-notify-v1";
+const NDEF={start:{on:true},morning:{on:true,time:"07:30"},act:{on:true},week:{on:true,day:0,time:"18:00"}};
+const WDN=["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"];
+const ROOT=(()=>{try{const s=(document.currentScript&&document.currentScript.src)||"";return s?s.replace(/shared\/wellness\.js.*$/,""):new URL("./",location.href).href}catch(e){return "./"}})();
+function nPrefs(){const x=read(NKEY)||{};const p=JSON.parse(JSON.stringify(NDEF));["start","morning","act","week"].forEach(k=>Object.assign(p[k],(x.p||{})[k]||{}));return p}
+function nSave(p){const x=read(NKEY)||{};x.p=p;x.t=Date.now();try{localStorage.setItem(NKEY,JSON.stringify(x))}catch(e){}}
+const inWorkout=()=>location.href.startsWith(ROOT+"training/");
+function pushSupport(){const ok="serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+  return {ok,ios,standalone,perm:"Notification" in window?Notification.permission:"default"}}
+async function swReg(){if(!("serviceWorker" in navigator))return null;const scope=inWorkout()?ROOT+"training/":ROOT;
+  let r=await navigator.serviceWorker.getRegistration(scope);if(!r)r=await navigator.serviceWorker.register(scope+"sw.js",{scope});
+  return navigator.serviceWorker.ready.then(()=>r)}
+function b64key(k){const p="=".repeat((4-k.length%4)%4);const b=atob((k+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(b,c=>c.charCodeAt(0))}
+async function pushSub(){const r=await swReg();return r?r.pushManager.getSubscription():null}
+async function pushOn(){if(!SB||!UID)throw new Error("Bitte zuerst anmelden.");
+  const perm=await Notification.requestPermission();if(perm!=="granted")throw new Error("Benachrichtigungen sind nicht erlaubt. Du kannst sie in den Einstellungen des Geräts erlauben.");
+  const r=await swReg();if(!r)throw new Error("Auf diesem Gerät nicht möglich.");
+  const k=await SB.functions.invoke("cz-push",{body:{action:"key"}});if(k.error||!k.data||!k.data.key)throw new Error("Der Server für Benachrichtigungen ist noch nicht bereit.");
+  let sub=await r.pushManager.getSubscription();if(!sub)sub=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64key(k.data.key)});
+  const j=sub.toJSON();const x=await SB.rpc("cz_push_subscribe",{ep:j.endpoint,k:j.keys.p256dh,a:j.keys.auth,ap:inWorkout()?"workout":"plan",agent:navigator.userAgent});if(x.error)throw x.error;
+  await nSync(nPrefs());return true}
+async function pushOff(){const sub=await pushSub();if(!sub)return;const ep=sub.endpoint;try{await sub.unsubscribe()}catch(e){}if(SB&&UID)try{await SB.rpc("cz_push_unsubscribe",{ep})}catch(e){}}
+async function nSync(p){if(!SB||!UID)return;try{await SB.from("push_prefs").upsert({user_id:UID,prefs:p,tz:Intl.DateTimeFormat().resolvedOptions().timeZone||"Europe/Zurich",updated_at:new Date().toISOString()})}catch(e){}}
+async function nPull(){if(!SB||!UID)return;try{const r=await SB.from("push_prefs").select("prefs,updated_at").eq("user_id",UID).maybeSingle();const loc=read(NKEY)||{};
+  if(r.data&&r.data.prefs&&(!loc.t||+new Date(r.data.updated_at)>loc.t)){const p=nPrefs();["start","morning","act","week"].forEach(k=>Object.assign(p[k],r.data.prefs[k]||{}));nSave(p)}}catch(e){}}
+function togHTML(k,icon,t,sub,on,extra){return `<div class="czw-ntile"><label class="czw-nrow"><span class="czw-nic" aria-hidden="true">${icon}</span><span class="czw-ntxt"><b>${esc(t)}</b><span>${esc(sub)}</span></span>
+  <input type="checkbox" class="czw-switch" data-n="${k}" ${on?"checked":""}></label>${extra||""}</div>`}
+async function openNotify(){const p=nPrefs(),sup=pushSupport();let sub=null;try{sub=sup.ok?await pushSub():null}catch(e){}
+  const pushed=!!sub&&sup.perm==="granted";
+  const head=!UID?`<p class="czw-adv czw-y">Für Erinnerungen per Push musst du angemeldet sein.</p>`
+    :!sup.ok&&sup.ios&&!sup.standalone?`<p class="czw-adv czw-y">Auf dem iPhone kommen Erinnerungen nur, wenn die App auf dem Home-Bildschirm liegt: in Safari <b>Teilen → Zum Home-Bildschirm</b>, dann die App von dort öffnen und hier einschalten (ab iOS 16.4).</p>`
+    :!sup.ok?`<p class="czw-adv czw-y">Dieser Browser kann keine Push-Benachrichtigungen.</p>`
+    :sup.perm==="denied"?`<p class="czw-adv czw-y">Benachrichtigungen sind für diese App blockiert. Erlaube sie in den Einstellungen des Geräts.</p>`
+    :pushed?`<p class="czw-adv czw-g">Push ist auf diesem Gerät eingeschaltet.</p>`:`<p class="czw-hint">Push ist auf diesem Gerät noch aus.</p>`;
+  open(`<h2 id="czwTitle">Benachrichtigungen</h2>${head}
+    ${togHTML("start","📝","Check beim Öffnen","Morgen-Check und Trainingsbewertung beim Öffnen der App automatisch zeigen (einmal pro Tag).",p.start.on)}
+    ${togHTML("morning","🌅","Morgen-Erinnerung","Erinnert dich an den Morgen-Check, wenn er noch fehlt.",p.morning.on,`<label class="czw-nsub">Erinnern um <input type="time" data-nt="morning" value="${esc(p.morning.time)}"></label>`)}
+    ${togHTML("act","🏋️","Nach Trainings und Spielen","Nach jedem geplanten Training: «Wie streng war es?»",p.act.on)}
+    ${togHTML("week","🎯","Wöchentliche Ziel-Reflexion","Einmal pro Woche kurz zurückschauen und die Ziele prüfen.",p.week.on,`<div class="czw-nsub"><label>Erinnern am <select data-nd>${WDN.map((n,i)=>`<option value="${i}" ${+p.week.day===i?"selected":""}>${n}</option>`).join("")}</select></label><label>um <input type="time" data-nt="week" value="${esc(p.week.time)}"></label></div>`)}
+    <p class="czw-err" data-nerr hidden></p>
+    <div class="czw-nbtns">${UID&&sup.ok&&sup.perm!=="denied"?(pushed?`<button type="button" class="czw-primary" data-npush="test">Test senden</button><button type="button" class="czw-link" data-npush="off">Push auf diesem Gerät ausschalten</button>`:`<button type="button" class="czw-primary" data-npush="on">Push einschalten</button>`):`<button type="button" class="czw-primary" data-czw-close>Fertig</button>`}</div>
+    <p class="czw-hint">Die Erinnerungen kommen per Push auf dieses Gerät. Du kannst sie hier oder in den Einstellungen des Geräts jederzeit ausschalten.</p>`,m=>{
+    const err=m.querySelector("[data-nerr]");const show=t=>{err.textContent=t;err.hidden=!t};
+    const upd=()=>{const q=nPrefs();m.querySelectorAll("[data-n]").forEach(i=>q[i.dataset.n].on=i.checked);m.querySelectorAll("[data-nt]").forEach(i=>{if(i.value)q[i.dataset.nt].time=i.value});
+      const d=m.querySelector("[data-nd]");if(d)q.week.day=+d.value;nSave(q);nSync(q)};
+    m.addEventListener("change",e=>{if(e.target.matches("[data-n],[data-nt],[data-nd]"))upd()});
+    m.addEventListener("click",async e=>{const b=e.target.closest("[data-npush]");if(!b)return;b.disabled=true;show("");
+      try{if(b.dataset.npush==="on"){await pushOn();flash(0,"Push eingeschaltet");openNotify()}
+        else if(b.dataset.npush==="off"){await pushOff();flash(0,"Push auf diesem Gerät aus");openNotify()}
+        else{const r=await SB.functions.invoke("cz-push",{body:{action:"test"}});if(r.error)throw r.error;flash(0,r.data&&r.data.sent?"Test geschickt":"Kein Gerät gefunden")}}
+      catch(x){show(String((x&&x.message)||x))}b.disabled=false})})}
+/* Aus einer Benachrichtigung geöffnet (?czw=check|rpe&key=…) oder «Check beim Öffnen» */
+let autoDone=false;
+function autoOpen(){if(autoDone)return;const q=new URLSearchParams(location.search);const a=q.get("czw");
+  if(a){autoDone=true;const u=new URL(location.href);u.searchParams.delete("czw");u.searchParams.delete("key");history.replaceState(history.state,"",u.pathname+u.search+u.hash);
+    if(!hasConsent()){openConsent(()=>{});return}
+    if(a==="check"){openCheck({});return}
+    if(a==="rpe"){const k=q.get("key");const find=()=>sessionsFor(new Date()).concat(sessionsFor(addDays(new Date(),-1))).find(x=>x.key===k);const s=find();if(s)openRpe(s,()=>{});else teamSync().then(()=>{const s2=find();if(s2)openRpe(s2,()=>{})});return}}
+  if(q.get("p")||!nPrefs().start.on||!hasConsent()||document.querySelector(".czw-modal:not([hidden]),.modal:not([hidden])"))return;
+  const today=dk(new Date()),st=load(),x=read(NKEY)||{};if(new Date().getHours()<4)return;
+  if(!st.days[today]&&x.autoCheck!==today){autoDone=true;x.autoCheck=today;try{localStorage.setItem(NKEY,JSON.stringify(x))}catch(e){}openCheck({});return}
+  const todo=unrated(new Date(),st).filter(s=>s.end<=Date.now());if(todo.length&&x.autoRpe!==today+todo[0].key){autoDone=true;x.autoRpe=today+todo[0].key;try{localStorage.setItem(NKEY,JSON.stringify(x))}catch(e){}openRpe(todo[0],()=>{})}}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(autoOpen,600));else setTimeout(autoOpen,600);
+window.CZW={openNotify,pushSupport,nPrefs,autoOpen,KEY,load,save,attach,merge,pull,status,loadRatio,dk,parseDk,addDays,fmtDur,LIK,LIKSHORT,MENT,AGREE,mentalDue,PAIN,RPE,TAGS,TAGN,REG,REGN,painZone,rpeZone,compLabel,lastScore,openComps,daysSince,advice,
   hasConsent,openConsent,wipe,sessionsFor,unrated,loads,teamList,teamOn,teamSync,teamClick,ABSR,feedbacks,coachFbHTML,campDate,CAMPR,PGK,slotOn,suTeamGames,suGet,suSeason:()=>suSeason(),teamHTML,suSync,suGames,suParseGames,openSuSetup,gymMin,openCheck,openComplaint,openRpe,rpeBlockHTML,bindRpeBlock,cardHTML,bindCard,histHTML,setStatsHref:h=>{opts0.statsHref=h}};
 })();
